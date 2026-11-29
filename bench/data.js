@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795884319039,
+  "lastUpdate": 1795971072137,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -45325,6 +45325,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 125699,
             "range": "± 3506",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]",
+            "email": "49699333+dependabot[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "32aedffe3a2d9f653801f27473a7a11a89076cc9",
+          "message": "chore(deps): bump rand from 0.10.3 to 0.10.4 (#1001)\n\nBumps [rand](https://github.com/rust-random/rand) from 0.10.3 to 0.10.4.\n<details>\n<summary>Changelog</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/rust-random/rand/blob/master/CHANGELOG.md\">rand's\nchangelog</a>.</em></p>\n<blockquote>\n<h2>[0.10.4] — 2026-11-15</h2>\n<h3>Fixes</h3>\n<ul>\n<li>Fix possible panic due to sampling a deserialized\n<code>Uniform&lt;Duration&gt;</code> (<a\nhref=\"https://redirect.github.com/rust-random/rand/issues/1841\">#1841</a>)</li>\n</ul>\n<p><a\nhref=\"https://redirect.github.com/rust-random/rand/issues/1841\">#1841</a>:\n<a\nhref=\"https://redirect.github.com/rust-random/rand/pull/1841\">rust-random/rand#1841</a></p>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/rust-random/rand/commit/c03e547d051fee1e7c8b1217ff04b11bf0ea5138\"><code>c03e547</code></a>\nRand 0.10.4: reject validate UniformDuration sampler state during\ndeserializa...</li>\n<li><a\nhref=\"https://github.com/rust-random/rand/commit/d1cbc134a1d039cf4680b82835ac008f172c3dee\"><code>d1cbc13</code></a>\nDocument StdRng / ThreadRng duplication concerns (<a\nhref=\"https://redirect.github.com/rust-random/rand/issues/1844\">#1844</a>)</li>\n<li>See full diff in <a\nhref=\"https://github.com/rust-random/rand/compare/0.10.3...0.10.4\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-11-29T15:39:09Z",
+          "url": "https://github.com/andymai/elevator-core/commit/32aedffe3a2d9f653801f27473a7a11a89076cc9"
+        },
+        "date": 1795971071190,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3147081,
+            "range": "± 205406",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 421961,
+            "range": "± 8119",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 434668,
+            "range": "± 3361",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 534293,
+            "range": "± 31216",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 434181,
+            "range": "± 20920",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 25380,
+            "range": "± 3285",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 5429,
+            "range": "± 1981",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 2182838,
+            "range": "± 7942",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 11528533,
+            "range": "± 713509",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 332738,
+            "range": "± 16465",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1205459,
+            "range": "± 6512",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 6869118,
+            "range": "± 391154",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 152100,
+            "range": "± 5270",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1180141,
+            "range": "± 38182",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 6481806,
+            "range": "± 187117",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 150741,
+            "range": "± 5946",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1162983,
+            "range": "± 44230",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 6500610,
+            "range": "± 394780",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 140421,
+            "range": "± 4329",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1245036,
+            "range": "± 65285",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 6308091,
+            "range": "± 105109",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 139128,
+            "range": "± 6469",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1208621,
+            "range": "± 37862",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 6580756,
+            "range": "± 305530",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 145975,
+            "range": "± 4379",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 3500,
+            "range": "± 3918",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 2920,
+            "range": "± 213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 3868,
+            "range": "± 6300",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 3797,
+            "range": "± 5772",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 14648,
+            "range": "± 236",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 2173103,
+            "range": "± 78575",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 2199926,
+            "range": "± 40246",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 5434,
+            "range": "± 5239",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 16121,
+            "range": "± 1652",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7526,
+            "range": "± 551",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 79417,
+            "range": "± 5662",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 13973,
+            "range": "± 1035",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 758072,
+            "range": "± 37088",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 75104,
+            "range": "± 4207",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 11640,
+            "range": "± 1051",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 739184,
+            "range": "± 40768",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 76436,
+            "range": "± 4289",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 14173,
+            "range": "± 590",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 3829384762,
+            "range": "± 176168655",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 49256394,
+            "range": "± 695566",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 13030677,
+            "range": "± 393559",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 42287009,
+            "range": "± 1078163",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 6127409,
+            "range": "± 287498",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 24377,
+            "range": "± 1277",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 9453,
+            "range": "± 373",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 3757,
+            "range": "± 165",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 133700,
+            "range": "± 4126",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 133986,
+            "range": "± 6676",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 90186,
+            "range": "± 2834",
             "unit": "ns/iter"
           }
         ]
