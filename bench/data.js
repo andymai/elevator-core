@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796576248795,
+  "lastUpdate": 1796678963980,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -47747,6 +47747,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 119154,
             "range": "± 3309",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]",
+            "email": "49699333+dependabot[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "089029cd57b0b81d41aa26adc019bfeebab2218f",
+          "message": "chore(deps): bump pathfinding from 4.16.0 to 4.17.0 (#1008)\n\nBumps [pathfinding](https://github.com/evenfurther/pathfinding) from\n4.16.0 to 4.17.0.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/evenfurther/pathfinding/releases\">pathfinding's\nreleases</a>.</em></p>\n<blockquote>\n<h2>v4.17.0</h2>\n<ul>\n<li>Add Bellman-Ford shortest paths, including support for negative edge\nweights.</li>\n<li>Add caller-defined tie-breaking to A* and IDA*, and implement more\nstandard\ntraits on public types.</li>\n<li>Avoid stack overflow on deep graphs in IDA*, IDDFS and path\ncounting.</li>\n<li>Fix A* bag enumeration with zero-cost cycles, Yen's algorithm with\nparallel\nedges, and Prim's algorithm with reversed edge endpoints.</li>\n<li>Fix matrix slicing, macro hygiene, row and column iteration, and\ngrid\nequality and iteration.</li>\n<li>Reduce allocations and repeated work across search, flow and graph\nalgorithms. Remove the integer-sqrt dependency.</li>\n<li>Clarify cost type bounds and disconnected-graph behavior.</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Changelog</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/evenfurther/pathfinding/blob/main/CHANGELOG.md\">pathfinding's\nchangelog</a>.</em></p>\n<blockquote>\n<h1>v4.17.0 / 2026-11-30</h1>\n<ul>\n<li>Add Bellman-Ford shortest paths, including support for negative edge\nweights.</li>\n<li>Add caller-defined tie-breaking to A* and IDA*, and implement more\nstandard\ntraits on public types.</li>\n<li>Avoid stack overflow on deep graphs in IDA*, IDDFS and path\ncounting.</li>\n<li>Fix A* bag enumeration with zero-cost cycles, Yen's algorithm with\nparallel\nedges, and Prim's algorithm with reversed edge endpoints.</li>\n<li>Fix matrix slicing, macro hygiene, row and column iteration, and\ngrid\nequality and iteration.</li>\n<li>Reduce allocations and repeated work across search, flow and graph\nalgorithms. Remove the integer-sqrt dependency.</li>\n<li>Clarify cost type bounds and disconnected-graph behavior.</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/94a53bc81681a2f0609fc0fa184f3b09e825ec98\"><code>94a53bc</code></a>\nchore: Release pathfinding version 4.17.0</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/7fd9fbde049d91ef20b5bc85429b35e9bd88a9ba\"><code>7fd9fbd</code></a>\nchore(changelog): prepare for next release</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/b2cf113705e5b37cb599eb62c150793bf7572a62\"><code>b2cf113</code></a>\ndocs: document the release procedure</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/bbb4d13ee62059ce01f230b0ca5c23bc389fcd00\"><code>bbb4d13</code></a>\nfeat(directed): add Bellman-Ford shortest path algorithm</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/acacce99b291c6688ff6f70089170ab9ae9da0c2\"><code>acacce9</code></a>\nchore(deps): update rust crate trybuild to v1.0.126</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/675e0f208ebe6a81e9d39c8b94bbd2ec4a159c41\"><code>675e0f2</code></a>\nchore(docs): clarify algorithm-specific cost type bounds</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/b4db0f096e1605b546f523af00b93249b50360db\"><code>b4db0f0</code></a>\nchore(deps): update embarkstudios/cargo-deny-action action to\nv2.1.5</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/a1d9bdc3d7db83a843659c5a7002db06adb60c70\"><code>a1d9bdc</code></a>\nchore(deps): update embarkstudios/cargo-deny-action action to\nv2.1.4</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/e01ad03f680e26e3547cd8e23512c8e24ce63e8b\"><code>e01ad03</code></a>\nchore(deps): update zizmorcore/zizmor-action action to v0.9.2</li>\n<li><a\nhref=\"https://github.com/evenfurther/pathfinding/commit/8762849ca8ad2845b1494fe295432e0bd6c43bef\"><code>8762849</code></a>\nchore(deps): update zizmorcore/zizmor-action action to v0.9.0</li>\n<li>Additional commits viewable in <a\nhref=\"https://github.com/evenfurther/pathfinding/compare/v4.16.0...v4.17.0\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\n\n[![Dependabot compatibility\nscore](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=pathfinding&package-manager=cargo&previous-version=4.16.0&new-version=4.17.0)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)\n\nDependabot will resolve any conflicts with this PR as long as you don't\nalter it yourself. You can also trigger a rebase manually by commenting\n`@dependabot rebase`.\n\n[//]: # (dependabot-automerge-start)\n[//]: # (dependabot-automerge-end)\n\n---\n\n<details>\n<summary>Dependabot commands and options</summary>\n<br />\n\nYou can trigger Dependabot actions by commenting on this PR:\n- `@dependabot rebase` will rebase this PR\n- `@dependabot recreate` will recreate this PR, overwriting any edits\nthat have been made to it\n- `@dependabot show <dependency name> ignore conditions` will show all\nof the ignore conditions of the specified dependency\n- `@dependabot ignore this major version` will close this PR and stop\nDependabot creating any more for this major version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this minor version` will close this PR and stop\nDependabot creating any more for this minor version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this dependency` will close this PR and stop\nDependabot creating any more for this dependency (unless you reopen the\nPR or upgrade to it yourself)\n\n\n</details>\n\n<!-- This is an auto-generated description by cubic. -->\n---\n## Summary by cubic\nBumps `pathfinding` from 4.16.0 to 4.17.0 in `Cargo.lock`.\n\n- Adds Bellman-Ford shortest paths, including support for negative edge\nweights.\n- Adds caller-defined tie-breaking to A* and IDA*, with several bug\nfixes and reduced allocations across search and graph algorithms.\n- Removes the `integer-sqrt` dependency and its transitive `num-traits`\nrequirement.\n\n<sup>Written for commit 76404d4a1f2ac278e3896cdf51edb1a9b1653237.\nSummary will update on new commits.</sup>\n\n<a\nhref=\"https://cubic.dev/pr/andymai/elevator-core/pull/1008?utm_source=github\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"><img\nalt=\"View guided diff\"\nsrc=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"></picture></a>\n<a\nhref=\"https://www.cubic.dev/action/auto-fix/pr/andymai/elevator-core/1008?returnTo=https%3A%2F%2Fgithub.com%2Fandymai%2Felevator-core%2Fpull%2F1008&source=description\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"><img\nalt=\"Turn on auto-fix\"\nsrc=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"></picture></a>\n\n<!-- End of auto-generated description by cubic. -->\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-07T21:13:17Z",
+          "url": "https://github.com/andymai/elevator-core/commit/089029cd57b0b81d41aa26adc019bfeebab2218f"
+        },
+        "date": 1796678962781,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 2964048,
+            "range": "± 47817",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 388740,
+            "range": "± 6834",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 381542,
+            "range": "± 3149",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 469550,
+            "range": "± 20191",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 346260,
+            "range": "± 4391",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 20677,
+            "range": "± 3153",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 5472,
+            "range": "± 5291",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 2124683,
+            "range": "± 19586",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 11046091,
+            "range": "± 137956",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 322697,
+            "range": "± 3077",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1165844,
+            "range": "± 25259",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 7464452,
+            "range": "± 121326",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 145255,
+            "range": "± 1719",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1194604,
+            "range": "± 9000",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 7200850,
+            "range": "± 220191",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 143767,
+            "range": "± 2399",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1163181,
+            "range": "± 8174",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 7111370,
+            "range": "± 268592",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 141783,
+            "range": "± 4106",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1170586,
+            "range": "± 8423",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 7097885,
+            "range": "± 89515",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 138780,
+            "range": "± 790",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1187424,
+            "range": "± 10454",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 7188653,
+            "range": "± 110430",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 143172,
+            "range": "± 1529",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 4732,
+            "range": "± 16309",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 3861,
+            "range": "± 11512",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 4967,
+            "range": "± 16165",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 4519,
+            "range": "± 12273",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 13792,
+            "range": "± 668",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 1818132,
+            "range": "± 15709",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 1883657,
+            "range": "± 7006",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 6089,
+            "range": "± 5779",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 13225,
+            "range": "± 2539",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7000,
+            "range": "± 1947",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 67220,
+            "range": "± 7233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 13138,
+            "range": "± 3601",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 594744,
+            "range": "± 11100",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 80601,
+            "range": "± 17457",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 12544,
+            "range": "± 4156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 818355,
+            "range": "± 60234",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 78073,
+            "range": "± 15301",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 13538,
+            "range": "± 3103",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 3622819820,
+            "range": "± 18940213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 55278970,
+            "range": "± 717054",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 11450755,
+            "range": "± 103169",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 34656811,
+            "range": "± 486896",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 5658225,
+            "range": "± 58010",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 21215,
+            "range": "± 5942",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 8315,
+            "range": "± 847",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 3528,
+            "range": "± 452",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 127709,
+            "range": "± 10330",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 119390,
+            "range": "± 5297",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 84049,
+            "range": "± 14071",
             "unit": "ns/iter"
           }
         ]
