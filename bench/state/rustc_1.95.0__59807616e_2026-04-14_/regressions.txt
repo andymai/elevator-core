@@ -1,2 +1,0 @@
-dynamic_topology/add_line
-query_tuple/10000_entities
