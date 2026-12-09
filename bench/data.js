@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796760567401,
+  "lastUpdate": 1796857844649,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -48439,6 +48439,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 94071,
             "range": "± 1396",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Andy Aragon",
+            "username": "andymai",
+            "email": "hi@andymai.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "464efa4cd837e3faebd9cd4412dc9c0e0ec35a26",
+          "message": "build(deps): update serde_json to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (#1009)\n\nBefore: `Cargo.lock` has `serde_json` 1.0.154. Two RustSec advisories\nfrom 2026-12-06 affect that version, and the Supply chain (cargo-deny)\njob fails on `main` because of them.\n\n- RUSTSEC-2026-0650: parsing a `Value` from untrusted input can overflow\nthe stack.\n- RUSTSEC-2026-0649: deserializing a `RawValue` from a `Map` skips JSON\nvalidation.\n\nAfter: `Cargo.lock` has 1.0.157, the first release that fixes both. The\n`serde_json` requirement goes from `\"1\"` to `\"1.0.157\"` in\n`elevator-tui` and in the `elevator-core` dev-dependencies. A new\nlockfile then cannot go back to a version with the advisories. The\n`elevator-core` library uses `serde_json` only in its tests, so its\nusers get no new requirement.\n\nLocally, `cargo tree --locked` accepts the lockfile, and `cargo deny\ncheck advisories` prints `advisories ok`.\n\n\n<!-- This is an auto-generated description by cubic. -->\n---\n## Summary by cubic\nBumps `serde_json` to 1.0.157 to fix two RustSec advisories\n(RUSTSEC-2026-0649 and RUSTSEC-2026-0650) affecting the locked 1.0.154\nversion, which failed the cargo-deny job on `main`.\n\nThe requirement changes from `\"1\"` to `\"1.0.157\"` in `elevator-tui` and\nthe `elevator-core` dev-dependencies, so a future lockfile can't regress\nto a vulnerable version. `elevator-core` uses `serde_json` only in its\ntests, so its users get no new requirement.\n\n<sup>Written for commit a19e347e075ef9c18229dc89d77ec395f26a60ef.\nSummary will update on new commits.</sup>\n\n<a\nhref=\"https://cubic.dev/pr/andymai/elevator-core/pull/1009?utm_source=github\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"><img\nalt=\"View guided diff\"\nsrc=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"></picture></a>\n<a\nhref=\"https://www.cubic.dev/action/auto-fix/pr/andymai/elevator-core/1009?returnTo=https%3A%2F%2Fgithub.com%2Fandymai%2Felevator-core%2Fpull%2F1009&source=description\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"><img\nalt=\"Turn on auto-fix\"\nsrc=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"></picture></a>\n\n<!-- End of auto-generated description by cubic. -->",
+          "timestamp": "2026-12-07T22:02:20Z",
+          "url": "https://github.com/andymai/elevator-core/commit/464efa4cd837e3faebd9cd4412dc9c0e0ec35a26"
+        },
+        "date": 1796857843778,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 2913949,
+            "range": "± 54561",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 356042,
+            "range": "± 2078",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 362213,
+            "range": "± 1884",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 421982,
+            "range": "± 5365",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 327917,
+            "range": "± 3436",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 21446,
+            "range": "± 3674",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 6080,
+            "range": "± 7324",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 1971680,
+            "range": "± 25151",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 9721851,
+            "range": "± 123989",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 330821,
+            "range": "± 10177",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1102886,
+            "range": "± 33422",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 6130078,
+            "range": "± 73536",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 136923,
+            "range": "± 2035",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1058041,
+            "range": "± 8234",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 5990475,
+            "range": "± 42539",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 137737,
+            "range": "± 1458",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1061158,
+            "range": "± 47405",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 5879477,
+            "range": "± 54562",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 130493,
+            "range": "± 2747",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1039183,
+            "range": "± 18251",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 6078604,
+            "range": "± 120655",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 132512,
+            "range": "± 3937",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1058721,
+            "range": "± 6633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 6132690,
+            "range": "± 119973",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 136797,
+            "range": "± 1143",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 4249,
+            "range": "± 18186",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 4004,
+            "range": "± 15202",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 4635,
+            "range": "± 17914",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 4047,
+            "range": "± 10384",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 14058,
+            "range": "± 898",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 1760169,
+            "range": "± 25796",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 1823249,
+            "range": "± 16928",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 6201,
+            "range": "± 14157",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 15025,
+            "range": "± 3484",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7101,
+            "range": "± 2105",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 85268,
+            "range": "± 20824",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 14489,
+            "range": "± 7058",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 625860,
+            "range": "± 41027",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 64967,
+            "range": "± 9774",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 11738,
+            "range": "± 19399",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 600983,
+            "range": "± 15523",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 81225,
+            "range": "± 22129",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 13287,
+            "range": "± 3181",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 4079083077,
+            "range": "± 36277057",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 61887624,
+            "range": "± 2002218",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 11545812,
+            "range": "± 193194",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 39815287,
+            "range": "± 1032821",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 5016778,
+            "range": "± 240792",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 23222,
+            "range": "± 6022",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 8910,
+            "range": "± 3465",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 3961,
+            "range": "± 927",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 122536,
+            "range": "± 7641",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 116298,
+            "range": "± 6439",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 79279,
+            "range": "± 5934",
             "unit": "ns/iter"
           }
         ]
