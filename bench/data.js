@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797309232860,
+  "lastUpdate": 1797392164121,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -50515,6 +50515,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 110581,
             "range": "± 35717",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]",
+            "email": "49699333+dependabot[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "b73019a2117f9ec447f165444ce7a14418b95989",
+          "message": "chore(deps): bump serde from 1.0.229 to 1.0.230 (#1011)\n\nBumps [serde](https://github.com/serde-rs/serde) from 1.0.229 to\n1.0.230.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/serde-rs/serde/releases\">serde's\nreleases</a>.</em></p>\n<blockquote>\n<h2>v1.0.230</h2>\n<ul>\n<li>Remove #[automatically_derived] attribute on inherent impls (<a\nhref=\"https://redirect.github.com/serde-rs/serde/issues/3133\">#3133</a>,\nthanks <a href=\"https://github.com/mejrs\"><code>@​mejrs</code></a>)</li>\n<li>Synchronize serde's rust-version with serde_derive's (<a\nhref=\"https://redirect.github.com/serde-rs/serde/issues/3140\">#3140</a>)</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/0233d417233589e5429d6235cacdb93d738d543a\"><code>0233d41</code></a>\nRelease 1.0.230</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/b7a429fdd70757cb23353c8f524783efe325a780\"><code>b7a429f</code></a>\nMerge pull request <a\nhref=\"https://redirect.github.com/serde-rs/serde/issues/3140\">#3140</a>\nfrom dtolnay/rustversion</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/698c4be1a591c543e1292d5b26f702b3ddeb2a35\"><code>698c4be</code></a>\nDelete no_serde_derive cfg</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/44f1151361606277b6d26343401afcb509f44ef0\"><code>44f1151</code></a>\nRaise required compiler to Rust 1.71</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/e283db81b44a4090674c5311fece50f5311e1dbb\"><code>e283db8</code></a>\nResolve unnecessary_map_or clippy lint</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/8d71ef271727908a50ac584ef11fe290e17a4bc4\"><code>8d71ef2</code></a>\nRaise required compiler to Rust 1.70</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/4bf6f996f5db8c3235042d1071c9d5754b81013f\"><code>4bf6f99</code></a>\nResolve manual_let_else pedantic clippy lint</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/1dd68591886283332231dd1c4b5d5364f426f144\"><code>1dd6859</code></a>\nRaise required compiler to Rust 1.65</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/14aad223049fc1addbef3b036620d1a179330044\"><code>14aad22</code></a>\nDelete no_core_cstr cfg</li>\n<li><a\nhref=\"https://github.com/serde-rs/serde/commit/e2c99b2ec204edb19e826142606cb2b5a7ae9a6f\"><code>e2c99b2</code></a>\nRaise required compiler to Rust 1.64</li>\n<li>Additional commits viewable in <a\nhref=\"https://github.com/serde-rs/serde/compare/v1.0.229...v1.0.230\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-14T20:18:00Z",
+          "url": "https://github.com/andymai/elevator-core/commit/b73019a2117f9ec447f165444ce7a14418b95989"
+        },
+        "date": 1797392163351,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3928123,
+            "range": "± 7186",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 582190,
+            "range": "± 4104",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 568542,
+            "range": "± 4586",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 678590,
+            "range": "± 3336",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 529051,
+            "range": "± 3632",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 32851,
+            "range": "± 13326",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 6761,
+            "range": "± 316",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 3168349,
+            "range": "± 20480",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 15166013,
+            "range": "± 61431",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 522396,
+            "range": "± 4630",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1683912,
+            "range": "± 9521",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 8963711,
+            "range": "± 80387",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 222902,
+            "range": "± 1169",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1632066,
+            "range": "± 6543",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 8678163,
+            "range": "± 35702",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 218483,
+            "range": "± 1457",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1577216,
+            "range": "± 3489",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 8399661,
+            "range": "± 48353",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 214579,
+            "range": "± 3094",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1579899,
+            "range": "± 7245",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 8473752,
+            "range": "± 45110",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 211485,
+            "range": "± 1034",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1629408,
+            "range": "± 9644",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 8643233,
+            "range": "± 62073",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 220743,
+            "range": "± 3973",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 4170,
+            "range": "± 5984",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 3944,
+            "range": "± 5646",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 4306,
+            "range": "± 6112",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 4162,
+            "range": "± 6000",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 21496,
+            "range": "± 508",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 3286947,
+            "range": "± 18882",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 3146034,
+            "range": "± 14648",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 7133,
+            "range": "± 16960",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 16169,
+            "range": "± 4094",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7508,
+            "range": "± 1267",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 89154,
+            "range": "± 9282",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 15603,
+            "range": "± 781",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 712300,
+            "range": "± 30105",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 79235,
+            "range": "± 3480",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 14204,
+            "range": "± 990",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 737257,
+            "range": "± 36270",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 82873,
+            "range": "± 2894",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 14968,
+            "range": "± 389",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 5362419286,
+            "range": "± 10981779",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 74852202,
+            "range": "± 425302",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 18145493,
+            "range": "± 276809",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 62796589,
+            "range": "± 353583",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 7832321,
+            "range": "± 61114",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 32547,
+            "range": "± 2360",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 12582,
+            "range": "± 514",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 5487,
+            "range": "± 773",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 199124,
+            "range": "± 5598",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 192687,
+            "range": "± 5686",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 124254,
+            "range": "± 4138",
             "unit": "ns/iter"
           }
         ]
