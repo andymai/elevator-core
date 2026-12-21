@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797775933870,
+  "lastUpdate": 1797874907410,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -52591,6 +52591,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 118418,
             "range": "± 2642",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]",
+            "email": "49699333+dependabot[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "5364b3ab8a3498e6b231e0ffbfcbfe281d39635a",
+          "message": "chore(deps): bump linkme from 0.3.38 to 0.3.40 (#1013)\n\nBumps [linkme](https://github.com/dtolnay/linkme) from 0.3.38 to 0.3.40.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/dtolnay/linkme/releases\">linkme's\nreleases</a>.</em></p>\n<blockquote>\n<h2>0.3.40</h2>\n<ul>\n<li>Add support for NetBSD and DragonFly (<a\nhref=\"https://redirect.github.com/dtolnay/linkme/issues/135\">#135</a>,\nthanks <a\nhref=\"https://github.com/zakinko\"><code>@​zakinko</code></a>)</li>\n</ul>\n<h2>0.3.39</h2>\n<ul>\n<li>Add support for watchOS / visionOS (<a\nhref=\"https://redirect.github.com/dtolnay/linkme/issues/134\">#134</a>,\nthanks <a\nhref=\"https://github.com/benStre\"><code>@​benStre</code></a>)</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/31eb82204e942b995a6480efaa3e2fdb7da8f4ca\"><code>31eb822</code></a>\nRelease 0.3.40</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/8ac6028895c3b10cffb7539f15b201827f98e60d\"><code>8ac6028</code></a>\nMerge pull request 135 from zakinko/netbsd-dragonfly</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/7f8ba17b6b838ff18040196a2cd16f7b9d0665ac\"><code>7f8ba17</code></a>\nAdd support for NetBSD and DragonFly</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/b1f3d5a83ce7ffee851471b9f13bc8f074f90418\"><code>b1f3d5a</code></a>\nRelease 0.3.39</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/43be9a478a422fd50cd3b8997f658fdff824df85\"><code>43be9a4</code></a>\nMerge pull request <a\nhref=\"https://redirect.github.com/dtolnay/linkme/issues/134\">#134</a>\nfrom unyt-org/watchos</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/3e3ab6722b43f9c1487bbebae332b6c18793f1da\"><code>3e3ab67</code></a>\nfmt</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/36e15c4f7bec5023929df8f85d99a0e9e50be18a\"><code>36e15c4</code></a>\nadd support for watchos/visionos</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/2a63c08e8a3794a0922bc88db4b816cb0ddb4588\"><code>2a63c08</code></a>\nPull in trybuild parallel frontend fix</li>\n<li><a\nhref=\"https://github.com/dtolnay/linkme/commit/e146d31d86c43e9594e534cfe199ce79760af12f\"><code>e146d31</code></a>\nDelete man-db auto-update step for ubuntu 26.04 runner</li>\n<li>See full diff in <a\nhref=\"https://github.com/dtolnay/linkme/compare/0.3.38...0.3.40\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\n\n[![Dependabot compatibility\nscore](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=linkme&package-manager=cargo&previous-version=0.3.38&new-version=0.3.40)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)\n\nDependabot will resolve any conflicts with this PR as long as you don't\nalter it yourself. You can also trigger a rebase manually by commenting\n`@dependabot rebase`.\n\n[//]: # (dependabot-automerge-start)\n[//]: # (dependabot-automerge-end)\n\n---\n\n<details>\n<summary>Dependabot commands and options</summary>\n<br />\n\nYou can trigger Dependabot actions by commenting on this PR:\n- `@dependabot rebase` will rebase this PR\n- `@dependabot recreate` will recreate this PR, overwriting any edits\nthat have been made to it\n- `@dependabot show <dependency name> ignore conditions` will show all\nof the ignore conditions of the specified dependency\n- `@dependabot ignore this major version` will close this PR and stop\nDependabot creating any more for this major version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this minor version` will close this PR and stop\nDependabot creating any more for this minor version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this dependency` will close this PR and stop\nDependabot creating any more for this dependency (unless you reopen the\nPR or upgrade to it yourself)\n\n\n</details>\n\n<!-- This is an auto-generated description by cubic. -->\n---\n## Summary by cubic\nUpdates `linkme` from 0.3.38 to 0.3.40, a patch-level dependency bump\nthat extends platform support.\n\n- Adds support for watchOS and visionOS.\n- Adds support for NetBSD and DragonFly.\n- Also updates the transitive `getrandom` dependency from 0.3.4 to 0.4.3\nin `Cargo.lock`.\n\n<sup>Written for commit 951e9771d78b65a670322e7bef10eb0edb9108e6.\nSummary will update on new commits.</sup>\n\n<a\nhref=\"https://cubic.dev/pr/andymai/elevator-core/pull/1013?utm_source=github\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"><img\nalt=\"View guided diff\"\nsrc=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"></picture></a>\n<a\nhref=\"https://www.cubic.dev/action/auto-fix/pr/andymai/elevator-core/1013?returnTo=https%3A%2F%2Fgithub.com%2Fandymai%2Felevator-core%2Fpull%2F1013&source=description\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"><img\nalt=\"Turn on auto-fix\"\nsrc=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"></picture></a>\n\n<!-- End of auto-generated description by cubic. -->\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-21T16:19:47Z",
+          "url": "https://github.com/andymai/elevator-core/commit/5364b3ab8a3498e6b231e0ffbfcbfe281d39635a"
+        },
+        "date": 1797874906610,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3271341,
+            "range": "± 7609",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 436542,
+            "range": "± 1639",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 451135,
+            "range": "± 2052",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 527850,
+            "range": "± 2020",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 404520,
+            "range": "± 1900",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 25401,
+            "range": "± 690",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 5488,
+            "range": "± 175",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 2434323,
+            "range": "± 8228",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 11808703,
+            "range": "± 36694",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 361548,
+            "range": "± 1433",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1325679,
+            "range": "± 24747",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 7332838,
+            "range": "± 15413",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 158932,
+            "range": "± 1128",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1286074,
+            "range": "± 24818",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 7020163,
+            "range": "± 17658",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 155056,
+            "range": "± 785",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1246761,
+            "range": "± 4080",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 6865362,
+            "range": "± 15568",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 150092,
+            "range": "± 412",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1249025,
+            "range": "± 4391",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 6890719,
+            "range": "± 12162",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 151150,
+            "range": "± 1034",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1277436,
+            "range": "± 4676",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 7008434,
+            "range": "± 21801",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 156051,
+            "range": "± 2838",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 3151,
+            "range": "± 195",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 3744,
+            "range": "± 6887",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 4114,
+            "range": "± 7424",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 4082,
+            "range": "± 7681",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 15364,
+            "range": "± 208",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 2438663,
+            "range": "± 13078",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 2476142,
+            "range": "± 6203",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 5318,
+            "range": "± 3971",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 15749,
+            "range": "± 1016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7222,
+            "range": "± 532",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 79828,
+            "range": "± 2904",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 14271,
+            "range": "± 610",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 727510,
+            "range": "± 5417",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 77237,
+            "range": "± 2747",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 11560,
+            "range": "± 666",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 749485,
+            "range": "± 3745",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 79625,
+            "range": "± 3739",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 14113,
+            "range": "± 635",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 3928111572,
+            "range": "± 40676842",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 53965738,
+            "range": "± 98663",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 13864558,
+            "range": "± 77729",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 46547358,
+            "range": "± 404253",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 6230717,
+            "range": "± 18027",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 24389,
+            "range": "± 540",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 10019,
+            "range": "± 303",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 4127,
+            "range": "± 1113",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 139741,
+            "range": "± 3132",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 136826,
+            "range": "± 4416",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 93552,
+            "range": "± 3780",
             "unit": "ns/iter"
           }
         ]
