@@ -295,13 +295,9 @@ export async function mountQuestEditor(opts: EditorMountOptions): Promise<QuestE
       // so Monaco's hover tooltip stays compact; longer details still
       // land in the inline result span.
       const headline = marker.message.split("\n")[0] ?? marker.message;
-      // `severity: 8` is `MarkerSeverity.Error`. Monaco's runtime
-      // expects the numeric value; the type stub for the enum is
-      // tucked behind the same deprecated-typescript flag we worked
-      // around in `configureTypeScriptService`.
       monaco.editor.setModelMarkers(model, RUNTIME_MARKER_OWNER, [
         {
-          severity: 8,
+          severity: monaco.MarkerSeverity.Error,
           message: headline,
           startLineNumber: marker.line,
           startColumn: marker.column,
