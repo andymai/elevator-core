@@ -597,12 +597,10 @@ export class CanvasRenderer {
     w: number,
     h: number,
     s: Scale,
-    speedMultiplier: number,
-    bubbles: Map<number, CarBubble> | undefined,
+    _speedMultiplier: number,
+    _bubbles: Map<number, CarBubble> | undefined,
     tether: TetherMeta,
   ): void {
-    void speedMultiplier;
-    void bubbles;
     const state: TetherRenderState = {
       prevVelocity: this.#prevVelocity,
       maxSpeed: this.#activeMaxSpeed,

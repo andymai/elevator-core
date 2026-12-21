@@ -247,7 +247,7 @@ export async function bootQuestPane(opts: {
   };
 
   /** Common prep when transitioning into a new stage's editor view. */
-  const enterStage = (next: Stage, { fromGrid }: { fromGrid: boolean }): void => {
+  const enterStage = (next: Stage, _opts: { fromGrid: boolean }): void => {
     flushSave();
     setActiveStage(state, next);
     renderStage(handles, next);
@@ -270,7 +270,6 @@ export async function bootQuestPane(opts: {
     // already handled URL sync — but today both paths funnel through
     // the same callback, so the parameter is purely for future-proofing
     // (e.g. a deep-link re-render that shouldn't double-write the URL).
-    void fromGrid;
     opts.onStageChange?.(next.id);
   };
 

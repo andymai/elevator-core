@@ -24,12 +24,11 @@ export function drawTargetMarkers(
   ctx: CanvasRenderingContext2D,
   snap: Snapshot,
   carX: Map<number, number>,
-  shaftInnerPerCar: Map<number, number>,
+  _shaftInnerPerCar: Map<number, number>, // reserved for future per-car dot sizing
   toScreenY: (y: number) => number,
   s: Scale,
   stopIdxById: Map<number, number>,
 ): void {
-  void shaftInnerPerCar; // reserved for future per-car dot sizing
   const dotR = Math.max(2, s.figureHeadR * 0.9);
   for (const car of snap.cars) {
     if (car.target === undefined) continue;
