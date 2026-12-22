@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797874907410,
+  "lastUpdate": 1797954108194,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -52937,6 +52937,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 93552,
             "range": "± 3780",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Andy Aragon",
+            "username": "andymai",
+            "email": "hi@andymai.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "45de79279e323293c44171ddd4bd9fc993e71bcb",
+          "message": "fix(playground): clear the open Dependabot security alerts (#1015)\n\nThe Dependabot security job on main fails with\n`security_update_not_possible` for `cross-spawn`, `dompurify` and\n`minimatch` ([run\n50899570880](https://github.com/andymai/elevator-core/actions/runs/50899570880)).\nThis PR raises those three packages and `vite`, which covers all 8 open\nalerts for the playground.\n\n| Package | Old | New | How |\n| --- | --- | --- | --- |\n| cross-spawn | 7.0.6 | 7.1.2 | new override |\n| dompurify | 3.4.17 | 3.5.2 | higher override |\n| minimatch | 10.2.5 | 11.0.19 | newer `eslint` and `typescript-eslint`\n|\n| vite | 6.4.5 | 6.4.6 | `package.json` |\n\n`minimatch` has no patched 10.x release. `eslint` 10.17.0 and\n`typescript-eslint` 8.76.0 ask for version 11, so it needs no override.\n\nThe newer linters report 5 errors in the current source. I fixed them in\nthe code:\n\n- Four `void param` lines marked a parameter as unused. Those parameters\nnow use the `_` prefix, which the ESLint config already allows.\n- The quest editor now uses `monaco.MarkerSeverity.Error` in place of\nthe number 8. The value is the same.\n\n#1014 makes the same `vite` change, so this PR replaces it.\n\n`pnpm audit` still reports `zod` (GHSA-mrhx-c7xc-m3w5) and `semver`\n(GHSA-rfgr-cjwv-66j6). Dependabot has no open alert for them, and this\nPR does not change them.\n\n## How to test\n\nPrettier, ESLint, the typecheck, `vite build` and all 353 tests pass\nlocally. I did not open the quest editor in a browser. Only\n`playground/` changes, so release-please cuts no release.\n\n\n<!-- This is an auto-generated description by cubic. -->\n---\n## Summary by cubic\nUpdates playground dependencies to address all eight open Dependabot\nalerts and unblock the security job. The newer lint rules also require a\nfew small source updates.\n\n- Raises `cross-spawn`, `dompurify`, and `vite`; updates `eslint` and\n`typescript-eslint`, which bring in patched `minimatch` 11.\n- Replaces unused-parameter `void` expressions with underscore-prefixed\nparameters and uses Monaco’s `MarkerSeverity.Error` enum.\n- Prettier, ESLint, typecheck, build, and all 353 tests pass; `pnpm\naudit` still reports `zod` and `semver` advisories outside this PR’s\nscope.\n\n<sup>Written for commit 349e979d6bf6b890720a8343874595f85dba2914.\nSummary will update on new commits.</sup>\n\n<a\nhref=\"https://cubic.dev/pr/andymai/elevator-core/pull/1015?utm_source=github\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"><img\nalt=\"View guided diff\"\nsrc=\"https://www.cubic.dev/buttons/review-in-cubic-light.svg\"></picture></a>\n<a\nhref=\"https://www.cubic.dev/action/auto-fix/pr/andymai/elevator-core/1015?returnTo=https%3A%2F%2Fgithub.com%2Fandymai%2Felevator-core%2Fpull%2F1015&source=description\"\ntarget=\"_blank\" rel=\"noopener noreferrer\"\ndata-no-image-dialog=\"true\"><picture><source\nmedia=\"(prefers-color-scheme: dark)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-dark.svg\"><source\nmedia=\"(prefers-color-scheme: light)\"\nsrcset=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"><img\nalt=\"Turn on auto-fix\"\nsrc=\"https://www.cubic.dev/buttons/turn-on-auto-fix-light.svg\"></picture></a>\n\n<!-- End of auto-generated description by cubic. -->",
+          "timestamp": "2026-12-21T21:32:38Z",
+          "url": "https://github.com/andymai/elevator-core/commit/45de79279e323293c44171ddd4bd9fc993e71bcb"
+        },
+        "date": 1797954107264,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3258802,
+            "range": "± 2042",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 440492,
+            "range": "± 1053",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 456513,
+            "range": "± 2188",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 539550,
+            "range": "± 2620",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 408756,
+            "range": "± 713",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 24727,
+            "range": "± 633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 5470,
+            "range": "± 180",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 2391792,
+            "range": "± 6799",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 11920683,
+            "range": "± 47934",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 350034,
+            "range": "± 3731",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1314710,
+            "range": "± 2078",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 7501830,
+            "range": "± 11689",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 153337,
+            "range": "± 1026",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1269186,
+            "range": "± 3145",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 7178551,
+            "range": "± 15688",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 153325,
+            "range": "± 5188",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1231784,
+            "range": "± 3112",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 7000008,
+            "range": "± 18198",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 149819,
+            "range": "± 633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1236728,
+            "range": "± 3334",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 7004138,
+            "range": "± 15331",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 145619,
+            "range": "± 1716",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1268591,
+            "range": "± 3604",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 7176165,
+            "range": "± 28500",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 149535,
+            "range": "± 1077",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 3111,
+            "range": "± 168",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 3438,
+            "range": "± 4034",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 3916,
+            "range": "± 5585",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 3175,
+            "range": "± 164",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 15525,
+            "range": "± 173",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 2402300,
+            "range": "± 5869",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 2444547,
+            "range": "± 2268",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 5222,
+            "range": "± 3978",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 15568,
+            "range": "± 977",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 7133,
+            "range": "± 505",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 82897,
+            "range": "± 4221",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 14230,
+            "range": "± 601",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 750612,
+            "range": "± 17980",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 79141,
+            "range": "± 3664",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 11634,
+            "range": "± 677",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 768532,
+            "range": "± 16127",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 80614,
+            "range": "± 3950",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 13941,
+            "range": "± 595",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 3921726057,
+            "range": "± 61118797",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 53682941,
+            "range": "± 53018",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 13760082,
+            "range": "± 11376",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 45942283,
+            "range": "± 110780",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 6202677,
+            "range": "± 8602",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 24232,
+            "range": "± 573",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 9918,
+            "range": "± 343",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 3787,
+            "range": "± 350",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 139830,
+            "range": "± 3289",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 137051,
+            "range": "± 1899",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 93477,
+            "range": "± 1672",
             "unit": "ns/iter"
           }
         ]
