@@ -26,7 +26,7 @@
 //! - [`Simulation::spawn_rider()`](crate::sim::Simulation::spawn_rider)
 //!   — simple origin/destination/weight spawn (accepts `EntityId` or `StopId`).
 //! - [`Simulation::build_rider()`](crate::sim::Simulation::build_rider)
-//!   — fluent [`RiderBuilder`](crate::sim::RiderBuilder) for patience, preferences, access
+//!   — fluent [`RiderBuilder`] for patience, preferences, access
 //!   control, explicit groups, multi-leg routes (accepts `EntityId` or `StopId`).
 //! - [`Simulation::reroute()`](crate::sim::Simulation::reroute) — change a waiting
 //!   rider's destination mid-trip.

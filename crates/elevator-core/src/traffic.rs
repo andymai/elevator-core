@@ -2,22 +2,22 @@
 //!
 //! This module provides:
 //!
-//! - [`TrafficPattern`](crate::traffic::TrafficPattern) — origin/destination distribution
+//! - [`TrafficPattern`] — origin/destination distribution
 //!   presets (up-peak, down-peak, etc.).
-//! - [`TrafficSchedule`](crate::traffic::TrafficSchedule) — time-varying pattern selection
+//! - [`TrafficSchedule`] — time-varying pattern selection
 //!   across a simulated day.
-//! - [`TrafficSource`](crate::traffic::TrafficSource) — trait for external traffic
+//! - [`TrafficSource`] — trait for external traffic
 //!   generators that feed riders into a [`Simulation`](crate::sim::Simulation) each tick.
-//! - [`PoissonSource`](crate::traffic::PoissonSource) — Poisson-arrival traffic generator
+//! - [`PoissonSource`] — Poisson-arrival traffic generator
 //!   using schedules and spawn config.
-//! - [`SpawnRequest`](crate::traffic::SpawnRequest) — a single rider spawn instruction
+//! - [`SpawnRequest`] — a single rider spawn instruction
 //!   returned by a traffic source.
 //!
 //! # Design
 //!
 //! Traffic generation is **external to the simulation loop**. A
-//! [`TrafficSource`](crate::traffic::TrafficSource) produces
-//! [`SpawnRequest`](crate::traffic::SpawnRequest)s each tick; the consumer feeds them into
+//! [`TrafficSource`] produces
+//! [`SpawnRequest`]s each tick; the consumer feeds them into
 //! [`Simulation::spawn_rider`](crate::sim::Simulation::spawn_rider)
 //! (or the [`RiderBuilder`](crate::sim::RiderBuilder) for richer configuration).
 //!
