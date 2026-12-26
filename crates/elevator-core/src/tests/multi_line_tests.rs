@@ -2405,6 +2405,16 @@ fn a_rider_boards_only_a_car_whose_line_serves_the_destination() {
 }
 
 #[test]
+fn rider_of_destination_dispatch_changes_cars_at_the_transfer_stop() {
+    let mut sim = destination_dispatch_sim(two_group_config());
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+
+    sim.reroute_to(rider, StopId(2)).unwrap();
+
+    assert!(arrives_at(&mut sim, rider, StopId(2)));
+}
+
+#[test]
 fn dispatch_sends_no_car_whose_line_cannot_deliver_the_rider() {
     let mut config = one_group_config([&[StopId(0), StopId(1)], &[StopId(1), StopId(2)]]);
     config.building.stops[1].position = 5.0;
