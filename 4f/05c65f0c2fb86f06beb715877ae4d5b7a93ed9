@@ -1,0 +1,53 @@
+bindings.toml
+  s_16e4c3aefa66e5::t_8e777326d01373 629-631,637-646
+crates/elevator-core/src/sim.rs
+  s_2a5bc8ffe28ab3::t_9d260a3931ec92 33-34
+crates/elevator-core/src/sim/lifecycle.rs
+  s_16e4c3aefa66e5::t_bb5c2fefc8f148 17,142,206-273
+crates/elevator-core/src/sim/rider.rs
+  s_16e4c3aefa66e5::t_19e3c0bca20375 166-190,572
+crates/elevator-core/src/tests/multi_line_tests.rs
+  s_16e4c3aefa66e5::t_59fac67049c72a 2253-2314
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_3dfc3b7d5a2e83 1932-1940
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_692ba3f71fc05c 3664-3672,3698,3703-3704,3707-3708,5141-5143
+crates/elevator-ffi/tests/reroute.rs
+  s_16e4c3aefa66e5::t_2507cff4f212bf 1-174
+crates/elevator-wasm/src/lib.rs
+  s_16e4c3aefa66e5::t_1f2798b27d4149 2037-2041,2045-2046,2050-2053
+crates/elevator-wasm/tests/reroute.rs
+  s_16e4c3aefa66e5::t_b0ec9a0914ec72 1-129
+docs/src/headless-non-bevy.md
+  s_16e4c3aefa66e5::t_eeae568b2f94f0 17
+docs/src/rider-lifecycle.md
+  s_16e4c3aefa66e5::t_6f0738c92cd779 124,130-131
+docs/src/riders.md
+  s_16e4c3aefa66e5::t_0ae85064a9b582 119,125
+examples/gms2-extension/extension/elevator_ffi/elevator_ffi_generated.gml
+  s_16e4c3aefa66e5::t_65bd15146f4ed4 768-774
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f05c65f0c2fb86f06beb715877ae4d5b7a93ed9",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_2a5bc8ffe28ab3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fd2cb7f-4daf-4b12-a29a-581c6914bf32",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
