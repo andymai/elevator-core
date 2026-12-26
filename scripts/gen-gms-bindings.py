@@ -118,7 +118,7 @@ def parse_header_signatures() -> dict[str, dict]:
         r"(?P<ret>(?:enum\s+EvStatus|const\s+char\s*\*|struct\s+EvSim\s*\*"
         r"|uint32_t|uint64_t|int8_t|int32_t|int64_t|double|bool|void))\s*"
         r"(?P<name>ev_[a-zA-Z0-9_]+)\s*"
-        r"\((?P<args>[^)]*)\)\s*;",
+        r"\((?P<args>(?:[^()]|\([^()]*\))*)\)\s*;",
         re.DOTALL,
     )
     for m in pattern.finditer(text):
@@ -127,7 +127,8 @@ def parse_header_signatures() -> dict[str, dict]:
         raw_args = m.group("args").strip()
         args: list[str] = []
         if raw_args and raw_args != "void":
-            for arg in raw_args.split(","):
+            # Do not split at the commas inside a function-pointer type.
+            for arg in re.split(r",(?![^()]*\))", raw_args):
                 arg = arg.strip()
                 # Strip the parameter name; keep just the type.
                 args.append(classify_arg(arg))
@@ -151,8 +152,8 @@ def classify_arg(arg: str) -> str:
 
     - ``"string"``       — char* arg; rides `ty_string`, matches the
       native `*const c_char` ABI, no re-encoding.
-    - ``"callback"``     — function-pointer wrapper; cannot bind
-      (flagged at the caller).
+    - ``"callback"``     — function pointer; cannot bind (flagged at the
+      caller).
     - ``"real_native"``  — a bare ``double``; rides `ty_real` and lands
       in the float register exactly where Rust's `f64` ABI reads it.
       No shim re-encoding needed.
@@ -162,15 +163,14 @@ def classify_arg(arg: str) -> str:
       GMS didn't write (macOS arm64) or with the wrong encoding, so the
       shim must decode it — issues #876 / #879 / #883.
     """
+    # `void (*cb)(uint8_t level, const char *msg)` is flagged at the
+    # caller. This check comes first because the parameter list can
+    # contain a `char *`.
+    if "(*" in arg:
+        return "callback"
     # `const char *path` or `char *path` → string
     if re.search(r"\bchar\s*\*", arg) and "void" not in arg:
         return "string"
-    # `struct Option_EvLogFn` (function-pointer wrapper) — flagged at
-    # caller; classify_arg returning 'real' would be misleading. The
-    # gen function refuses to emit external_define for callbacks, so
-    # we surface this here too.
-    if "EvLogFn" in arg or "Option_" in arg:
-        return "callback"
     # A bare `double` (no `*`) rides the float register identically to
     # Rust's `f64` — no re-encoding. A `double *` out-pointer is a
     # pointer and falls through to `real_encoded`.

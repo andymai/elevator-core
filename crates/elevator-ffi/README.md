@@ -61,11 +61,21 @@ installed via `ev_set_log_callback` is protected by an internal mutex.
 
 Two paths, both seeing the same per-step stream:
 
-**Path A: callback** — wired through higher-level binding layers
-(C# P/Invoke, Godot gdnative, etc.) since cbindgen emits the
-function-pointer arg as the opaque `Option_EvLogFn` wrapper, which
-isn't directly constructible from raw C. See
-[`include/elevator_ffi.h`](include/elevator_ffi.h) for the type.
+**Path A: callback** works from any host that can pass a C function
+pointer (C, C# P/Invoke, Godot gdnative):
+
+```c
+static void on_log(uint8_t level, const char *msg) {
+    // msg is null-terminated UTF-8 and is valid only during this call.
+    printf("[%u] %s\n", level, msg);
+}
+
+ev_set_log_callback(on_log);
+ev_set_log_callback(NULL); // removes the callback
+```
+
+The callback must return normally. An exception or a Rust panic must not
+leave it.
 
 **Path B: polling** — works equally from C, GameMaker (which can't
 pass C function pointers), and any other host:
