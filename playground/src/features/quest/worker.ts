@@ -12,7 +12,11 @@
 declare const self: DedicatedWorkerGlobalScope;
 
 import type { EventDto, WasmSim } from "../../types";
-import { extractTopFrameLineCol, type ControllerErrorLocation } from "./controller-error";
+import {
+  CONTROLLER_SOURCE_NAME,
+  extractTopFrameLineCol,
+  type ControllerErrorLocation,
+} from "./controller-error";
 import { createPlayerApi, type PlayerApi, type PlayerEvent } from "./player-api";
 import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from "./protocol";
 
@@ -32,15 +36,20 @@ import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from 
  * sit a line or two off; the inline message still tells the truth.
  */
 const PROBE_KNOWN_LINE = 3;
+const SOURCE_URL_SUFFIX = `\n//# sourceURL=${CONTROLLER_SOURCE_NAME}`;
 let controllerLineOffset = 0;
+/** Empty when the runtime leaves the `sourceURL` name out of its stacks. */
+let controllerFrameName = CONTROLLER_SOURCE_NAME;
 {
   // Same `Function` access pattern `handleLoadController` uses below.
   const ProbeCtor = Function;
   try {
     // Two empty body lines so we don't share line 1 with the wrapper.
-    new ProbeCtor('\n\nthrow new Error("__quest_probe__")')();
+    new ProbeCtor(`\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`)();
   } catch (probe) {
-    const reported = extractTopFrameLineCol((probe as Error).stack);
+    const { stack } = probe as Error;
+    if (!stack?.includes(CONTROLLER_SOURCE_NAME)) controllerFrameName = "";
+    const reported = extractTopFrameLineCol(stack, controllerFrameName);
     if (reported && reported.line >= PROBE_KNOWN_LINE) {
       controllerLineOffset = reported.line - PROBE_KNOWN_LINE;
     }
@@ -52,11 +61,26 @@ const SOURCE_PREFIX_LINES = 1;
 
 function controllerErrorLocation(err: unknown): ControllerErrorLocation | null {
   if (!(err instanceof Error)) return null;
-  const reported = extractTopFrameLineCol(err.stack);
+  const reported = extractTopFrameLineCol(err.stack, controllerFrameName);
   if (!reported) return null;
   const sourceLine = reported.line - SOURCE_PREFIX_LINES - controllerLineOffset;
   if (sourceLine < 1) return null;
   return { line: sourceLine, column: reported.column };
+}
+
+/**
+ * Report an error from a request that runs the player's code. The
+ * location lets the host paint a Monaco marker at the offending line.
+ * It is absent when the player's code is not on the stack.
+ */
+function postControllerError(id: number, err: unknown): void {
+  const loc = controllerErrorLocation(err);
+  post({
+    kind: "error",
+    id,
+    message: errorMessage(err),
+    ...(loc !== null ? { line: loc.line, column: loc.column } : {}),
+  });
 }
 
 interface WasmModule {
@@ -122,7 +146,7 @@ function handleTick(id: number, ticks: number, wantVisuals: boolean): void {
       : { tick, metrics };
     post({ kind: "tick-result", id, result });
   } catch (err) {
-    post({ kind: "error", id, message: errorMessage(err) });
+    postControllerError(id, err);
   }
 }
 
@@ -261,26 +285,16 @@ function handleLoadController(
     // unlockedApi list (only the methods the curriculum has
     // introduced so far).
     //
-    // No timeout in this PR — `Function`-compiled code can't be
-    // interrupted from inside the worker. The host-side
-    // `loadController` adds a race-against-timeout.
+    // `Function`-compiled code can't be interrupted from inside the
+    // worker. The host-side `WorkerSim` adds a race-against-timeout.
     const FunctionCtor = Function;
-    const factory = FunctionCtor("sim", `"use strict";\n${source}`) as (
+    const factory = FunctionCtor("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
       simArg: ReturnType<PlayerApi["simFor"]>,
     ) => void;
     factory(session.player.simFor(unlockedApi));
     post({ kind: "ok", id });
   } catch (err) {
-    // Player-source errors land here — pin the location so the host
-    // can paint a Monaco marker at the offending line. Other error
-    // sources in this worker (init / tick / spawn / set-strategy)
-    // leave line/column unset since their throws aren't user-source.
-    const loc = controllerErrorLocation(err);
-    const response: WorkerToHost =
-      loc !== null
-        ? { kind: "error", id, message: errorMessage(err), line: loc.line, column: loc.column }
-        : { kind: "error", id, message: errorMessage(err) };
-    post(response);
+    postControllerError(id, err);
   }
 }
 
@@ -293,7 +307,7 @@ function handleStageEvent(id: number, event: PlayerEvent): void {
     session.player.notify(event);
     post({ kind: "ok", id });
   } catch (err) {
-    post({ kind: "error", id, message: errorMessage(err) });
+    postControllerError(id, err);
   }
 }
 

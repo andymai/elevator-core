@@ -30,7 +30,7 @@ export interface PlayerApi {
   stopRef(id: number): bigint;
   /**
    * Step one tick, then run the `onEvent` handlers. Returns the events of
-   * the tick. Throws what a handler threw.
+   * the tick. Throws what a rank function or a handler threw.
    */
   step(): EventDto[];
   /** Run the `onEvent` handlers for an event that the stage makes. */
@@ -110,6 +110,7 @@ export function createPlayerApi(wasm: WasmSim): PlayerApi {
   const handlers = new Map<string, EventHandler[]>();
   const directions = new Map<bigint, 1 | -1 | 0>();
   let hasRank = false;
+  let rankFailure: { readonly cause: unknown } | null = null;
 
   const stopIds = (refsOrSlots: Iterable<bigint | number>): number[] =>
     [...refsOrSlots].map((ref) => stops.id(ref)).filter((id) => id !== undefined);
@@ -138,15 +139,22 @@ export function createPlayerApi(wasm: WasmSim): PlayerApi {
     setStrategy: (name: string) => wasm.setStrategy(name),
     setStrategyJs(name: string, rank: RankFn): boolean {
       hasRank = true;
-      return wasm.setStrategyJs(name, (ctx: JsRankContext) =>
-        rank({
-          car: BigInt(cars.id(ctx.car) ?? 0),
-          carPosition: ctx.carPosition,
-          carDirection: directions.get(ctx.car) ?? 0,
-          stop: BigInt(stops.id(ctx.stop) ?? 0),
-          stopPosition: ctx.stopPosition,
-        }),
-      );
+      return wasm.setStrategyJs(name, (ctx: JsRankContext) => {
+        if (rankFailure !== null) return null;
+        try {
+          return rank({
+            car: BigInt(cars.id(ctx.car) ?? 0),
+            carPosition: ctx.carPosition,
+            carDirection: directions.get(ctx.car) ?? 0,
+            stop: BigInt(stops.id(ctx.stop) ?? 0),
+            stopPosition: ctx.stopPosition,
+          });
+        } catch (cause) {
+          // The wasm side reads a throw as `null`, so keep it for `step`.
+          rankFailure = { cause };
+          return null;
+        }
+      });
     },
     setServiceMode(car: bigint, mode: string): void {
       unwrap(wasm.setServiceMode(cars.ref(car), mode));
@@ -212,6 +220,7 @@ export function createPlayerApi(wasm: WasmSim): PlayerApi {
         }
       }
       wasm.stepMany(1);
+      if (rankFailure !== null) throw rankFailure.cause;
       const events = wasm.drainEvents();
       if (handlers.size > 0) events.map(translate).forEach(notify);
       return events;

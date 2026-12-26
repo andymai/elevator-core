@@ -70,9 +70,10 @@ async function sendDueEvents(
   sim: WorkerSim,
   events: readonly ScheduledEvent[],
   throughTick: number,
+  timeout: { timeoutMs?: number },
 ): Promise<readonly ScheduledEvent[]> {
   for (const { event } of events.filter(({ atTick }) => atTick <= throughTick)) {
-    await sim.stageEvent({ ...event, tick: throughTick });
+    await sim.stageEvent({ ...event, tick: throughTick }, timeout);
   }
   return events.filter(({ atTick }) => atTick > throughTick);
 }
@@ -92,13 +93,16 @@ export interface StageResult {
 export interface RunStageOptions {
   /** Hard cap on simulation ticks. Defaults to the stage's own `maxTicks`. */
   readonly maxTicks?: number;
-  /** Worker-side controller-execution timeout in ms. */
+  /**
+   * Time limit in ms for each request that runs the player's code: the
+   * initial run, a tick batch, and a stage event. Defaults to 1000.
+   */
   readonly timeoutMs?: number;
   /**
    * Number of sim ticks per `tick()` request. Smaller batches let the
    * runner check `passFn` more frequently and exit earlier; larger
    * batches reduce postMessage round trips. Default 60 (one sim-second
-   * at the standard tick rate).
+   * at the standard tick rate), at least 1.
    */
   readonly batchTicks?: number;
   /**
@@ -121,7 +125,8 @@ export interface RunStageOptions {
  * Run `source` against `stage`, returning the grade.
  *
  * The promise rejects if the worker fails to spawn, the controller
- * source fails to compile, or the controller throws during execution.
+ * source fails to compile, the controller, its rank function or an event
+ * handler throws, or one of them does not return in time.
  * A `passFn === false` result resolves with `passed: false, stars: 0`
  * — that's a graded outcome, not an error.
  */
@@ -131,7 +136,8 @@ export async function runStage(
   opts: RunStageOptions = {},
 ): Promise<StageResult> {
   const maxTicks = opts.maxTicks ?? stage.maxTicks;
-  const batchTicks = opts.batchTicks ?? 60;
+  const batchTicks = Math.max(1, Math.floor(opts.batchTicks ?? 60));
+  const timeout = opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs };
 
   const sim = await createWorkerSim({
     configRon: stage.configRon,
@@ -163,11 +169,7 @@ export async function runStage(
     // `Stage.unlockedApi` is `readonly` and the protocol's field
     // is also readonly — the reference passes straight through
     // structured-clone, no copy involved.
-    const loadOptions: { timeoutMs?: number; unlockedApi: readonly string[] } = {
-      unlockedApi: stage.unlockedApi,
-    };
-    if (opts.timeoutMs !== undefined) loadOptions.timeoutMs = opts.timeoutMs;
-    await sim.loadController(source, loadOptions);
+    await sim.loadController(source, { unlockedApi: stage.unlockedApi, ...timeout });
 
     let lastMetrics: MetricsDto | null = null;
     let endTick = 0;
@@ -176,12 +178,12 @@ export async function runStage(
     while (endTick < maxTicks) {
       const remaining = maxTicks - endTick;
       const step = Math.min(batchTicks, remaining);
-      const result = await sim.tick(step, wantVisuals ? { wantVisuals: true } : undefined);
+      const result = await sim.tick(step, { wantVisuals, ...timeout });
       lastMetrics = result.metrics;
       endTick = result.tick;
       // Events go first, so that a floor that the controller adds in
       // response is there for the riders of the same batch.
-      pendingEvents = await sendDueEvents(sim, pendingEvents, endTick);
+      pendingEvents = await sendDueEvents(sim, pendingEvents, endTick, timeout);
       // Spawn any seed riders whose `atTick` falls inside the just-
       // elapsed batch window. New arrivals show up no later than the
       // start of the next batch — within a few ticks of their

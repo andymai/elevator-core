@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { API_REFERENCE, runStage, stageById, STAGES, type Stage } from "../features/quest";
+import { ControllerError } from "../features/quest/controller-error";
 import { createPlayerApi } from "../features/quest/player-api";
 import type { WasmSim } from "../types";
 import { installWorkerGlobals } from "./quest-worker-harness";
@@ -100,6 +101,36 @@ describe("quest: what a controller sees", () => {
     await expect(check("first-floor", 'sim.setStrategy("etd");')).rejects.toThrow(
       "sim.setStrategy is locked at this stage. Unlocked methods: pushDestination.",
     );
+  });
+
+  it.each([
+    ["at load", "first-floor", "\nsim.pushDestination(0n, 9n);", /no stop 9/, 2],
+    [
+      "in a rank function",
+      "rank-first",
+      'sim.setStrategyJs("mine", (ctx) => {\n  return ctx.car.missing.field;\n});',
+      /undefined/,
+      2,
+    ],
+    [
+      "in an event handler",
+      "car-buttons",
+      'sim.onEvent("hall-button-pressed", () => {\n\n  missing();\n});',
+      /missing is not defined/,
+      3,
+    ],
+    [
+      "in a handler of a stage event",
+      "build-floor",
+      'sim.onEvent("construction-complete", () => {\n  missing();\n});',
+      /missing is not defined/,
+      2,
+    ],
+  ])("an error %s rejects the run with its line", async (_where, id, source, message, line) => {
+    const failure = await runStage(stage(id), source).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(ControllerError);
+    expect((failure as ControllerError).message).toMatch(message);
+    expect((failure as ControllerError).location?.line).toBe(line);
   });
 
   it("the API reference lists every method", () => {
