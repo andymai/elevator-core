@@ -1,0 +1,27 @@
+crates/elevator-core/src/sim/calls.rs
+  s_16e4c3aefa66e5::t_e24b13570378c0 174-179,183,186-187,196,199-208,210-211
+crates/elevator-core/src/sim/eta.rs
+  s_16e4c3aefa66e5::t_0f8ec895550989 7,53-60,72-89
+crates/elevator-core/src/tests/eta_tests.rs
+  s_16e4c3aefa66e5::t_36fa9f2f35c383 1-3,276-352
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_eee04016b9b19b 8586-8614
+docs/src/hall-calls.md
+  s_16e4c3aefa66e5::t_30e2175eecfd54 101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2fe313d6f6f43f1126957a1d55af3cb5e704e34d",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
