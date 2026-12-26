@@ -8,7 +8,7 @@
 //! Use it when:
 //!
 //! - You're filtering on a combination of components
-//!   ([`With`](crate::query::With) / [`Without`](crate::query::Without)
+//!   ([`With`] / [`Without`]
 //!   / multiple `&T` slots) — e.g. "all riders with a `VipTag`
 //!   extension and a position".
 //! - You're operating on game-defined [`Ext<T>`](crate::query::Ext)

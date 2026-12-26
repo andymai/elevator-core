@@ -1,8 +1,8 @@
 //! Lazy-rebuilt connectivity graph for cross-line topology queries.
 //!
-//! [`TopologyGraph`](crate::topology::TopologyGraph) tracks which stops are reachable
+//! [`TopologyGraph`] tracks which stops are reachable
 //! from which, via which groups and lines. It is rebuilt from
-//! [`ElevatorGroup`](crate::dispatch::ElevatorGroup) data on demand
+//! [`ElevatorGroup`] data on demand
 //! (when marked dirty) and supports BFS-based reachability, transfer-point
 //! detection, and shortest-route computation.
 
