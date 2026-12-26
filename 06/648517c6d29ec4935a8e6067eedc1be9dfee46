@@ -1,0 +1,67 @@
+assets/contract-corpus/golden.txt
+  s_16e4c3aefa66e5::t_fd9cb18f8c9506 4-6,8
+crates/elevator-core/examples/playground_audit.rs
+  s_16e4c3aefa66e5::t_96dfa219253947 59,269,387
+crates/elevator-core/src/dispatch/assignment.rs
+  s_16e4c3aefa66e5::t_1e9074c438954d 59-60,147-150,195-196,204,206,211-214,230-238,240
+crates/elevator-core/src/dispatch/loop_schedule.rs
+  s_16e4c3aefa66e5::t_ce42d72dc5abea 330-334
+crates/elevator-core/src/events.rs
+  s_16e4c3aefa66e5::t_a40b57e661bda9 150-153
+crates/elevator-core/src/metrics.rs
+  s_16e4c3aefa66e5::t_238dba5e71fb28 5,9-10,87-92,147,384-399
+crates/elevator-core/src/scenario.rs
+  s_16e4c3aefa66e5::t_fe89088119a864 44-45,262-263
+crates/elevator-core/src/sim/construction.rs
+  s_16e4c3aefa66e5::t_4fe390100864b6 791-794,815-824
+crates/elevator-core/src/sim/lifecycle.rs
+  s_16e4c3aefa66e5::t_9bf4b9d6112a8a 720
+crates/elevator-core/src/systems/dispatch.rs
+  s_16e4c3aefa66e5::t_1b234740943282 214,377-383,393-395,397-399,416,422,424,430,432
+crates/elevator-core/src/systems/metrics.rs
+  s_16e4c3aefa66e5::t_9046198fd2a382 53-56,70-71
+crates/elevator-core/src/tests/config_tests.rs
+  s_16e4c3aefa66e5::t_4a54e60145f1dd 269-287
+crates/elevator-core/src/tests/dispatch_tests.rs
+  s_16e4c3aefa66e5::t_8b1945fcd11ceb 955-1034
+crates/elevator-core/src/tests/etd_compute_cost_tests.rs
+  s_16e4c3aefa66e5::t_7617c8190eaeb5 25-27,185-216
+crates/elevator-core/src/tests/etd_mutant_tests.rs
+  s_16e4c3aefa66e5::t_0b0d3ccfdf9a4b 187-190,194-199,211,219
+crates/elevator-core/src/tests/hall_call_tests.rs
+  s_16e4c3aefa66e5::t_f91154e13447b7 1091-1138
+crates/elevator-core/src/tests/multi_line_tests.rs
+  s_16e4c3aefa66e5::t_3fbb52a31d624b 1516-1529
+crates/elevator-core/src/tests/mutation_kills_tests.rs
+  s_16e4c3aefa66e5::t_d9e7f006c07972 9,20,147,149-179,187,192-199
+crates/elevator-core/src/tests/resident_tests.rs
+  s_16e4c3aefa66e5::t_8473a1e6ae1848 93-144
+crates/elevator-core/src/tests/scenario_tests.rs
+  s_16e4c3aefa66e5::t_da7e8f87092707 458-488
+crates/elevator-core/src/tests/snapshot_tests.rs
+  s_16e4c3aefa66e5::t_618cab3b606b85 1137,1146
+crates/elevator-core/src/tests/world_tests.rs
+  s_16e4c3aefa66e5::t_9288b2ec0a80c8 382-418
+docs/src/config-versioning.md
+  s_16e4c3aefa66e5::t_6bcaed79e59882 24-26
+docs/src/events-metrics.md
+  s_16e4c3aefa66e5::t_0648d431d725b5 144
+docs/src/testing.md
+  s_16e4c3aefa66e5::t_db4469aa9b7e1c 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "06648517c6d29ec4935a8e6067eedc1be9dfee46",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
