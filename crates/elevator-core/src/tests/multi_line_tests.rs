@@ -7,8 +7,9 @@ use crate::config::{
     BuildingConfig, ElevatorConfig, GroupConfig, LineConfig, PassengerSpawnConfig, SimConfig,
     SimulationParams,
 };
+use crate::dispatch::DestinationDispatch;
 use crate::dispatch::scan::ScanDispatch;
-use crate::entity::ElevatorId;
+use crate::entity::{ElevatorId, RiderId};
 use crate::error::SimError;
 use crate::events::Event as SimEvent;
 use crate::ids::GroupId;
@@ -2347,6 +2348,104 @@ fn reroute_to_rejects_a_rider_that_is_aboard() {
         sim.reroute_to(rider, StopId(0)),
         Err(SimError::WrongRiderPhase { .. })
     ));
+}
+
+/// `two_group_config` with both lines in one group, and with new stop lists.
+fn one_group_config(serves: [&[StopId]; 2]) -> SimConfig {
+    let mut config = two_group_config();
+    let groups = config.building.groups.as_mut().unwrap();
+    groups.truncate(1);
+    groups[0].lines = vec![1, 2];
+    for (line, stops) in config
+        .building
+        .lines
+        .as_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(serves)
+    {
+        line.serves = stops.to_vec();
+        line.elevators[0].starting_stop = stops[0];
+    }
+    config
+}
+
+/// A simulation of `config` with every group under destination dispatch.
+fn destination_dispatch_sim(mut config: SimConfig) -> Simulation {
+    for group in config.building.groups.as_mut().unwrap() {
+        group.dispatch = crate::dispatch::BuiltinStrategy::Destination;
+        group.hall_call_mode = Some(crate::dispatch::HallCallMode::Destination);
+    }
+    Simulation::new(&config, DestinationDispatch::new()).unwrap()
+}
+
+fn arrives_at(sim: &mut Simulation, rider: RiderId, stop: StopId) -> bool {
+    let stop = sim.stop_entity(stop).unwrap();
+    (0..6000).any(|_| {
+        sim.step();
+        let r = sim.world().rider(rider.entity()).unwrap();
+        r.phase() == RiderPhase::Arrived && r.current_stop() == Some(stop)
+    })
+}
+
+#[test]
+fn a_rider_boards_only_a_car_whose_line_serves_the_destination() {
+    let config = one_group_config([&[StopId(0), StopId(1)], &[StopId(0), StopId(1), StopId(2)]]);
+    for mut sim in [
+        Simulation::new(&config, ScanDispatch::new()).unwrap(),
+        destination_dispatch_sim(config),
+    ] {
+        let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+
+        assert!(
+            arrives_at(&mut sim, rider, StopId(2)),
+            "rider should skip the car of the low line"
+        );
+    }
+}
+
+#[test]
+fn dispatch_sends_no_car_whose_line_cannot_deliver_the_rider() {
+    let mut config = one_group_config([&[StopId(0), StopId(1)], &[StopId(1), StopId(2)]]);
+    config.building.stops[1].position = 5.0;
+    config.building.lines.as_mut().unwrap()[1].elevators[0].starting_stop = StopId(2);
+    let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+    let low_car = sim
+        .world()
+        .iter_elevators()
+        .find(|(_, position, _)| position.value == 0.0)
+        .unwrap()
+        .0;
+    let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+
+    assert!(arrives_at(&mut sim, rider, StopId(2)));
+
+    assert_eq!(sim.world().position(low_car).unwrap().value, 0.0);
+}
+
+#[test]
+fn a_car_at_the_stop_does_not_cover_riders_that_its_line_cannot_deliver() {
+    let mut config =
+        one_group_config([&[StopId(0), StopId(1)], &[StopId(0), StopId(1), StopId(2)]]);
+    config.building.lines.as_mut().unwrap()[1].elevators[0].starting_stop = StopId(2);
+    let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+    let ground = sim.stop_entity(StopId(0)).unwrap();
+    let car_at = |sim: &Simulation, stop| {
+        let position = sim.world().stop_position(stop).unwrap();
+        let mut cars = sim.world().iter_elevators();
+        cars.find(|(_, p, _)| p.value == position).unwrap().0
+    };
+    let low_car = car_at(&sim, ground);
+    let high_car = car_at(&sim, sim.stop_entity(StopId(2)).unwrap());
+
+    sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    sim.step();
+    sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.step();
+
+    let phase = |car| sim.world().elevator(car).unwrap().phase();
+    assert_eq!(phase(low_car), ElevatorPhase::DoorOpening);
+    assert_eq!(phase(high_car), ElevatorPhase::MovingToStop(ground));
 }
 
 #[test]

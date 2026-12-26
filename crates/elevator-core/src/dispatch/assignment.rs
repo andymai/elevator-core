@@ -220,13 +220,18 @@ fn pending_stops_minus_covered(
         }
         let mut total_weight = 0.0;
         for rider in manifest.waiting_riders_at(stop_eid) {
-            let required_line = world
-                .route(rider.id)
-                .and_then(Route::current)
-                .and_then(|leg| match leg.via {
-                    TransportMode::Line(l) => Some(l),
-                    _ => None,
-                });
+            let leg = world.route(rider.id).and_then(Route::current);
+            if let Some(leg) = leg
+                && !lines_here
+                    .iter()
+                    .any(|&(line, _)| group.line_finishes_leg(line, leg))
+            {
+                return false;
+            }
+            let required_line = leg.and_then(|leg| match leg.via {
+                TransportMode::Line(l) => Some(l),
+                _ => None,
+            });
             let weight = rider.weight.value();
             if let Some(required) = required_line {
                 let Some((_, free)) = lines_here.iter_mut().find(|(l, _)| *l == required) else {

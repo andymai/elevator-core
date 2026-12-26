@@ -262,14 +262,17 @@ fn rider_can_board(
     if rider.weight.value() > remaining_capacity {
         return false;
     }
-    // Match `systems::loading`'s direction filter: a rider whose trip
-    // goes the opposite way of the car's committed direction will not
-    // be boarded. An unknown destination (no route yet) is treated as
-    // unconstrained — let the rider through and let the loading phase
-    // make the final call.
+    // Match `systems::loading`'s line and direction filters: a rider whose
+    // trip ends off the car's line, or goes the opposite way of the car's
+    // committed direction, will not be boarded. An unknown destination (no
+    // route yet) is treated as unconstrained — let the rider through and
+    // let the loading phase make the final call.
     let Some(dest) = rider.destination else {
         return true;
     };
+    if !ctx.group.line_serves(car.line(), dest) {
+        return false;
+    }
     let Some(dest_pos) = ctx.world.stop_position(dest) else {
         return true;
     };
@@ -712,6 +715,30 @@ impl ElevatorGroup {
             }
             crate::components::TransportMode::Walk => false,
         }
+    }
+
+    /// Whether a car of `line` can take a rider to the end of `leg`: the
+    /// leg allows the line, and the line serves the stop where it ends.
+    pub(crate) fn line_finishes_leg(
+        &self,
+        line: EntityId,
+        leg: &crate::components::RouteLeg,
+    ) -> bool {
+        let accepts = match leg.via {
+            crate::components::TransportMode::Group(g) => g == self.id,
+            crate::components::TransportMode::Line(l) => l == line,
+            crate::components::TransportMode::Walk => false,
+        };
+        accepts && self.line_serves(line, leg.to)
+    }
+
+    /// Whether `line` serves `stop`. True for a line that is not in this
+    /// group, as in fixtures whose cars have no line entity.
+    fn line_serves(&self, line: EntityId, stop: EntityId) -> bool {
+        self.lines
+            .iter()
+            .find(|li| li.entity() == line)
+            .is_none_or(|li| li.serves().contains(&stop))
     }
 
     /// Push a stop entity directly into the group's stop cache.

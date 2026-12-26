@@ -28,7 +28,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::components::{DestinationQueue, Direction, ElevatorPhase};
+use crate::components::{DestinationQueue, Direction, ElevatorPhase, RouteLeg};
 use crate::entity::EntityId;
 use crate::world::{ExtKey, World};
 
@@ -176,7 +176,7 @@ impl DispatchStrategy for DestinationDispatch {
         // `disable`/`remove_elevator` normally clear these; this is the
         // defense layer if cleanup is ever missed.)
         let mut stale_assignments: Vec<EntityId> = Vec::new();
-        let mut pending: Vec<(EntityId, EntityId, EntityId, f64)> = Vec::new();
+        let mut pending: Vec<(EntityId, RouteLeg, EntityId, f64)> = Vec::new();
         for (_, riders) in manifest.iter_waiting_stops() {
             for info in riders {
                 if let Some(AssignedCar(c)) = world.ext::<AssignedCar>(info.id) {
@@ -206,7 +206,7 @@ impl DispatchStrategy for DestinationDispatch {
                 if !group.accepts_leg(leg) {
                     continue;
                 }
-                pending.push((info.id, leg.from, dest, info.weight.value()));
+                pending.push((info.id, leg.clone(), dest, info.weight.value()));
             }
         }
         pending.sort_by_key(|(rid, ..)| *rid);
@@ -238,11 +238,15 @@ impl DispatchStrategy for DestinationDispatch {
             }
         }
 
-        for (rid, origin, dest, weight) in pending {
+        for (rid, leg, dest, weight) in pending {
+            let origin = leg.from;
             let best = candidate_cars
                 .iter()
                 .filter_map(|&eid| {
                     let car = world.elevator(eid)?;
+                    if !group.line_finishes_leg(car.line(), &leg) {
+                        return None;
+                    }
                     if car.restricted_stops().contains(&dest)
                         || car.restricted_stops().contains(&origin)
                     {

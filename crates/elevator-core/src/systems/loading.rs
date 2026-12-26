@@ -205,6 +205,10 @@ fn collect_actions(
                             return None; // Walking riders don't board elevators.
                         }
                     }
+                    // A rider exits only at a stop of this car's line.
+                    if serves.is_some_and(|s| !s.contains(&leg.to)) {
+                        return None;
+                    }
                 }
                 // Access control: check rider can reach destination via this elevator.
                 if let Some(dest) = world.route(rid).and_then(Route::current_destination) {
