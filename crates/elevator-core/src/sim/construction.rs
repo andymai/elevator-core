@@ -1023,7 +1023,7 @@ impl Simulation {
             {
                 let car_count = lc
                     .max_cars
-                    .map_or_else(|| lc.elevators.len(), |max| max.max(lc.elevators.len()));
+                    .map_or(lc.elevators.len(), |max| max.max(lc.elevators.len()));
                 if car_count > 0 {
                     #[allow(
                         clippy::cast_precision_loss,

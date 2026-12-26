@@ -17,7 +17,7 @@
 //! enforce the stickiness invariant.
 //!
 //! This is a sim — not a faithful reproduction of any vendor's controller.
-//! Each assigned car's [`DestinationQueue`](crate::components::DestinationQueue)
+//! Each assigned car's [`DestinationQueue`]
 //! is rebuilt every dispatch tick from the set of live sticky commitments
 //! (waiting riders contribute origin + dest; riding riders contribute dest)
 //! and arranged into a direction-aware two-run (plus fallback third-run)

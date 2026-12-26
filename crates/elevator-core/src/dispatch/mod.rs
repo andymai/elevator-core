@@ -1,11 +1,11 @@
 //! Pluggable dispatch strategies for assigning elevators to stops.
 //!
 //! Strategies express preferences as scores on `(car, stop)` pairs via
-//! [`DispatchStrategy::rank`](crate::dispatch::DispatchStrategy::rank). The
+//! [`DispatchStrategy::rank`]. The
 //! dispatch system then runs an optimal bipartite assignment (Kuhn–Munkres /
 //! Hungarian algorithm) so coordination — one car per hall call — is a library
 //! invariant, not a per-strategy responsibility. Cars left unassigned are
-//! handed to [`DispatchStrategy::fallback`](crate::dispatch::DispatchStrategy::fallback)
+//! handed to [`DispatchStrategy::fallback`]
 //! for per-car policy (idle, park, etc.).
 //!
 //! # Example: custom dispatch strategy

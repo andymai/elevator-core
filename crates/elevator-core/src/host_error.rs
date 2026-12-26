@@ -7,7 +7,7 @@
 //! enumerate the *kinds* of failures separately, drifting whenever a
 //! new failure mode landed.
 //!
-//! [`ErrorKind`](crate::host_error::ErrorKind) is the shared
+//! [`ErrorKind`] is the shared
 //! vocabulary. Hosts map it to their native error type (FFI provides
 //! `From<ErrorKind> for EvStatus`).
 //!

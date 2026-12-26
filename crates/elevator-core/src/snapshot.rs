@@ -1,6 +1,6 @@
 //! World snapshot for save/load functionality.
 //!
-//! Provides [`WorldSnapshot`](crate::snapshot::WorldSnapshot) which captures the full simulation state
+//! Provides [`WorldSnapshot`] which captures the full simulation state
 //! (all entities, components, groups, metrics, tick counter) in a
 //! serializable form. Games choose the serialization format via serde.
 //!
