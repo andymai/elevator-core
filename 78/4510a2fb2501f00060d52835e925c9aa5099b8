@@ -1,0 +1,59 @@
+crates/elevator-core/src/topology.rs
+  s_16e4c3aefa66e5::t_a4c33087583b1a 139-150,167
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 3665-3667,3670-3673
+crates/elevator-core/src/sim/topology.rs
+  s_16e4c3aefa66e5::t_a4c33087583b1a 1148,1154
+crates/elevator-core/src/dispatch/mod.rs
+  s_16e4c3aefa66e5::t_a4c33087583b1a 706-713
+crates/elevator-core/src/tests/hall_call_tests.rs
+  s_16e4c3aefa66e5::t_93c7131256d452 77-92
+  s_16e4c3aefa66e5::t_abe49003c8a915 101-103
+  s_16e4c3aefa66e5::t_772e0ca8600d72 3,59-76,93-100,104-136
+  s_16e4c3aefa66e5::t_51e7e32866ff96 137
+crates/elevator-core/src/error.rs
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 91,102-103
+crates/elevator-core/src/sim/lifecycle.rs
+  s_16e4c3aefa66e5::t_a4c33087583b1a 133-135,217-226,230-232,234,238-239,248,250,265
+  s_16e4c3aefa66e5::t_b0ce932c688c8b 206,210-216,837-852,855,886,898-900
+  s_16e4c3aefa66e5::t_797b29655d6833 773-774,901-902,909
+crates/elevator-core/src/tests/reroute_tests.rs
+  s_16e4c3aefa66e5::t_772e0ca8600d72 303-340
+  s_16e4c3aefa66e5::t_63a09c598addd3 302
+docs/src/error-handling.md
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 44-45,48
+crates/elevator-wasm/src/lib.rs
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 2039-2042,2047-2048
+  s_16e4c3aefa66e5::t_fc6725fdeff925 507
+crates/elevator-core/src/tests/multi_line_tests.rs
+  s_16e4c3aefa66e5::t_93c7131256d452 2603-2605
+  s_16e4c3aefa66e5::t_772e0ca8600d72 12,2391-2459,2464-2499,2516-2517,2519-2521,2523-2531
+  s_16e4c3aefa66e5::t_e4170e5db47dd9 2532-2533,2588-2602,2606-2617
+  s_16e4c3aefa66e5::t_14b123324bfaeb 2460-2463,2518,2522
+  s_16e4c3aefa66e5::t_e0ac39746547b5 11,2618
+crates/elevator-ffi/tests/reroute.rs
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 6-8,159-177
+  s_16e4c3aefa66e5::t_6824af40d95159 178-180
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 1936-1938,1941-1944
+crates/elevator-core/src/sim/rider.rs
+  s_16e4c3aefa66e5::t_a4c33087583b1a 71-72,95,108-122,124,132,167-168,176,178-184,206,238,428-434,437,440-448,462-477,560-562,583,590
+docs/src/rider-lifecycle.md
+  s_16e4c3aefa66e5::t_a7052e76cbdd48 130-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "784510a2fb2501f00060d52835e925c9aa5099b8",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
