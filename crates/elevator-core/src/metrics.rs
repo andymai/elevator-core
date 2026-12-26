@@ -2,11 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::collections::VecDeque;
 use std::fmt;
-
-use crate::entity::EntityId;
 
 /// Aggregated simulation metrics, updated each tick from events.
 ///
@@ -84,12 +81,6 @@ pub struct Metrics {
     /// default matches [`default_wait_sample_capacity`], ~80 KB of RAM.
     #[serde(default = "default_wait_sample_capacity")]
     pub(crate) wait_sample_capacity: usize,
-    /// Residents abandoned since the last metrics phase because their stop
-    /// closed. Their trip already has a counted outcome, so the matching
-    /// [`Event::RiderAbandoned`](crate::events::Event::RiderAbandoned) must
-    /// not count as a second one. Skipped in snapshots, as the event bus is.
-    #[serde(skip)]
-    abandoned_residents: BTreeSet<EntityId>,
 }
 
 /// Default capacity for the wait-sample ring buffer. 10 000 samples is
@@ -144,7 +135,6 @@ impl Metrics {
             throughput_window_ticks: 3600, // default: 1 minute at 60 tps
             wait_samples: VecDeque::new(),
             wait_sample_capacity: default_wait_sample_capacity(),
-            abandoned_residents: BTreeSet::new(),
         }
     }
 
@@ -379,22 +369,6 @@ impl Metrics {
         if self.total_spawned > 0 {
             self.abandonment_rate = self.total_abandoned as f64 / self.total_spawned as f64;
         }
-    }
-
-    /// Mark a resident whose stop closed, so that its abandonment is not
-    /// counted as a second outcome of the same trip.
-    pub(crate) fn mark_abandoned_resident(&mut self, rider: EntityId) {
-        self.abandoned_residents.insert(rider);
-    }
-
-    /// Clear the mark on `rider`. Returns `true` if the rider had one.
-    pub(crate) fn take_abandoned_resident(&mut self, rider: EntityId) -> bool {
-        self.abandoned_residents.remove(&rider)
-    }
-
-    /// Clear the marks whose event did not reach the metrics phase.
-    pub(crate) fn clear_abandoned_residents(&mut self) {
-        self.abandoned_residents.clear();
     }
 
     /// Record a rider settling as a resident.

@@ -736,8 +736,9 @@ impl Simulation {
                 rid,
                 crate::components::rider_state::InternalRiderPhase::Abandoned { stop: id },
             );
-            self.metrics.mark_abandoned_resident(rid);
-            self.events.emit(Event::RiderAbandoned {
+            // The trip of a resident ended before, and the metrics counted
+            // its result then.
+            self.events.emit_uncounted(Event::RiderAbandoned {
                 rider: rid,
                 stop: id,
                 tag,

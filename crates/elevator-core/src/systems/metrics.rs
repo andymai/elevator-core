@@ -23,7 +23,7 @@ pub fn run(
     let mut tag_boards: Vec<(crate::entity::EntityId, u64)> = Vec::new();
     let mut tag_terminals: Vec<(crate::entity::EntityId, bool)> = Vec::new(); // (rider, is_delivery)
 
-    for event in events.peek() {
+    for event in events.counted() {
         match event {
             Event::RiderSpawned { rider, .. } => {
                 metrics.record_spawn();
@@ -50,9 +50,6 @@ pub fn run(
                 }
             }
             Event::RiderAbandoned { rider, .. } => {
-                if metrics.take_abandoned_resident(*rider) {
-                    continue;
-                }
                 metrics.record_abandonment();
                 tag_terminals.push((*rider, false));
             }
@@ -67,8 +64,6 @@ pub fn run(
             _ => {}
         }
     }
-
-    metrics.clear_abandoned_residents();
 
     // Update per-tag metrics and clean up terminal riders.
     if let Some(tags) = world.resource_mut::<MetricTags>() {
