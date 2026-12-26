@@ -1933,12 +1933,15 @@ enum EvStatus ev_sim_untag_entity(struct EvSim *handle, uint64_t entity_id, cons
  * Send a `Waiting` or `Resident` rider to `new_destination_entity_id`
  * (e.g. tenant changes mind).
  *
- * The rider keeps its current dispatch group when that group serves both
- * the rider's stop and the new destination. Otherwise the route is picked
- * as for a new rider, and it can have more than one leg.
+ * The rider keeps its current dispatch group when a line of that group
+ * serves both the rider's stop and the new destination. Otherwise the
+ * route is picked as for a new rider, and it can have more than one leg.
  *
  * Returns `EvStatus_NotFound` if the rider has no current stop or no
- * route to the new destination exists.
+ * route to the new destination exists, for example because one of the
+ * two stops is disabled. Returns `EvStatus_InvalidArg` if the new
+ * destination is the rider's stop. After an error, the rider keeps its
+ * route.
  *
  * # Safety
  *

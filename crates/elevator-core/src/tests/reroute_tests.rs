@@ -300,6 +300,45 @@ fn reroute_rejects_non_waiting_rider() {
 }
 
 #[test]
+fn reroute_to_the_current_stop_changes_nothing() {
+    let mut sim = Simulation::new(&three_stop_config(), ScanDispatch::new()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    let is_same_stop_error = |result| {
+        matches!(
+            result,
+            Err(SimError::InvalidConfig {
+                field: "destination",
+                ..
+            })
+        )
+    };
+    let destination = |sim: &Simulation| {
+        let route = sim.world().route(rider.entity()).unwrap();
+        route.final_destination()
+    };
+    let top = sim.stop_entity(StopId(2));
+
+    assert!(is_same_stop_error(sim.reroute_to(rider, StopId(0))));
+    assert_eq!(destination(&sim), top);
+
+    assert!(step_until_phase(
+        &mut sim,
+        rider,
+        |p| p == RiderPhase::Arrived,
+        2_000
+    ));
+    sim.settle_rider(rider).unwrap();
+
+    assert!(is_same_stop_error(sim.reroute_to(rider, StopId(2))));
+    assert_eq!(
+        sim.world().rider(rider.entity()).unwrap().phase(),
+        RiderPhase::Resident
+    );
+    assert_eq!(destination(&sim), top);
+    assert_eq!(sim.metrics().total_rerouted(), 0);
+}
+
+#[test]
 fn reroute_nonexistent_rider_returns_error() {
     let config = three_stop_config();
     let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();

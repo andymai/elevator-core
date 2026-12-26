@@ -3,8 +3,9 @@
 #![allow(unsafe_code, clippy::missing_panics_doc)]
 
 use elevator_ffi::{
-    EvFrame, EvSim, EvStatus, ev_last_error, ev_sim_create, ev_sim_destroy, ev_sim_frame,
-    ev_sim_reroute, ev_sim_settle_rider, ev_sim_spawn_rider, ev_sim_step, ev_sim_stop_entity,
+    EvFrame, EvSim, EvStatus, ev_last_error, ev_sim_create, ev_sim_destroy, ev_sim_disable,
+    ev_sim_frame, ev_sim_reroute, ev_sim_settle_rider, ev_sim_spawn_rider, ev_sim_step,
+    ev_sim_stop_entity,
 };
 use std::ffi::{CStr, CString};
 use std::mem::MaybeUninit;
@@ -151,6 +152,28 @@ fn resident_in_the_second_group_is_delivered() {
     assert!(
         step_until_delivered(sim, 2),
         "rerouted resident was not delivered in {TICK_LIMIT} ticks"
+    );
+    unsafe { ev_sim_destroy(sim) };
+}
+
+#[test]
+fn closed_destination_returns_not_found_and_own_stop_returns_invalid_arg() {
+    let sim = build("refused");
+    let [transfer, high, roof] = [1, 2, 3].map(|id| unsafe { ev_sim_stop_entity(sim, id) });
+    let rider = spawn(sim, transfer, high);
+    assert_eq!(unsafe { ev_sim_disable(sim, roof) }, EvStatus::Ok);
+
+    assert_eq!(
+        unsafe { ev_sim_reroute(sim, rider, roof) },
+        EvStatus::NotFound
+    );
+    assert_eq!(
+        unsafe { ev_sim_reroute(sim, rider, transfer) },
+        EvStatus::InvalidArg
+    );
+    assert!(
+        step_until_delivered(sim, 1),
+        "a rejected reroute must keep the original trip"
     );
     unsafe { ev_sim_destroy(sim) };
 }

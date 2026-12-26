@@ -136,7 +136,18 @@ impl TopologyGraph {
     /// the consumer can decide on merging strategy.
     #[must_use]
     pub fn shortest_route(&self, from: EntityId, to: EntityId) -> Option<Route> {
-        if from == to {
+        self.shortest_route_through(from, to, |_| true)
+    }
+
+    /// [`shortest_route`](Self::shortest_route) that starts, stops, and ends
+    /// only at stops for which `is_open` returns `true`.
+    pub(crate) fn shortest_route_through(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        is_open: impl Fn(EntityId) -> bool,
+    ) -> Option<Route> {
+        if from == to || !is_open(from) {
             return None;
         }
 
@@ -153,7 +164,7 @@ impl TopologyGraph {
                 break;
             }
             if let Some(edges) = self.adjacency.get(&current) {
-                for edge in edges {
+                for edge in edges.iter().filter(|edge| is_open(edge.to)) {
                     if let Entry::Vacant(e) = visited.entry(edge.to) {
                         e.insert((current, edge.group));
                         queue.push_back(edge.to);

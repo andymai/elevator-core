@@ -703,6 +703,14 @@ impl ElevatorGroup {
         &self.stop_entities
     }
 
+    /// Whether one line of this group serves both `from` and `to`, so that
+    /// a rider needs no transfer between them.
+    pub(crate) fn connects(&self, from: EntityId, to: EntityId) -> bool {
+        self.lines
+            .iter()
+            .any(|li| li.serves().contains(&from) && li.serves().contains(&to))
+    }
+
     /// Whether this group can serve a rider on `leg`. A `Group(g)` leg
     /// matches by group id; a `Line(l)` leg matches if `l` belongs to
     /// this group; `Walk` never rides an elevator.

@@ -130,6 +130,9 @@ impl Simulation {
     ///   are recorded so dispatch sees the rider as fresh demand.
     /// - **Any other phase**: returns [`SimError::WrongRiderPhase`].
     ///
+    /// The rider also leaves the car that destination dispatch assigned to
+    /// the old trip, and moves to the hall call of the new first leg.
+    ///
     /// # Errors
     ///
     /// - [`SimError::EntityNotFound`] if `rider` does not exist.
@@ -170,8 +173,6 @@ impl Simulation {
             }
         }
 
-        self.world.set_route(id, route);
-
         if was_resident {
             // A rerouted resident is indistinguishable from a fresh arrival
             // — record it so predictive parking and `arrivals_at` see the
@@ -202,19 +203,39 @@ impl Simulation {
             tag,
             tick: self.tick,
         });
+        self.replace_waiting_route(id, stop, route);
         Ok(())
+    }
+
+    /// Set the route of a rider who waits at `stop`, and drop what belongs
+    /// to the old trip: the car from destination dispatch and the place in
+    /// the hall calls.
+    fn replace_waiting_route(&mut self, id: EntityId, stop: EntityId, route: Route) {
+        let first_destination = route.current_destination();
+        self.world.set_route(id, route);
+        self.world.remove_ext::<crate::dispatch::AssignedCar>(id);
+        for direction in [CallDirection::Up, CallDirection::Down] {
+            if let Some(call) = self.world.hall_call_mut(stop, direction) {
+                call.pending_riders.retain(|r| *r != id);
+            }
+        }
+        if let Some(destination) = first_destination {
+            self.press_hall_button_for_rider(id, stop, destination);
+        }
     }
 
     /// Send a `Waiting` or `Resident` rider to `destination` and let the
     /// simulation pick the route.
     ///
-    /// The rider keeps its current dispatch group when that group serves
-    /// both the rider's stop and `destination`. Otherwise the route is
-    /// picked the same way as in
+    /// The rider keeps its current dispatch group when a line of that group
+    /// serves both the rider's stop and `destination`. Otherwise the route
+    /// is picked the same way as in
     /// [`RiderBuilder::spawn`](super::RiderBuilder::spawn): a direct leg
-    /// through the one group that serves both stops, or else the
+    /// through the one group that connects both stops, or else the
     /// [`shortest_route`](Self::shortest_route). Use
     /// [`reroute`](Self::reroute) to choose the legs yourself.
+    ///
+    /// If this returns an error, the rider keeps its phase and its route.
     ///
     /// # Errors
     ///
@@ -224,8 +245,9 @@ impl Simulation {
     /// - [`SimError::RiderHasNoStop`] if the rider has no current stop.
     /// - [`SimError::StopNotFound`] if `destination` is an unknown
     ///   [`StopId`](crate::stop::StopId).
+    /// - [`SimError::InvalidConfig`] if `destination` is the rider's stop.
     /// - [`SimError::NoRoute`] if no route connects the rider's stop to
-    ///   `destination`.
+    ///   `destination`, or if one of the two stops is disabled.
     pub fn reroute_to(
         &mut self,
         rider: RiderId,
@@ -240,15 +262,7 @@ impl Simulation {
             self.first_group(route.legs.iter().skip(route.current_leg))
                 .or_else(|| self.first_group(route.legs.iter().rev()))
         });
-        let current_group_serves_both = self.groups.iter().any(|g| {
-            Some(g.id()) == current_group
-                && g.stop_entities().contains(&origin)
-                && g.stop_entities().contains(&destination)
-        });
-        let route = match current_group.filter(|_| current_group_serves_both) {
-            Some(group) => Route::direct(origin, destination, group),
-            None => self.auto_route(origin, destination)?,
-        };
+        let route = self.auto_route(origin, destination, current_group)?;
         self.reroute(rider, route)
     }
 
@@ -756,7 +770,8 @@ impl Simulation {
     /// Invalidate routes for all riders referencing a disabled stop.
     ///
     /// Reroutes Waiting and in-car riders to the nearest enabled
-    /// alternative stop in the same group. If no alternative exists, a
+    /// alternative stop that they reach without a transfer: on a line of
+    /// their group, or on the line of their car. If no alternative exists, a
     /// Waiting rider is abandoned in place; an in-car rider is ejected at
     /// the car's nearest enabled stop (mirrors elevator-disable behavior
     /// at `lifecycle.rs:583-598`).
@@ -819,9 +834,25 @@ impl Simulation {
 
         let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         let disabled_stop_pos = self.world.stop(disabled_stop).map_or(0.0, |s| s.position);
+        let group = self.group_from_route(self.world.route(rid));
+        let car_line = aboard_car
+            .and_then(|c| self.world.elevator(c))
+            .map(|c| c.line);
+        let is_direct = |stop: EntityId| match (car_line, rider_current_stop) {
+            (Some(line), _) => self
+                .groups
+                .iter()
+                .flat_map(ElevatorGroup::lines)
+                .any(|li| li.entity() == line && li.serves().contains(&stop)),
+            (None, Some(from)) => self
+                .groups
+                .iter()
+                .any(|g| g.id() == group && g.connects(from, stop)),
+            (None, None) => false,
+        };
         let alternative = group_stops
             .iter()
-            .filter(|&&s| Some(s) != rider_current_stop)
+            .filter(|&&s| Some(s) != rider_current_stop && is_direct(s))
             .filter_map(|&s| {
                 self.world
                     .stop(s)
@@ -852,8 +883,7 @@ impl Simulation {
         let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         let origin = rider_current_stop.unwrap_or(alt_stop);
         let group = self.group_from_route(self.world.route(rid));
-        self.world
-            .set_route(rid, Route::direct(origin, alt_stop, group));
+        let route = Route::direct(origin, alt_stop, group);
         let tag = self
             .world
             .rider(rid)
@@ -865,14 +895,18 @@ impl Simulation {
             tag,
             tick: self.tick,
         });
+        let Some(car_eid) = aboard_car else {
+            self.replace_waiting_route(rid, origin, route);
+            return;
+        };
+        self.world.set_route(rid, route);
         // For in-car riders, the car's target_stop was just nulled by
         // `scrub_stop_from_elevators`. Re-point it at the new destination
         // so the car resumes movement on the next tick; dispatch picks
         // it up via `riding_to_stop` regardless, but setting target_stop
         // avoids one tick of idle drift. Phase is left untouched — a
         // car mid-travel keeps `MovingToStop` and decelerates naturally.
-        if let Some(car_eid) = aboard_car
-            && let Some(car) = self.world.elevator_mut(car_eid)
+        if let Some(car) = self.world.elevator_mut(car_eid)
             && car.target_stop.is_none()
         {
             car.target_stop = Some(alt_stop);

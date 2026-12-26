@@ -504,7 +504,7 @@ impl WasmSim {
     /// # Errors
     ///
     /// Returns a JS error if either stop does not exist, the origin
-    /// equals the destination, or no group serves both stops.
+    /// equals the destination, or no route over enabled stops exists.
     #[wasm_bindgen(js_name = spawnRiderByRef)]
     pub fn spawn_rider_by_ref(
         &mut self,
@@ -2036,14 +2036,16 @@ impl WasmSim {
 
     /// Send a waiting or resident rider to `new_destination`.
     ///
-    /// The rider keeps its current dispatch group when that group serves
-    /// both the rider's stop and the new destination. Otherwise the route
-    /// is picked as for a new rider, and it can have more than one leg.
+    /// The rider keeps its current dispatch group when a line of that
+    /// group serves both the rider's stop and the new destination.
+    /// Otherwise the route is picked as for a new rider, and it can have
+    /// more than one leg.
     ///
     /// # Errors
     ///
     /// Returns a JS error if the rider does not exist, is not waiting or
-    /// resident, or no route to the destination exists.
+    /// resident, is already at the destination, or no route to the
+    /// destination exists. A route uses no disabled stop.
     #[wasm_bindgen(js_name = reroute)]
     pub fn reroute(&mut self, rider_ref: u64, new_destination_ref: u64) -> WasmVoidResult {
         self.inner
