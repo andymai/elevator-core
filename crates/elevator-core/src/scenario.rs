@@ -194,10 +194,12 @@ impl ScenarioRunner {
 
             // Check if all spawns have happened and all riders are done.
             if self.spawn_cursor >= self.spawns.len() {
-                let all_done =
-                    self.sim.world().iter_riders().all(|(_, r)| {
-                        matches!(r.phase, RiderPhase::Arrived | RiderPhase::Abandoned)
-                    });
+                let all_done = self.sim.world().iter_riders().all(|(_, r)| {
+                    matches!(
+                        r.phase,
+                        RiderPhase::Arrived | RiderPhase::Abandoned | RiderPhase::Resident
+                    )
+                });
                 if all_done {
                     break;
                 }
