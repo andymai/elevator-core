@@ -7,6 +7,7 @@
  */
 
 import type { MetricsDto } from "../../../types";
+import type { PlayerEvent } from "../player-api";
 
 /**
  * Right-pane baseline that runs alongside the player's controller.
@@ -31,12 +32,11 @@ export type UnlockedApi = readonly string[];
  * controller's own access) at the requested tick.
  *
  * `origin` and `destination` are config-time `StopId` numeric values
- * (the same `StopId(N)` ids declared in the stage's `configRon`),
- * not the bigint entity refs returned by runtime APIs. The runner
- * routes through `WasmSim::spawnRider`, which takes `u32` stop ids.
+ * (the same `StopId(N)` ids declared in the stage's `configRon`).
+ * The next free id names the first stop that the controller adds.
  */
 export interface SeededRider {
-  /** Stop id where the rider appears. Must match a `StopConfig` in `configRon`. */
+  /** Stop id where the rider appears. In `configRon` or `Stage.addedStops`. */
   readonly origin: number;
   /** Stop id the rider wants to reach. */
   readonly destination: number;
@@ -60,6 +60,16 @@ export interface SeededRider {
    * not pause inside a batch.
    */
   readonly atTick?: number;
+}
+
+/**
+ * Event that the stage itself makes during the run, such as the end of
+ * construction work. The controller gets it through `sim.onEvent`.
+ */
+export interface ScheduledEvent {
+  /** The runner sends the event at the first batch boundary at or after this tick. */
+  readonly atTick: number;
+  readonly event: PlayerEvent;
 }
 
 /** Inputs supplied to grading callbacks at run end. */
@@ -129,6 +139,16 @@ export interface Stage {
    * without `seedRiders` runs an empty building and never passes.
    */
   readonly seedRiders: readonly SeededRider[];
+  /** Tick budget for a run. The run fails if `passFn` is still `false` then. */
+  readonly maxTicks: number;
+  /** Events that the stage makes during the run. */
+  readonly scheduledEvents?: readonly ScheduledEvent[];
+  /**
+   * Stop ids that exist only after the controller calls `addStop`. The
+   * runner drops a seeded rider to or from such a stop if the stop does
+   * not exist at the rider's arrival tick.
+   */
+  readonly addedStops?: readonly number[];
   /** What runs in the right pane during the run. */
   readonly baseline: Baseline;
   /** Pass condition. */

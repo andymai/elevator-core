@@ -114,6 +114,7 @@ describe("quest: seed riders", () => {
 
       it("references only declared stop ids", () => {
         const validStops = configStopIds(stage.configRon);
+        for (const id of stage.addedStops ?? []) validStops.add(id);
         for (const rider of stage.seedRiders) {
           expect(validStops, `origin ${rider.origin}`).toContain(rider.origin);
           expect(validStops, `destination ${rider.destination}`).toContain(rider.destination);

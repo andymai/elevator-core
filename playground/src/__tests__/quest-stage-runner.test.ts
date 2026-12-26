@@ -31,6 +31,7 @@ describe("quest: stage runner surface", () => {
       configRon: "",
       unlockedApi: ["addDestination"],
       seedRiders: [],
+      maxTicks: 1500,
       baseline: "none",
       passFn: ({ delivered }: GradeInputs) => delivered > 0,
       starFns: [],

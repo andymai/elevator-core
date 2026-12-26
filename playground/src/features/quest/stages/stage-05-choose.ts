@@ -10,6 +10,7 @@ import type { Stage } from "./types";
  * has to beat it.
  */
 const STAGE_05_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 5",
         stops: [
@@ -67,13 +68,14 @@ export const STAGE_05_CHOOSE: Stage = {
       intervalTicks: 20,
     }),
   ],
+  maxTicks: 6500,
   baseline: "nearest",
   passFn: ({ delivered }) => delivered >= 30,
   starFns: [
-    // 2★ — beat nearest by a meaningful margin.
-    ({ delivered, metrics }) => delivered >= 30 && metrics.avg_wait_s < 22,
-    // 3★ — ETD or RSR territory.
-    ({ delivered, metrics }) => delivered >= 30 && metrics.avg_wait_s < 16,
+    // 2★: as good as the nearest-car baseline.
+    ({ delivered, metrics }) => delivered >= 30 && metrics.avg_wait_s < 26,
+    // 3★: better than the baseline.
+    ({ delivered, metrics }) => delivered >= 30 && metrics.avg_wait_s < 24,
   ],
   starterCode: `// Stage 5 — Choose Wisely
 //
@@ -85,7 +87,7 @@ sim.setStrategy("etd");
   hints: [
     "Up-peak is exactly the case ETD was designed for: it minimises estimated time-to-destination across the assignment.",
     "RSR (Relative System Response) factors direction and load-share into the cost; try it under heavier traffic.",
-    "3★ requires under 16s average wait. The choice between ETD and RSR is the closest call here.",
+    "3★ needs an average wait under 24 s. Run ETD and RSR and compare the numbers.",
   ],
   failHint: ({ delivered }) =>
     `Delivered ${delivered} of 30. Up-peak rewards ETD or RSR — \`sim.setStrategy("etd")\` is a strong starting point.`,

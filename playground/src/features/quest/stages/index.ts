@@ -65,6 +65,7 @@ export type {
   StarCount,
   UnlockedApi,
   SeededRider,
+  ScheduledEvent,
   GradeInputs,
   PassFn,
   StarFn,

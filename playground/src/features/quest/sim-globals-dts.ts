@@ -9,7 +9,7 @@
  *
  * The declaration lists every method in the `sim.*` surface — even
  * ones that aren't unlocked at the current stage. Stage-level
- * gating happens in the worker's sim-proxy at runtime; the editor
+ * gating happens in the worker's player API at runtime; the editor
  * doesn't try to mirror that, both because re-deriving extra-libs
  * per stage swap would churn Monaco's TS service and because the
  * "method exists but is locked here" error is more useful surfaced
@@ -21,9 +21,10 @@ export const SIM_GLOBALS_DTS = `// Quest curriculum — sim global declaration.
 // Loaded into Monaco's TypeScript service so the editor knows about
 // the methods the player can call on the elevator-core wasm sim.
 
+/** Number of a car or a stop, such as 0n. A line ref comes from lineForElevator. */
 declare type Ref = bigint;
 
-declare type StrategyName = "scan" | "look" | "nearest" | "etd" | "rsr";
+declare type StrategyName = "scan" | "look" | "nearest" | "etd" | "destination" | "rsr";
 declare type ServiceMode = "normal" | "manual" | "out-of-service";
 declare type Direction = "up" | "down";
 
@@ -53,10 +54,15 @@ declare interface RankCtx {
 /** Lower returned cost wins; \`null\` excludes the pair from assignment. */
 declare type RankFn = (ctx: RankCtx) => number | null;
 
-/** Loose typing for the event union — players narrow by \`type\`. */
+/**
+ * Loose typing for the event union — players narrow by \`kind\`.
+ * \`stop\`, \`elevator\` and \`rider\` are plain numbers: wrap them in
+ * \`BigInt()\` to pass them to a method.
+ */
 declare interface SimEvent {
-  readonly type: string;
-  readonly [key: string]: unknown;
+  readonly kind: string;
+  readonly tick: number;
+  readonly [key: string]: any;
 }
 
 declare const sim: {
@@ -66,8 +72,10 @@ declare const sim: {
   hallCalls(): readonly HallCall[];
   /** Stop ids the riders inside the car have pressed. */
   carCalls(carRef: Ref): readonly number[];
-  /** Take the events fired since the last drain. */
+  /** Take the events that fired before your code ran. Use onEvent for later events. */
   drainEvents(): readonly SimEvent[];
+  /** Run a handler for each event of a kind, such as "hall-button-pressed". */
+  onEvent(kind: string, handler: (event: SimEvent) => void): void;
   /** Swap to a built-in dispatch strategy. */
   setStrategy(name: StrategyName): boolean;
   /** Register a JS rank function as the dispatcher. */
@@ -80,21 +88,23 @@ declare const sim: {
   holdDoor(carRef: Ref, ticks: number): void;
   /** Release a holdDoor; doors close on the next loading-complete tick. */
   cancelDoorHold(carRef: Ref): void;
-  /** Halt a car immediately — no door cycle, no queue drain. */
+  /** Brake a manual-mode car at once, also between two floors. */
   emergencyStop(carRef: Ref): void;
   /** Canonical route between two stops. First entry is origin, last is destination. */
   shortestRoute(originStop: Ref, destStop: Ref): readonly number[];
-  /** Send a rider to a new destination from wherever they currently are. */
+  /** Send a rider who waits at a stop to a new destination. */
   reroute(riderRef: Ref, newDestStop: Ref): void;
   /** Stops that bridge two lines. */
   transferPoints(): readonly number[];
-  /** Every stop reachable without changing lines. */
+  /** Every stop that a rider can reach, transfers included. */
   reachableStopsFrom(stop: Ref): readonly number[];
-  /** Create a new stop on a line. Returns the new stop's ref. */
+  /** The line that a car runs on. */
+  lineForElevator(carRef: Ref): Ref;
+  /** Create a new stop on a line. Returns the new stop's id. */
   addStop(lineRef: Ref, name: string, position: number): Ref;
-  /** Register a stop on a line so dispatch routes to it. */
+  /** Bind an existing stop to one more line. */
   addStopToLine(stopRef: Ref, lineRef: Ref): void;
-  /** Put a line under a group's dispatcher. Returns the new dispatcher's id. */
+  /** Put a line under a group's dispatcher. Returns the group that had it before. */
   assignLineToGroup(lineRef: Ref, groupId: number): number;
   /** Move a car to a different line. */
   reassignElevatorToLine(carRef: Ref, lineRef: Ref): void;

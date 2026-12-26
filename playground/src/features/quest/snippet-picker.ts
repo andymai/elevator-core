@@ -18,7 +18,7 @@ export interface SnippetPickerHandles {
 }
 
 /**
- * Curated insert templates per wasm method. Mirrors API_REFERENCE
+ * Curated insert templates per method. Mirrors API_REFERENCE
  * entries; missing names fall through to a generic `sim.{name}();`.
  */
 const SNIPPETS: Record<string, string> = {
@@ -26,9 +26,13 @@ const SNIPPETS: Record<string, string> = {
   hallCalls: "const calls = sim.hallCalls();",
   carCalls: "const inside = sim.carCalls(0n);",
   drainEvents: "const events = sim.drainEvents();",
+  onEvent: `sim.onEvent("hall-button-pressed", (event) => {
+  // event.stop, event.tick
+});`,
   setStrategy: 'sim.setStrategy("etd");',
   setStrategyJs: `sim.setStrategyJs("my-rank", (ctx) => {
-  return Math.abs(ctx.carPosition - ctx.stopPosition);
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  return distance < 0.1 ? 1000 : distance;
 });`,
   setServiceMode: 'sim.setServiceMode(0n, "manual");',
   setTargetVelocity: "sim.setTargetVelocity(0n, 2.0);",
@@ -39,7 +43,8 @@ const SNIPPETS: Record<string, string> = {
   reroute: "sim.reroute(/* riderRef */, /* newDestStop */ 4n);",
   transferPoints: "const transfers = sim.transferPoints();",
   reachableStopsFrom: "const reachable = sim.reachableStopsFrom(0n);",
-  addStop: 'const newStop = sim.addStop(/* lineRef */, "F6", 20.0);',
+  lineForElevator: "const line = sim.lineForElevator(0n);",
+  addStop: 'const newStop = sim.addStop(sim.lineForElevator(0n), "F6", 20.0);',
   addStopToLine: "sim.addStopToLine(/* stopRef */, /* lineRef */);",
   assignLineToGroup: "sim.assignLineToGroup(/* lineRef */, /* groupId */ 1);",
   reassignElevatorToLine: "sim.reassignElevatorToLine(0n, /* lineRef */);",

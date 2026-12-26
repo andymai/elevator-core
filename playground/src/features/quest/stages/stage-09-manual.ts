@@ -6,14 +6,12 @@ import type { Stage } from "./types";
  *
  * Manual mode. setServiceMode(carRef, "manual") takes the car off
  * the dispatcher's hands; setTargetVelocity(carRef, v) commands
- * direction and speed. The controller drives a single car directly
- * — no built-in dispatch, no strategy.
- *
- * The pass condition is intentionally narrow (deliver 8 riders to
- * specific floors); 3★ requires beating the dispatcher's own
- * autopilot on the same scenario.
+ * direction and speed. A manual car does not serve calls, so the
+ * controller drives it for part of the run and then gives it back to
+ * the dispatcher with setServiceMode(carRef, "normal").
  */
 const STAGE_09_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 9",
         stops: [
@@ -47,17 +45,15 @@ const STAGE_09_STARTER = `// Stage 9 — Take the Wheel
 //   sim.setServiceMode(carRef, "manual");
 //   sim.setTargetVelocity(carRef, +2.5);  // m/s, +up -down
 //
-// You're responsible for slowing down, stopping at stops, and
-// opening doors via the existing primitives. This stage gives you
-// the simplest setup: one car, one direction at a time.
+// A manual car goes where you drive it, but it does not stop for
+// calls or open its doors. To serve riders, give it back:
+//   sim.setServiceMode(carRef, "normal");
 //
-// TIP: Manual mode is strictly more powerful than dispatch — but
-// also strictly more error-prone. Use it where dispatch can't do
-// what you need.
+// sim.onEvent("passing-floor", handler) tells you where the car is.
+//
+// The dispatcher passes this stage without help. Drive the car
+// yourself for a while and see what that costs.
 
-// Just queue destinations for now — the manual primitives are
-// available, but most controllers won't need them. The starter
-// here passes the stage; star tiers reward using manual mode.
 sim.setStrategy("etd");
 `;
 
@@ -67,7 +63,7 @@ export const STAGE_09_MANUAL: Stage = {
   brief: "Switch a car to manual control. Drive it yourself.",
   section: "events-manual",
   configRon: STAGE_09_RON,
-  unlockedApi: ["setStrategy", "setServiceMode", "setTargetVelocity"],
+  unlockedApi: ["setStrategy", "setServiceMode", "setTargetVelocity", "onEvent"],
   // Sparse traffic so the player can focus on manual-drive timing.
   // 10 riders, generously spaced — enough margin over the 8-pass
   // threshold that a small mistake (one missed boarding) doesn't
@@ -79,6 +75,7 @@ export const STAGE_09_MANUAL: Stage = {
       intervalTicks: 70,
     }),
   ],
+  maxTicks: 3600,
   baseline: "self-autopilot",
   passFn: ({ delivered }) => delivered >= 8,
   starFns: [
@@ -87,10 +84,21 @@ export const STAGE_09_MANUAL: Stage = {
   ],
   starterCode: STAGE_09_STARTER,
   hints: [
-    "Manual mode is a tradeoff: you bypass dispatch heuristics but pay full cost for stops, doors, and direction reversals.",
-    "Setting target velocity to 0 doesn't park the car — it coasts until friction (none in this sim) or a brake stop. Use `setTargetVelocity(carRef, 0)` only when you've already arrived.",
-    '3★ rewards a controller that can match the autopilot\'s average wait. Start with `setStrategy("etd")` (the starter code) and see how close manual gets you.',
+    "Manual mode is a tradeoff: the car goes where you want, but nobody gets on or off until you give it back to the dispatcher.",
+    "Setting target velocity to 0 does not stop the car at once. The car slows down at its normal rate, so it can stop between two floors.",
+    '3★ needs an average wait under 22 s. Start with `setStrategy("etd")` (the starter code), then add a short manual drive and return to `"normal"` in a `passing-floor` handler.',
   ],
   failHint: ({ delivered }) =>
-    `Delivered ${delivered} of 8. If the car never moves, check that \`setServiceMode(carRef, "manual")\` ran before \`setTargetVelocity\` — direct drive only works in manual mode.`,
+    `Delivered ${delivered} of 8. A manual car does not serve riders. Call \`sim.setServiceMode(0n, "normal")\` in an \`onEvent\` handler to give the car back to the dispatcher.`,
+  referenceSolution: `// Canonical stage-9 solution.
+// Drive the car up by hand. Give it back to the dispatcher when it
+// passes the first floor.
+
+sim.setServiceMode(0n, "manual");
+sim.setTargetVelocity(0n, 2.5);
+
+sim.onEvent("passing-floor", () => {
+  sim.setServiceMode(0n, "normal");
+});
+`,
 };

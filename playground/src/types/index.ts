@@ -7,6 +7,8 @@ export type {
   WasmVoidResult,
   WasmU64Result,
   WasmU32Result,
+  WasmSim,
+  JsRankContext,
 } from "../../public/pkg/elevator_wasm";
 export type { StrategyName, RepositionStrategyName, TrafficMode } from "./strategies";
 export type { CarBubble } from "./bubble";

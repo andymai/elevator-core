@@ -6,12 +6,12 @@ import type { Stage } from "./types";
  *
  * Riders carry an explicit route — origin → ... → destination. The
  * controller can read the shortest route via shortestRoute and
- * reroute riders if their original route is no longer valid (e.g.
- * a stop has been removed mid-run). Lighter introduction to the
- * routes API; multi-line transfer-point handling lands in a later
- * stage.
+ * send a waiting rider to another stop via reroute. Lighter
+ * introduction to the routes API; multi-line transfer-point handling
+ * lands in the next stage.
  */
 const STAGE_12_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 12",
         stops: [
@@ -52,8 +52,9 @@ const STAGE_12_STARTER = `// Stage 12 — Routes
 //
 // Riders have explicit routes between origin and destination. The
 // controller can inspect them with shortestRoute(originStop,
-// destinationStop) and send a rider to a new destination with
-// reroute(riderRef, newDestStop).
+// destinationStop) and send a waiting rider to a new destination
+// with reroute(riderRef, newDestStop). The number of the rider is
+// event.rider in a rider-spawned event.
 //
 // Most stages don't need this directly — riders are auto-routed at
 // spawn. But understanding routes is the foundation for the
@@ -68,7 +69,7 @@ export const STAGE_12_ROUTES: Stage = {
   brief: "Explicit per-rider routes. Read them; understand them.",
   section: "topology",
   configRon: STAGE_12_RON,
-  unlockedApi: ["setStrategy", "shortestRoute", "reroute"],
+  unlockedApi: ["setStrategy", "shortestRoute", "reroute", "onEvent", "drainEvents"],
   // Steady mixed traffic across eight stops, two cars. 30 riders
   // for the 25-pass — the routes API is informational, so the
   // shape just needs to keep dispatch busy.
@@ -85,6 +86,7 @@ export const STAGE_12_ROUTES: Stage = {
       intervalTicks: 40,
     }),
   ],
+  maxTicks: 5000,
   baseline: "scan",
   passFn: ({ delivered }) => delivered >= 25,
   starFns: [
@@ -93,10 +95,19 @@ export const STAGE_12_ROUTES: Stage = {
   ],
   starterCode: STAGE_12_STARTER,
   hints: [
-    "`sim.shortestRoute(originStop, destinationStop)` returns the canonical route as an array of stop refs. The first entry is the origin, the last is the destination.",
-    "`sim.reroute(riderRef, newDestStop)` redirects a rider to a new destination from wherever they are — useful when a stop on their original route has been disabled or removed mid-run.",
-    "3★ requires sub-16s average wait. ETD or RSR usually wins this; the route API is here so you understand what's available, not because you need it for the optimization.",
+    "`sim.shortestRoute(originStop, destinationStop)` returns the canonical route as an array of stop ids. The first entry is the origin, the last is the destination.",
+    '`sim.reroute(riderRef, newDestStop)` redirects a rider who waits at a stop. Use `sim.onEvent("rider-spawned", handler)` to get `event.rider`, and make it a bigint with `BigInt(event.rider)`.',
+    "3★ requires sub-16s average wait. Compare ETD, RSR and nearest. The route API is here so you understand what's available, not because you need it for the optimization.",
   ],
   failHint: ({ delivered }) =>
     `Delivered ${delivered} of 25. Default strategies handle this stage — the routes API is here to inspect, not to drive dispatch. \`sim.setStrategy("etd")\` is enough for the pass.`,
+  referenceSolution: `// Canonical stage-12 solution.
+// One line serves all stops here, so each route is direct: it has
+// only an origin and a destination. The strategy does the work.
+
+const route = sim.shortestRoute(0n, 7n);
+if (route.length === 2) {
+  sim.setStrategy("rsr");
+}
+`,
 };

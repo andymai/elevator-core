@@ -18,7 +18,7 @@
  */
 
 import { createWorkerSim, type WorkerSim } from "./worker-sim";
-import type { GradeInputs, SeededRider, StarCount, Stage } from "./stages";
+import type { GradeInputs, ScheduledEvent, SeededRider, StarCount, Stage } from "./stages";
 import type { MetricsDto, Snapshot } from "../../types";
 
 const DEFAULT_RIDER_WEIGHT_KG = 75;
@@ -34,6 +34,7 @@ const DEFAULT_RIDER_WEIGHT_KG = 75;
 async function spawnDueRiders(
   sim: WorkerSim,
   riders: readonly SeededRider[],
+  addedStops: readonly number[],
   cursor: number,
   throughTick: number,
 ): Promise<number> {
@@ -42,20 +43,38 @@ async function spawnDueRiders(
     const rider = riders[i];
     if (rider === undefined) break;
     if ((rider.atTick ?? 0) > throughTick) break;
-    // Host-side `spawnRider` bypasses the controller-side `gatedSim`
-    // proxy: the worker's `handleSpawnRider` runs on the protocol
+    // Host-side `spawnRider` bypasses the gate on the controller's
+    // `sim`: the worker's `handleSpawnRider` runs on the protocol
     // path, not inside the player's `Function`-compiled controller,
     // so seeding works regardless of what the stage's `unlockedApi`
     // exposes to the player.
-    await sim.spawnRider(
-      rider.origin,
-      rider.destination,
-      rider.weight ?? DEFAULT_RIDER_WEIGHT_KG,
-      rider.patienceTicks,
-    );
+    try {
+      await sim.spawnRider(
+        rider.origin,
+        rider.destination,
+        rider.weight ?? DEFAULT_RIDER_WEIGHT_KG,
+        rider.patienceTicks,
+      );
+    } catch (err) {
+      const needsAddedStop =
+        addedStops.includes(rider.origin) || addedStops.includes(rider.destination);
+      if (!needsAddedStop) throw err;
+    }
     i += 1;
   }
   return i;
+}
+
+/** Send the stage events that are due. Returns the events that are left. */
+async function sendDueEvents(
+  sim: WorkerSim,
+  events: readonly ScheduledEvent[],
+  throughTick: number,
+): Promise<readonly ScheduledEvent[]> {
+  for (const { event } of events.filter(({ atTick }) => atTick <= throughTick)) {
+    await sim.stageEvent({ ...event, tick: throughTick });
+  }
+  return events.filter(({ atTick }) => atTick > throughTick);
 }
 
 export interface StageResult {
@@ -71,11 +90,7 @@ export interface StageResult {
 }
 
 export interface RunStageOptions {
-  /**
-   * Hard cap on simulation ticks. Default 1500 — enough for a five-rider
-   * scenario at 60 ticks-per-second to play out across ~25 sim-seconds.
-   * Stages with longer day cycles should pass an explicit budget.
-   */
+  /** Hard cap on simulation ticks. Defaults to the stage's own `maxTicks`. */
   readonly maxTicks?: number;
   /** Worker-side controller-execution timeout in ms. */
   readonly timeoutMs?: number;
@@ -115,7 +130,7 @@ export async function runStage(
   source: string,
   opts: RunStageOptions = {},
 ): Promise<StageResult> {
-  const maxTicks = opts.maxTicks ?? 1500;
+  const maxTicks = opts.maxTicks ?? stage.maxTicks;
   const batchTicks = opts.batchTicks ?? 60;
 
   const sim = await createWorkerSim({
@@ -139,10 +154,12 @@ export async function runStage(
     // lobby") would have an empty lobby when the player's
     // `pushDestination` calls fire and `delivered` would never
     // climb off zero.
-    let riderCursor = await spawnDueRiders(sim, sortedRiders, 0, 0);
+    const addedStops = stage.addedStops ?? [];
+    let riderCursor = await spawnDueRiders(sim, sortedRiders, addedStops, 0, 0);
+    let pendingEvents = stage.scheduledEvents ?? [];
 
-    // Forward the stage's unlocked API list so the worker's sim
-    // proxy throws on calls outside the curriculum's current step.
+    // Forward the stage's unlocked API list so the controller's
+    // `sim` throws on calls outside the curriculum's current step.
     // `Stage.unlockedApi` is `readonly` and the protocol's field
     // is also readonly — the reference passes straight through
     // structured-clone, no copy involved.
@@ -162,11 +179,14 @@ export async function runStage(
       const result = await sim.tick(step, wantVisuals ? { wantVisuals: true } : undefined);
       lastMetrics = result.metrics;
       endTick = result.tick;
+      // Events go first, so that a floor that the controller adds in
+      // response is there for the riders of the same batch.
+      pendingEvents = await sendDueEvents(sim, pendingEvents, endTick);
       // Spawn any seed riders whose `atTick` falls inside the just-
       // elapsed batch window. New arrivals show up no later than the
       // start of the next batch — within a few ticks of their
       // requested arrival at the default 60-tick batch size.
-      riderCursor = await spawnDueRiders(sim, sortedRiders, riderCursor, endTick);
+      riderCursor = await spawnDueRiders(sim, sortedRiders, addedStops, riderCursor, endTick);
       const grade = makeGrade(lastMetrics, endTick);
       if (opts.onProgress) {
         try {

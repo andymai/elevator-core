@@ -10,6 +10,7 @@ import type { Stage } from "./types";
  * scattered, ongoing arrivals.
  */
 const STAGE_03_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 3",
         stops: [
@@ -42,7 +43,7 @@ export const STAGE_03_CAR_BUTTONS: Stage = {
   brief: "Riders board and press destination floors. Read the buttons and serve them.",
   section: "basics",
   configRon: STAGE_03_RON,
-  unlockedApi: ["pushDestination", "hallCalls", "carCalls", "drainEvents"],
+  unlockedApi: ["pushDestination", "hallCalls", "carCalls", "onEvent", "drainEvents"],
   // Eighteen riders, lobby-heavy origins so the car spends most of
   // its time picking up from the lobby and dropping off above —
   // exactly the pattern where ignoring carCalls leaves riders stuck
@@ -67,6 +68,7 @@ export const STAGE_03_CAR_BUTTONS: Stage = {
     { origin: 0, destination: 4, atTick: 650 },
     { origin: 0, destination: 2, atTick: 700 },
   ],
+  maxTicks: 4800,
   baseline: "nearest",
   // Pass: 15 delivered, no abandons.
   passFn: ({ delivered, abandoned }) => delivered >= 15 && abandoned === 0,
@@ -89,6 +91,11 @@ export const STAGE_03_CAR_BUTTONS: Stage = {
 //
 // Hall calls + car calls together — the car needs to pick up new
 // riders and drop them off as it sweeps.
+//
+// Nobody is in the car when your code runs, so carCalls is empty at
+// first. Read it again in a handler, for example after the doors close:
+//
+//   sim.onEvent("door-closed", () => { /* sim.carCalls(0n) */ });
 
 const calls = sim.hallCalls();
 for (const call of calls) {
@@ -103,7 +110,7 @@ for (const stop of inside) {
   hints: [
     "`sim.carCalls(carId)` returns an array of stop ids the riders inside that car have pressed.",
     "Combine hall calls (riders waiting outside) and car calls (riders inside) into a single dispatch sweep — bouncing back and forth burns time.",
-    "3★ requires sub-30s max wait. Look at events with `sim.drainEvents()` to react the moment a call lands instead of polling stale state.",
+    "3★ requires sub-30s max wait. Use `sim.onEvent(kind, handler)` with `hall-button-pressed` and `door-closed` to react the moment a call lands.",
   ],
   failHint: ({ delivered, abandoned }) => {
     const issues: string[] = [];
@@ -112,14 +119,17 @@ for (const stop of inside) {
     return `Run short — ${issues.join(", ")}. Combine \`hallCalls()\` and \`carCalls(carId)\` into one sweep so the car serves riders inside the cab too.`;
   },
   referenceSolution: `// Canonical stage-3 solution.
-// Hall calls and car calls together: queue every waiting floor and
-// every cabin button into a single sweep.
+// Hall calls and car calls together: queue each floor where a rider
+// waits, and each cabin button after the doors close.
 
-for (const call of sim.hallCalls()) {
-  sim.pushDestination(0n, BigInt(call.stop));
-}
-for (const stop of sim.carCalls(0n)) {
-  sim.pushDestination(0n, BigInt(stop));
-}
+sim.onEvent("hall-button-pressed", (event) => {
+  sim.pushDestination(0n, BigInt(event.stop));
+});
+
+sim.onEvent("door-closed", () => {
+  for (const stop of sim.carCalls(0n)) {
+    sim.pushDestination(0n, BigInt(stop));
+  }
+});
 `,
 };

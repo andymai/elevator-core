@@ -3,13 +3,14 @@ import type { Stage } from "./types";
 /**
  * Stage 2 — Listen for Calls.
  *
- * Hall calls arrive as riders press up/down at the lobby. The
- * controller can't pre-queue destinations like Stage 1 — it has to
- * poll the active hall calls each evaluation and dispatch in
- * response. Introduces `hallCalls()` and `drainEvents()` alongside
- * the prior unlock.
+ * Hall calls arrive as riders press up/down across the building. The
+ * controller can't pre-queue destinations like Stage 1. It reads the
+ * calls that are there at load, then reacts to later calls through
+ * `onEvent()`. Introduces `hallCalls()`, `onEvent()` and
+ * `drainEvents()` alongside the prior unlock.
  */
 const STAGE_02_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 2",
         stops: [
@@ -42,11 +43,10 @@ export const STAGE_02_LISTEN_UP: Stage = {
   brief: "Riders are pressing hall buttons. Read the calls and dispatch the car.",
   section: "basics",
   configRon: STAGE_02_RON,
-  unlockedApi: ["pushDestination", "hallCalls", "drainEvents"],
-  // Twelve riders staggered across the run so `hallCalls()` returns
-  // fresh entries each time the controller polls. Mix of upper-floor
-  // origins (so calls come from across the building, not just the
-  // lobby) and lobby origins to exercise the "polling matters" lesson.
+  unlockedApi: ["pushDestination", "hallCalls", "onEvent", "drainEvents"],
+  // Twelve riders staggered across the run, so most calls come after
+  // the controller loads. Mix of upper-floor origins (so calls come
+  // from across the building, not just the lobby) and lobby origins.
   seedRiders: [
     { origin: 0, destination: 2, atTick: 0 },
     { origin: 0, destination: 4, atTick: 0 },
@@ -61,6 +61,7 @@ export const STAGE_02_LISTEN_UP: Stage = {
     { origin: 2, destination: 4, atTick: 540 },
     { origin: 0, destination: 1, atTick: 600 },
   ],
+  maxTicks: 4500,
   baseline: "nearest",
   // Pass: 10 delivered, no abandons.
   passFn: ({ delivered, abandoned }) => delivered >= 10 && abandoned === 0,
@@ -69,8 +70,7 @@ export const STAGE_02_LISTEN_UP: Stage = {
     // sim-seconds, not ticks).
     ({ delivered, abandoned, metrics }) =>
       delivered >= 10 && abandoned === 0 && metrics.avg_wait_s < 30,
-    // 3★ — beat the nearest-car baseline by ~25% on average wait
-    // (under 22 sim-seconds).
+    // 3★ — average wait under 22 sim-seconds.
     ({ delivered, abandoned, metrics }) =>
       delivered >= 10 && abandoned === 0 && metrics.avg_wait_s < 22,
   ],
@@ -78,11 +78,15 @@ export const STAGE_02_LISTEN_UP: Stage = {
 //
 // New tools:
 //   sim.hallCalls() returns an array of pending hall calls.
-//   sim.drainEvents() returns recently-fired events.
+//   sim.onEvent(kind, handler) runs your handler for each new event.
+//   sim.drainEvents() returns the events that fired before your code ran.
 //
-// The car is idle by default. Read sim.hallCalls() and use
-// sim.pushDestination(carId, stopId) to send the car to floors
-// where riders are waiting.
+// Your code runs once, when the run starts. sim.hallCalls() gives the
+// calls at that moment. A handler gets the calls that come later:
+//
+//   sim.onEvent("hall-button-pressed", (event) => {
+//     // event.stop is the floor where a rider waits.
+//   });
 
 const calls = sim.hallCalls();
 for (const call of calls) {
@@ -91,8 +95,8 @@ for (const call of calls) {
 `,
   hints: [
     "`sim.hallCalls()` returns objects with at least `{ stop, direction }`. Iterate them and dispatch the car.",
-    "Calls accumulate over time. Riders keep arriving at the configured Poisson rate, so polling `sim.hallCalls()` once per evaluation is enough; you don't need to react instantly.",
-    "3★ requires beating the nearest-car baseline. Try queuing destinations in directional order so the car doesn't bounce.",
+    'Your code runs once, but riders keep arriving. Use `sim.onEvent("hall-button-pressed", handler)` to send the car to `event.stop` for each new call.',
+    "3★ needs an average wait under 22 s. The dispatcher also moves the car, so push only the floors where riders wait.",
   ],
   failHint: ({ delivered, abandoned }) => {
     const issues: string[] = [];
@@ -101,11 +105,15 @@ for (const call of calls) {
     return `Run short — ${issues.join(", ")}. Iterate \`sim.hallCalls()\` and queue a destination for each pending call.`;
   },
   referenceSolution: `// Canonical stage-2 solution.
-// Read the pending hall calls once and dispatch the car to each
-// floor riders are waiting on.
+// Serve the calls that are there at the start, then send the car to
+// each new call when a rider presses the button.
 
 for (const call of sim.hallCalls()) {
   sim.pushDestination(0n, BigInt(call.stop));
 }
+
+sim.onEvent("hall-button-pressed", (event) => {
+  sim.pushDestination(0n, BigInt(event.stop));
+});
 `,
 };

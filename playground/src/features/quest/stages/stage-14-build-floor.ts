@@ -5,17 +5,18 @@ import type { Stage } from "./types";
  * Stage 14 — Build a Floor.
  *
  * Mid-run topology mutation. The building starts at five floors;
- * a few minutes in, "construction completes" and the controller
- * needs to add a sixth stop to the line so dispatch starts serving
- * the new floor. Introduces addStop + addStopToLine.
+ * ten seconds in, the stage sends a construction-complete event and
+ * the controller needs to add a sixth stop to the line so dispatch
+ * starts serving the new floor. Introduces lineForElevator, addStop
+ * and addStopToLine.
  *
  * This stage is intentionally low-traffic so the player can focus
- * on the topology change rather than fighting throughput. Pass is
- * lenient; star tiers reward acting on the construction signal
- * promptly (riders waiting on the unfinished floor would abandon
- * if it isn't activated).
+ * on the topology change rather than fighting throughput. Riders to
+ * and from the new floor arrive only if the floor exists, and the
+ * pass needs some of them.
  */
 const STAGE_14_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 14",
         stops: [
@@ -44,16 +45,20 @@ const STAGE_14_RON = `SimConfig(
 
 const STAGE_14_STARTER = `// Stage 14 — Build a Floor
 //
-// The building starts five stops tall. Construction "finishes" a
-// few minutes in and the player adds the sixth floor:
+// The building starts five stops tall. During the run you get a
+// construction-complete event with the name and the position of the
+// sixth floor. Riders come for that floor only after you add it:
 //
-//   const lineRef = /* the line you want to add the stop to */;
-//   const newStop = sim.addStop(lineRef, "F6", 20.0);
-//   sim.addStopToLine(newStop, lineRef);  // (stopRef, lineRef)
+//   const line = sim.lineForElevator(0n);
+//   const newStop = sim.addStop(line, event.name, event.position);
 //
 // Standard dispatch otherwise.
 
 sim.setStrategy("etd");
+
+sim.onEvent("construction-complete", (event) => {
+  // Add the floor here.
+});
 `;
 
 export const STAGE_14_BUILD_FLOOR: Stage = {
@@ -62,31 +67,53 @@ export const STAGE_14_BUILD_FLOOR: Stage = {
   brief: "Add a stop mid-run. The new floor must join the line dispatch sees.",
   section: "topology",
   configRon: STAGE_14_RON,
-  unlockedApi: ["setStrategy", "addStop", "addStopToLine"],
+  unlockedApi: ["setStrategy", "onEvent", "lineForElevator", "addStop", "addStopToLine"],
   // Sparse low-traffic scenario so the topology mutation is the
-  // focus. 14 riders for an 8-pass — riders are routed only to
-  // existing stops (the new sixth floor would need post-build
-  // arrivals threaded by a follow-up event-trigger system).
+  // focus. Eight riders use the five original floors, and eight go to
+  // or from the new floor (stop 5). The pass needs 12 deliveries, so
+  // a run that never adds the floor fails.
   seedRiders: [
-    ...arrivals(14, {
+    ...arrivals(8, {
       origin: 0,
-      destinations: [2, 3, 4, 1, 3, 2],
+      destinations: [2, 3, 4, 1],
       intervalTicks: 75,
     }),
+    ...arrivals(5, {
+      origin: 0,
+      destinations: [5],
+      startTick: 660,
+      intervalTicks: 90,
+    }),
+    ...arrivals(3, {
+      origin: 5,
+      destinations: [0, 2, 0],
+      startTick: 720,
+      intervalTicks: 150,
+    }),
   ],
+  addedStops: [5],
+  scheduledEvents: [
+    { atTick: 600, event: { kind: "construction-complete", name: "F6", position: 20 } },
+  ],
+  maxTicks: 3600,
   baseline: "none",
-  passFn: ({ delivered }) => delivered >= 8,
-  starFns: [
-    ({ delivered, abandoned }) => delivered >= 10 && abandoned === 0,
-    ({ delivered, abandoned, metrics }) =>
-      delivered >= 12 && abandoned === 0 && metrics.avg_wait_s < 25,
-  ],
+  passFn: ({ delivered }) => delivered >= 12,
+  starFns: [({ metrics }) => metrics.avg_wait_s < 14, ({ metrics }) => metrics.avg_wait_s < 9],
   starterCode: STAGE_14_STARTER,
   hints: [
-    "`sim.addStop(lineRef, name, position)` creates a stop on the supplied line and returns its ref. Once it's added, the line knows about it but dispatch may need a reassign or rebuild before serving it actively.",
-    "`sim.addStopToLine(stopRef, lineRef)` is what binds an *existing* stop to a line — useful when you've created a stop with `addStop` on a different line and want it shared. Note the arg order: stop first, then line.",
-    "3★ requires sub-25s average wait with no abandons — react quickly to the construction-complete event so waiting riders don't time out.",
+    "`sim.addStop(lineRef, name, position)` creates a stop on the supplied line and returns its id. Dispatch serves it from the next tick. `sim.lineForElevator(0n)` gives the line of the car.",
+    "`sim.addStopToLine(stopRef, lineRef)` binds an *existing* stop to one more line. You don't need it here, because `addStop` already puts the stop on its line. Note the arg order: stop first, then line.",
+    "3★ requires sub-9s average wait. Add the floor as soon as `construction-complete` comes, and compare the strategies.",
   ],
   failHint: ({ delivered }) =>
-    `Delivered ${delivered} of 8. After construction completes, \`sim.addStop\` returns the new stop's ref — bind it with \`addStopToLine(newStop, lineRef)\` so dispatch starts serving it.`,
+    `Delivered ${delivered} of 12. The original floors bring only 8 riders. Call \`sim.addStop(sim.lineForElevator(0n), event.name, event.position)\` in a \`construction-complete\` handler to open the new floor.`,
+  referenceSolution: `// Canonical stage-14 solution.
+// Add the new floor to the car's line when construction is complete.
+
+sim.setStrategy("nearest");
+
+sim.onEvent("construction-complete", (event) => {
+  sim.addStop(sim.lineForElevator(0n), event.name, event.position);
+});
+`,
 };

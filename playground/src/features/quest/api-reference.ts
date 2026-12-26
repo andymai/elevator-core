@@ -1,6 +1,6 @@
 /**
- * Curated one-line descriptions for the elevator-core wasm methods
- * the curriculum exposes through `Stage.unlockedApi`.
+ * Curated one-line descriptions for the `sim` methods the curriculum
+ * exposes through `Stage.unlockedApi`.
  *
  * These descriptions are hand-authored rather than extracted from the
  * wasm `.d.ts` JSDoc because (a) the JSDoc strings are written for
@@ -14,7 +14,7 @@
  */
 
 export interface ApiEntry {
-  /** Wasm method name (matches `Stage.unlockedApi` strings). */
+  /** Method name (matches `Stage.unlockedApi` strings). */
   readonly name: string;
   /** Function signature shown alongside the name. */
   readonly signature: string;
@@ -40,14 +40,21 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   },
   {
     name: "drainEvents",
-    signature: "drainEvents(): EventDto[]",
-    description: "Take the events fired since the last drain (rider, elevator, door, …).",
+    signature: "drainEvents(): SimEvent[]",
+    description:
+      "Take the events that fired before your code ran, such as the first riders. Use onEvent for later events.",
+  },
+  {
+    name: "onEvent",
+    signature: "onEvent(kind, handler): void",
+    description:
+      'Run your handler for each new event of a kind, such as "hall-button-pressed" or "door-opened".',
   },
   {
     name: "setStrategy",
     signature: "setStrategy(name): boolean",
     description:
-      "Swap to a built-in dispatch strategy by name (scan / look / nearest / etd / rsr).",
+      "Swap to a built-in dispatch strategy by name (scan / look / nearest / etd / destination / rsr).",
   },
   {
     name: "setStrategyJs",
@@ -79,7 +86,7 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   {
     name: "emergencyStop",
     signature: "emergencyStop(carRef): void",
-    description: "Halt a car immediately — no door cycle, no queue drain.",
+    description: "Brake a manual-mode car at once, also between two floors.",
   },
   {
     name: "shortestRoute",
@@ -89,8 +96,7 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   {
     name: "reroute",
     signature: "reroute(riderRef, newDestStop): void",
-    description:
-      "Send a rider to a new destination stop from wherever they currently are. Useful when their original destination is no longer reachable.",
+    description: "Send a rider who waits at a stop to a new destination.",
   },
   {
     name: "transferPoints",
@@ -101,24 +107,30 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   {
     name: "reachableStopsFrom",
     signature: "reachableStopsFrom(stop): number[]",
-    description: "Every stop reachable without changing lines.",
+    description: "Every stop that a rider can reach, transfers included.",
+  },
+  {
+    name: "lineForElevator",
+    signature: "lineForElevator(carRef): bigint",
+    description: "The line that a car runs on. Pass it to the methods that need a lineRef.",
   },
   {
     name: "addStop",
     signature: "addStop(lineRef, name, position): bigint",
     description:
-      "Create a new stop on a line. Returns the new stop's ref. Dispatch starts routing to it on the next tick.",
+      "Create a new stop on a line. Returns the new stop's id. Dispatch starts routing to it on the next tick.",
   },
   {
     name: "addStopToLine",
     signature: "addStopToLine(stopRef, lineRef): void",
-    description: "Register a stop on a line so dispatch routes to it.",
+    description:
+      "Bind an existing stop to one more line. addStop already binds the stop to its line.",
   },
   {
     name: "assignLineToGroup",
     signature: "assignLineToGroup(lineRef, groupId): number",
     description:
-      "Put a line under a group's dispatcher (groupId is a plain number). Two groups means two independent dispatch passes; the call returns the new dispatcher's id.",
+      "Put a line under a group's dispatcher (groupId is a plain number). Two groups means two independent dispatch passes; the call returns the group that had the line before.",
   },
   {
     name: "reassignElevatorToLine",

@@ -8,6 +8,7 @@
 
 import type { RepositionStrategyName, StrategyName } from "../../types";
 import { ControllerError, type ControllerErrorLocation } from "./controller-error";
+import type { PlayerEvent } from "./player-api";
 import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from "./protocol";
 
 interface PendingResolver {
@@ -94,6 +95,11 @@ export class WorkerSim {
       // matches the protocol type literally.
       ...(patienceTicks !== undefined ? { patienceTicks } : {}),
     });
+  }
+
+  /** Run the controller's `onEvent` handlers for `event`. */
+  async stageEvent(event: PlayerEvent): Promise<void> {
+    await this.#request<undefined>({ kind: "stage-event", id: this.#takeId(), event });
   }
 
   async setStrategy(strategy: StrategyName): Promise<void> {

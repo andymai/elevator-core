@@ -9,11 +9,13 @@ import type { Stage } from "./types";
  * every (car, stop) candidate during dispatch. Returning a number
  * scores the pair (lower is better); returning `null` excludes it.
  *
- * Implement nearest-car-style ranking. The starter code is the
- * canonical "distance from car to stop" implementation; the player
- * can match (or beat) the built-in `nearest` baseline.
+ * Implement nearest-car-style ranking. The starter code scores the
+ * distance from car to stop and excludes the stop where the car
+ * stands. Without that rule a waiting call at the car's own stop
+ * always costs 0, and the car never leaves.
  */
 const STAGE_06_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 6",
         stops: [
@@ -55,9 +57,13 @@ const STAGE_06_STARTER = `// Stage 6 — Your First rank()
 // returns a number (lower = better) or null to exclude the pair.
 //
 // Implement nearest-car ranking: distance between car and stop.
+// The distance to the stop where the car stands is 0. That is always
+// the best score, so the car would never leave. Exclude that stop.
 
 sim.setStrategyJs("my-rank", (ctx) => {
-  return Math.abs(ctx.carPosition - ctx.stopPosition);
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return null;
+  return distance;
 });
 `;
 
@@ -69,8 +75,8 @@ export const STAGE_06_RANK_FIRST: Stage = {
   configRon: STAGE_06_RON,
   unlockedApi: ["setStrategyJs"],
   // Mixed bidirectional traffic over six stops. The starter rank()
-  // (distance-only) clears 1★; tighter ranks that handle direction
-  // earn the star tiers. 24 riders gives players margin over the
+  // clears 1★. A rank that keeps the car's own stop as a last choice
+  // earns the star tiers. 24 riders gives players margin over the
   // 20-delivery pass threshold.
   seedRiders: [
     ...arrivals(12, { origin: 0, destinations: [2, 4, 5, 3], intervalTicks: 30 }),
@@ -81,21 +87,30 @@ export const STAGE_06_RANK_FIRST: Stage = {
       intervalTicks: 35,
     }),
   ],
+  maxTicks: 3600,
   baseline: "nearest",
   passFn: ({ delivered }) => delivered >= 20,
   starFns: [
-    // 2★ — within 10% of nearest's average wait.
-    ({ delivered, metrics }) => delivered >= 20 && metrics.avg_wait_s < 28,
-    // 3★ — beat nearest. Tightening the rank function — e.g.
-    // breaking ties by direction — wins this.
-    ({ delivered, metrics }) => delivered >= 20 && metrics.avg_wait_s < 22,
+    // 2★: better than the starter code.
+    ({ delivered, metrics }) => delivered >= 20 && metrics.avg_wait_s < 16,
+    // 3★: close to the built-in nearest-car strategy.
+    ({ delivered, metrics }) => delivered >= 20 && metrics.avg_wait_s < 13,
   ],
   starterCode: STAGE_06_STARTER,
   hints: [
-    "The context object has `car` and `stop` (entity refs as bigints), and `carPosition` and `stopPosition` (numbers, in metres).",
-    "Returning `null` excludes the pair from assignment — useful for capacity limits or wrong-direction stops once you unlock those.",
-    "3★ requires beating the nearest baseline. Try penalising backward moves: add a constant if `car` would have to reverse direction to reach `stop`.",
+    "The context object has `car` and `stop` (ids as bigints), and `carPosition` and `stopPosition` (numbers, in metres).",
+    "Returning `null` excludes the pair from assignment. If you exclude the stop where the car stands, a rider who arrives there waits until the car leaves and comes back.",
+    "3★ needs an average wait under 13 s. Return a high cost, such as 1000, for the stop where the car stands. The car then picks up riders there when it has no other work.",
   ],
   failHint: ({ delivered }) =>
-    `Delivered ${delivered} of 20. Verify your \`rank()\` signature: \`(ctx) => number | null\` — returning \`undefined\` or a string drops the pair from assignment.`,
+    `Delivered ${delivered} of 20. If a car does not leave a stop, give the stop where it stands a high cost. Also make sure that \`rank()\` returns a number or \`null\`: \`undefined\` or a string drops the pair from assignment.`,
+  referenceSolution: `// Canonical stage-6 solution.
+// Nearest car, with the car's own stop as the last choice.
+
+sim.setStrategyJs("my-rank", (ctx) => {
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return 1000;
+  return distance;
+});
+`,
 };
