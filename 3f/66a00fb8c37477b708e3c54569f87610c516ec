@@ -1,0 +1,43 @@
+playground/src/__tests__/boot-quest.test.ts
+  s_16e4c3aefa66e5::t_87d74280674e74 1-24
+playground/src/__tests__/fake-dom.ts
+  s_16e4c3aefa66e5::t_542dc62e003f95 1-95
+playground/src/__tests__/quest-pane.test.ts
+  s_16e4c3aefa66e5::t_97c56ca3539037 1-133
+playground/src/__tests__/quest-stage-runner.test.ts
+  s_16e4c3aefa66e5::t_41d151d1d8fa5e 1,3,5-118
+playground/src/__tests__/quest-stage-runs.test.ts
+  s_16e4c3aefa66e5::t_22bc3cfaf339a4 3,106-135
+playground/src/features/quest/controller-error.ts
+  s_16e4c3aefa66e5::t_528bb99466719b 6-9,12-14,37,44-47,50
+playground/src/features/quest/player-api.ts
+  s_16e4c3aefa66e5::t_568a039f415792 33,113,142-157,223
+playground/src/features/quest/quest-pane.ts
+  s_16e4c3aefa66e5::t_b2c383856c4c65 39,48-50,143-145,152-153,195-197,212,215,223,228-232,237-270,288-289,293-294,339-343,351,371,422,458,467
+playground/src/features/quest/stage-runner.ts
+  s_16e4c3aefa66e5::t_12bd5455112066 73,76,96-99,105,128-129,139-140,172,181,186
+playground/src/features/quest/worker-sim.ts
+  s_16e4c3aefa66e5::t_e2e11a3b51066f 19-21,36-41,78-80,82-85,87-95,118-122,143-146,153-160,172-176,180,286
+playground/src/features/quest/worker.ts
+  s_16e4c3aefa66e5::t_a8cabaa414d839 15-19,39,41-42,48,50-52,64,71-85,149,288-289,291,297,310
+playground/src/shell/boot-quest.ts
+  s_16e4c3aefa66e5::t_9fbdc61310aeaf 1-49
+playground/src/shell/boot.ts
+  s_16e4c3aefa66e5::t_f9685bc390d92b 16,131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f66a00fb8c37477b708e3c54569f87610c516ec",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
