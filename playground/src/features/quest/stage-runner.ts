@@ -37,6 +37,7 @@ async function spawnDueRiders(
   addedStops: readonly number[],
   cursor: number,
   throughTick: number,
+  timeout: { timeoutMs?: number },
 ): Promise<number> {
   let i = cursor;
   while (i < riders.length) {
@@ -54,6 +55,7 @@ async function spawnDueRiders(
         rider.destination,
         rider.weight ?? DEFAULT_RIDER_WEIGHT_KG,
         rider.patienceTicks,
+        timeout,
       );
     } catch (err) {
       const needsAddedStop =
@@ -94,8 +96,8 @@ export interface RunStageOptions {
   /** Hard cap on simulation ticks. Defaults to the stage's own `maxTicks`. */
   readonly maxTicks?: number;
   /**
-   * Time limit in ms for each request that runs the player's code: the
-   * initial run, a tick batch, and a stage event. Defaults to 1000.
+   * Time limit in ms for each request that the player's code can block: a
+   * rider, the initial run, a tick batch, and a stage event. Defaults to 1000.
    */
   readonly timeoutMs?: number;
   /**
@@ -161,7 +163,7 @@ export async function runStage(
     // `pushDestination` calls fire and `delivered` would never
     // climb off zero.
     const addedStops = stage.addedStops ?? [];
-    let riderCursor = await spawnDueRiders(sim, sortedRiders, addedStops, 0, 0);
+    let riderCursor = await spawnDueRiders(sim, sortedRiders, addedStops, 0, 0, timeout);
     let pendingEvents = stage.scheduledEvents ?? [];
 
     // Forward the stage's unlocked API list so the controller's
@@ -188,7 +190,14 @@ export async function runStage(
       // elapsed batch window. New arrivals show up no later than the
       // start of the next batch — within a few ticks of their
       // requested arrival at the default 60-tick batch size.
-      riderCursor = await spawnDueRiders(sim, sortedRiders, addedStops, riderCursor, endTick);
+      riderCursor = await spawnDueRiders(
+        sim,
+        sortedRiders,
+        addedStops,
+        riderCursor,
+        endTick,
+        timeout,
+      );
       const grade = makeGrade(lastMetrics, endTick);
       if (opts.onProgress) {
         try {

@@ -88,11 +88,15 @@ describe("quest: stage runner limits", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(["load-controller", "tick", "stage-event"] as const)(
+  it.each(["load-controller", "tick", "stage-event", "spawn-rider"] as const)(
     "stops the worker when a %s request never ends",
     async (kind) => {
       FakeWorker.silentKind = kind;
-      const stage = { ...STAGE, scheduledEvents: [{ atTick: 60, event: { kind: "alarm" } }] };
+      const stage = {
+        ...STAGE,
+        scheduledEvents: [{ atTick: 60, event: { kind: "alarm" } }],
+        seedRiders: [{ origin: 0, destination: 1, atTick: 60 }],
+      };
       const outcome = Promise.race([
         runStage(stage, "").catch((err: unknown) => (err as Error).message),
         new Promise((resolve) => setTimeout(resolve, 60_000, "still running")),

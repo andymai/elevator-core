@@ -95,23 +95,31 @@ export class WorkerSim {
     );
   }
 
+  /**
+   * Add a rider. `timeoutMs` applies as in {@link loadController}: a promise
+   * callback of the controller can block the worker before this request.
+   */
   async spawnRider(
     origin: number,
     destination: number,
     weight: number,
     patienceTicks?: number,
+    options?: { timeoutMs?: number },
   ): Promise<bigint> {
-    return this.#request<bigint>({
-      kind: "spawn-rider",
-      id: this.#takeId(),
-      origin,
-      destination,
-      weight,
-      // `exactOptionalPropertyTypes` rejects an explicit `undefined` on
-      // an optional field — spread when present so the request shape
-      // matches the protocol type literally.
-      ...(patienceTicks !== undefined ? { patienceTicks } : {}),
-    });
+    return this.#requestWithTimeout<bigint>(
+      {
+        kind: "spawn-rider",
+        id: this.#takeId(),
+        origin,
+        destination,
+        weight,
+        // `exactOptionalPropertyTypes` rejects an explicit `undefined` on
+        // an optional field — spread when present so the request shape
+        // matches the protocol type literally.
+        ...(patienceTicks !== undefined ? { patienceTicks } : {}),
+      },
+      options?.timeoutMs,
+    );
   }
 
   /** Run the controller's `onEvent` handlers for `event`. */
