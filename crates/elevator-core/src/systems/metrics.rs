@@ -50,10 +50,11 @@ pub fn run(
                 }
             }
             Event::RiderAbandoned { rider, .. } => {
-                if !metrics.take_abandoned_resident(*rider) {
-                    metrics.record_abandonment();
-                    tag_terminals.push((*rider, false));
+                if metrics.take_abandoned_resident(*rider) {
+                    continue;
                 }
+                metrics.record_abandonment();
+                tag_terminals.push((*rider, false));
             }
             #[cfg(feature = "energy")]
             Event::EnergyConsumed {
