@@ -109,6 +109,20 @@ describe("quest: stage runner limits", () => {
     },
   );
 
+  it("stops at the first rider that a blocked worker does not take, for an added floor too", async () => {
+    FakeWorker.silentKind = "spawn-rider";
+    const rider = { origin: 0, destination: 5, atTick: 60 };
+    const stage = { ...STAGE, addedStops: [5], seedRiders: [rider, rider, rider] };
+    const run = runStage(stage, "").catch((err: unknown) => (err as Error).message);
+    const outcome = Promise.race([
+      run,
+      new Promise((resolve) => setTimeout(resolve, 1500, "still running")),
+    ]);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await outcome).toMatch(/did not finish within 1 s/);
+    expect(FakeWorker.last.terminated).toBe(true);
+  });
+
   it("stops the worker when the sim does not start", async () => {
     FakeWorker.initError = "sim build: bad config";
     await expect(runStage(STAGE, "")).rejects.toThrow("sim build: bad config");

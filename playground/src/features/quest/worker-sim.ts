@@ -16,6 +16,9 @@ interface PendingResolver {
   reject: (reason: Error) => void;
 }
 
+/** The worker did not answer in time, so it is blocked and has to be disposed. */
+export class WorkerTimeoutError extends Error {}
+
 /** Time limit for a request that runs the player's code. */
 const DEFAULT_TIMEOUT_MS = 1000;
 
@@ -178,7 +181,7 @@ export class WorkerSim {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         reject(
-          new Error(
+          new WorkerTimeoutError(
             `Your code did not finish within ${timeoutMs / 1000} s. Look for a loop that never ends.`,
           ),
         );

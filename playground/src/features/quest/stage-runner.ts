@@ -17,7 +17,7 @@
  * `StageResult`.
  */
 
-import { createWorkerSim, type WorkerSim } from "./worker-sim";
+import { createWorkerSim, WorkerTimeoutError, type WorkerSim } from "./worker-sim";
 import type { GradeInputs, ScheduledEvent, SeededRider, StarCount, Stage } from "./stages";
 import type { MetricsDto, Snapshot } from "../../types";
 
@@ -60,7 +60,7 @@ async function spawnDueRiders(
     } catch (err) {
       const needsAddedStop =
         addedStops.includes(rider.origin) || addedStops.includes(rider.destination);
-      if (!needsAddedStop) throw err;
+      if (!needsAddedStop || err instanceof WorkerTimeoutError) throw err;
     }
     i += 1;
   }
