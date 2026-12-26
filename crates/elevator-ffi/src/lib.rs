@@ -8584,6 +8584,35 @@ mod tests {
     }
 
     #[test]
+    fn eta_for_call_and_eta_give_the_same_ticks() {
+        let handle = create_test_handle();
+        let stop = unsafe { ev_sim_stop_entity(handle, 3) };
+        assert_eq!(
+            unsafe { ev_sim_press_hall_button(handle, stop, 1) },
+            EvStatus::Ok
+        );
+        assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+        let mut car: u64 = 0;
+        assert_eq!(
+            unsafe { ev_sim_assigned_car(handle, stop, 1, &raw mut car) },
+            EvStatus::Ok
+        );
+
+        let mut eta: u64 = 0;
+        let mut eta_for_call: u64 = 0;
+        assert_eq!(
+            unsafe { ev_sim_eta(handle, car, stop, &raw mut eta) },
+            EvStatus::Ok
+        );
+        assert_eq!(
+            unsafe { ev_sim_eta_for_call(handle, stop, 1, &raw mut eta_for_call) },
+            EvStatus::Ok
+        );
+        assert_eq!(eta_for_call, eta);
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
     fn car_call_count_for_unknown_elevator_returns_zero() {
         let handle = create_test_handle();
         let count = unsafe { ev_sim_car_call_count(handle, 0) };

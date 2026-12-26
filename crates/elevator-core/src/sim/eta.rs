@@ -4,7 +4,7 @@
 //! monolithic `sim.rs` for readability. See the parent module for the
 //! overarching essential-API summary.
 
-use crate::components::Velocity;
+use crate::components::{Elevator, Velocity};
 use crate::entity::{ElevatorId, EntityId};
 use crate::error::EtaError;
 use crate::stop::StopRef;
@@ -50,8 +50,14 @@ impl super::Simulation {
             return Err(EtaError::ServiceModeExcluded(elev));
         }
 
-        // Build the route in service order: current target first (if any),
-        // then queue entries, with adjacent duplicates collapsed.
+        let route = self.committed_route(elev, elevator);
+        self.time_along_route(elev, elevator, &route, stop)
+    }
+
+    /// Stops `elevator` is committed to, in service order: current target
+    /// first (if any), then queue entries, with adjacent duplicates
+    /// collapsed.
+    pub(super) fn committed_route(&self, elev: EntityId, elevator: &Elevator) -> Vec<EntityId> {
         let mut route: Vec<EntityId> = Vec::new();
         if let Some(t) = elevator.phase().moving_target() {
             route.push(t);
@@ -63,6 +69,24 @@ impl super::Simulation {
                 }
             }
         }
+        route
+    }
+
+    /// Time until `elevator` arrives at `stop` when it serves the stops of
+    /// `route` in order.
+    ///
+    /// # Errors
+    ///
+    /// - [`EtaError::StopNotQueued`] if `stop` is not in `route`.
+    /// - [`EtaError::NotAnElevator`] if the elevator has no position.
+    /// - [`EtaError::StopVanished`] if a stop in `route` has no position.
+    pub(super) fn time_along_route(
+        &self,
+        elev: EntityId,
+        elevator: &Elevator,
+        route: &[EntityId],
+        stop: EntityId,
+    ) -> Result<Duration, EtaError> {
         if !route.contains(&stop) {
             return Err(EtaError::StopNotQueued {
                 elevator: elev,

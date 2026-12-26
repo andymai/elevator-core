@@ -1,4 +1,6 @@
-use crate::components::{Accel, Direction, ServiceMode, Speed, Weight};
+use crate::components::{
+    Accel, CallDirection, Direction, ElevatorPhase, ServiceMode, Speed, Weight,
+};
 use crate::entity::ElevatorId;
 use crate::error::EtaError;
 use crate::eta::travel_time;
@@ -270,4 +272,81 @@ fn best_eta_filters_by_direction() {
     assert!(sim.best_eta(stop2, Direction::Up).is_some());
     assert!(sim.best_eta(stop2, Direction::Down).is_some());
     assert!(sim.best_eta(stop2, Direction::Either).is_some());
+}
+
+#[test]
+fn eta_for_call_counts_ticks_at_every_tick_rate() {
+    for ticks_per_second in [30.0, 120.0] {
+        let mut config = helpers::default_config();
+        config.simulation.ticks_per_second = ticks_per_second;
+        let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
+        let stop1 = sim.stop_entity(StopId(1)).unwrap();
+        sim.press_hall_button(stop1, CallDirection::Up).unwrap();
+        sim.step();
+
+        let estimate = sim.eta_for_call(stop1, CallDirection::Up).unwrap();
+        let mut actual = 0;
+        while !matches!(car_phase(&sim), ElevatorPhase::DoorOpening) {
+            assert!(actual < 2000, "car never arrived");
+            sim.step();
+            actual += 1;
+        }
+        assert!(
+            estimate.abs_diff(actual) <= 2,
+            "at {ticks_per_second} Hz: estimated {estimate} ticks, actual {actual}"
+        );
+    }
+}
+
+#[test]
+fn eta_for_call_is_zero_while_the_car_opens_its_doors() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let stop1 = sim.stop_entity(StopId(1)).unwrap();
+    sim.press_hall_button(stop1, CallDirection::Up).unwrap();
+    let opening = (0..2000).any(|_| {
+        sim.step();
+        matches!(car_phase(&sim), ElevatorPhase::DoorOpening)
+    });
+    assert!(opening, "car never arrived");
+
+    assert_eq!(sim.eta_for_call(stop1, CallDirection::Up), Ok(0));
+}
+
+#[test]
+fn eta_for_call_puts_an_unqueued_stop_after_the_queue() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let elev = ElevatorId::from(sim.world().iter_elevators().next().unwrap().0);
+    let stop1 = sim.stop_entity(StopId(1)).unwrap();
+    let stop2 = sim.stop_entity(StopId(2)).unwrap();
+    sim.push_destination(elev, stop2).unwrap();
+    sim.press_hall_button(stop1, CallDirection::Down).unwrap();
+    sim.pin_assignment(elev, stop1, CallDirection::Down)
+        .unwrap();
+
+    let via_stop2 = sim.eta_for_call(stop1, CallDirection::Down).unwrap();
+
+    sim.push_destination(elev, stop1).unwrap();
+    let queued = sim.eta(elev, stop1).unwrap();
+    let queued_ticks = (queued.as_secs_f64() / sim.dt()).round() as u64;
+    assert_eq!(via_stop2, queued_ticks);
+}
+
+#[test]
+fn eta_for_call_reports_a_missing_call_and_a_missing_car() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let stop1 = sim.stop_entity(StopId(1)).unwrap();
+    assert_eq!(
+        sim.eta_for_call(stop1, CallDirection::Up),
+        Err(EtaError::NotAStop(stop1))
+    );
+
+    sim.press_hall_button(stop1, CallDirection::Up).unwrap();
+    assert_eq!(
+        sim.eta_for_call(stop1, CallDirection::Up),
+        Err(EtaError::NoCarAssigned(stop1))
+    );
+}
+
+fn car_phase(sim: &crate::sim::Simulation) -> ElevatorPhase {
+    sim.world().iter_elevators().next().unwrap().2.phase()
 }

@@ -98,7 +98,7 @@ Both knobs generate events (`RiderSkipped`, `RiderAbandoned`) so game UI can rea
 | `sim.assigned_car(stop, direction)` | DCS-style "your elevator will be car B" indicator (first entry at multi-line stops) |
 | `sim.assigned_cars_by_line(stop, direction)` | Full `(line, car)` list at a stop; one entry per line with a committed car |
 | `sim.waiting_counts_by_line_at(stop)` | Waiting-rider count per line; splits the queue for multi-line rendering |
-| `sim.eta_for_call(stop, direction)` | Countdown timer for hall displays |
+| `sim.eta_for_call(stop, direction)` | Ticks until the assigned car arrives -- use for hall-display countdowns |
 
 ## Events
 
