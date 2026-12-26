@@ -163,6 +163,31 @@ impl super::Simulation {
         }
     }
 
+    /// Pick a route from `origin` to `destination` for a caller that
+    /// names no group.
+    ///
+    /// Auto-detect the single-group case first; on `NoRoute` or
+    /// `AmbiguousRoute`, fall back to the multi-leg topology search so
+    /// zoned buildings and specialty-overlap floors work without callers
+    /// having to thread a group pick through transfer points.
+    pub(super) fn auto_route(
+        &self,
+        origin: EntityId,
+        destination: EntityId,
+    ) -> Result<Route, SimError> {
+        match self.auto_detect_group(origin, destination) {
+            Ok(group) => Ok(Route::direct(origin, destination, group)),
+            // Preserve the original diagnostic context (which groups
+            // serve origin / destination) so callers still see the
+            // misconfiguration, not just a bare "no route" from the
+            // fallback.
+            Err(original @ (SimError::NoRoute { .. } | SimError::AmbiguousRoute { .. })) => {
+                self.shortest_route(origin, destination).ok_or(original)
+            }
+            Err(other) => Err(other),
+        }
+    }
+
     /// Internal helper: spawn a rider entity with the given route.
     pub(super) fn spawn_rider_inner(
         &mut self,
@@ -544,25 +569,7 @@ impl RiderBuilder<'_> {
                 }
                 Route::direct(self.origin, self.destination, group)
             } else {
-                // Auto-detect the single-group case first; on `NoRoute` or
-                // `AmbiguousRoute`, fall back to the multi-leg topology
-                // search so zoned buildings and specialty-overlap floors
-                // work through the plain `spawn_rider` API without callers
-                // having to thread a group pick through transfer points.
-                match self.sim.auto_detect_group(self.origin, self.destination) {
-                    Ok(group) => Route::direct(self.origin, self.destination, group),
-                    Err(
-                        original @ (SimError::NoRoute { .. } | SimError::AmbiguousRoute { .. }),
-                    ) => match self.sim.shortest_route(self.origin, self.destination) {
-                        Some(route) => route,
-                        // Preserve the original diagnostic context (which
-                        // groups serve origin / destination) so callers
-                        // still see the misconfiguration, not just a
-                        // bare "no route" from the fallback.
-                        None => return Err(original),
-                    },
-                    Err(other) => return Err(other),
-                }
+                self.sim.auto_route(self.origin, self.destination)?
             }
         };
 

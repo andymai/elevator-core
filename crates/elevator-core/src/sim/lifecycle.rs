@@ -14,6 +14,7 @@ use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event;
 use crate::ids::GroupId;
+use crate::stop::StopRef;
 
 use super::Simulation;
 
@@ -138,26 +139,7 @@ impl Simulation {
     ///   does not match the rider's current stop.
     pub fn reroute(&mut self, rider: RiderId, route: Route) -> Result<(), SimError> {
         let id = rider.entity();
-        let r = self.world.rider(id).ok_or(SimError::EntityNotFound(id))?;
-        let phase = r.phase;
-
-        // Phase precondition takes priority over the missing-stop check —
-        // a non-Waiting/Resident rider is the more actionable error for
-        // callers, and `Riding` riders intentionally carry
-        // `current_stop = None`.
-        let was_resident = match phase {
-            RiderPhase::Waiting => false,
-            RiderPhase::Resident => true,
-            _ => {
-                return Err(SimError::WrongRiderPhase {
-                    rider: id,
-                    expected: RiderPhaseKind::Waiting,
-                    actual: phase.kind(),
-                });
-            }
-        };
-
-        let stop = r.current_stop.ok_or(SimError::RiderHasNoStop(id))?;
+        let (stop, was_resident) = self.reroutable_stop(id)?;
 
         let new_destination = route.final_destination().ok_or(SimError::EmptyRoute)?;
 
@@ -219,6 +201,74 @@ impl Simulation {
             tick: self.tick,
         });
         Ok(())
+    }
+
+    /// Send a `Waiting` or `Resident` rider to `destination` and let the
+    /// simulation pick the route.
+    ///
+    /// The rider keeps its current dispatch group when that group serves
+    /// both the rider's stop and `destination`. Otherwise the route is
+    /// picked the same way as in
+    /// [`RiderBuilder::spawn`](super::RiderBuilder::spawn): a direct leg
+    /// through the one group that serves both stops, or else the
+    /// [`shortest_route`](Self::shortest_route). Use
+    /// [`reroute`](Self::reroute) to choose the legs yourself.
+    ///
+    /// # Errors
+    ///
+    /// - [`SimError::EntityNotFound`] if `rider` does not exist.
+    /// - [`SimError::WrongRiderPhase`] if the rider is not `Waiting` or
+    ///   `Resident`.
+    /// - [`SimError::RiderHasNoStop`] if the rider has no current stop.
+    /// - [`SimError::StopNotFound`] if `destination` is an unknown
+    ///   [`StopId`](crate::stop::StopId).
+    /// - [`SimError::NoRoute`] if no route connects the rider's stop to
+    ///   `destination`.
+    pub fn reroute_to(
+        &mut self,
+        rider: RiderId,
+        destination: impl Into<StopRef>,
+    ) -> Result<(), SimError> {
+        let id = rider.entity();
+        let destination = self.resolve_stop(destination.into())?;
+        let (origin, _) = self.reroutable_stop(id)?;
+
+        let current_group = self.group_from_route(self.world.route(id));
+        let current_group_serves_both = self.groups.iter().any(|g| {
+            g.id() == current_group
+                && g.stop_entities().contains(&origin)
+                && g.stop_entities().contains(&destination)
+        });
+        let route = if current_group_serves_both {
+            Route::direct(origin, destination, current_group)
+        } else {
+            self.auto_route(origin, destination)?
+        };
+        self.reroute(rider, route)
+    }
+
+    /// The stop a rider can be rerouted from, and whether the rider is a
+    /// `Resident` there.
+    fn reroutable_stop(&self, id: EntityId) -> Result<(EntityId, bool), SimError> {
+        let r = self.world.rider(id).ok_or(SimError::EntityNotFound(id))?;
+
+        // Phase precondition takes priority over the missing-stop check —
+        // a non-Waiting/Resident rider is the more actionable error for
+        // callers, and `Riding` riders intentionally carry
+        // `current_stop = None`.
+        let is_resident = match r.phase {
+            RiderPhase::Waiting => false,
+            RiderPhase::Resident => true,
+            phase => {
+                return Err(SimError::WrongRiderPhase {
+                    rider: id,
+                    expected: RiderPhaseKind::Waiting,
+                    actual: phase.kind(),
+                });
+            }
+        };
+        let stop = r.current_stop.ok_or(SimError::RiderHasNoStop(id))?;
+        Ok((stop, is_resident))
     }
 
     // ── Rider settlement & population ─────────────────────────────

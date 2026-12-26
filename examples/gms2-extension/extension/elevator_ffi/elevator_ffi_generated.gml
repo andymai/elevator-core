@@ -765,6 +765,13 @@ global._ev_sim_set_rider_access_handle = external_define(
 function ev_sim_set_rider_access(a0, a1, a2, a3) {
     return external_call(global._ev_sim_set_rider_access_handle, a0, a1, a2, a3);
 }
+// ev_sim_set_rider_route_direct — auto-generated wrapper.
+global._ev_sim_set_rider_route_direct_handle = external_define(
+    "elevator_ffi", "ev_sim_set_rider_route_direct_gms", dll_cdecl, ty_real, 5, ty_real, ty_real, ty_real, ty_real, ty_real
+);
+function ev_sim_set_rider_route_direct(a0, a1, a2, a3, a4) {
+    return external_call(global._ev_sim_set_rider_route_direct_handle, a0, a1, a2, a3, a4);
+}
 // ev_sim_set_rider_tag — auto-generated wrapper.
 global._ev_sim_set_rider_tag_handle = external_define(
     "elevator_ffi", "ev_sim_set_rider_tag_gms", dll_cdecl, ty_real, 3, ty_real, ty_real, ty_real

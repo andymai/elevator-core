@@ -2034,33 +2034,23 @@ impl WasmSim {
     // they need a `Route` DTO, which involves multi-stop sequences and
     // cost metadata. Tracked as todo:PR-Routes-DTO.
 
-    /// Replace a rider's destination with `new_destination`. Re-routes
-    /// in-flight riders to head to the new stop after their current leg.
+    /// Send a waiting or resident rider to `new_destination`.
+    ///
+    /// The rider keeps its current dispatch group when that group serves
+    /// both the rider's stop and the new destination. Otherwise the route
+    /// is picked as for a new rider, and it can have more than one leg.
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider or destination does not exist.
+    /// Returns a JS error if the rider does not exist, is not waiting or
+    /// resident, or no route to the destination exists.
     #[wasm_bindgen(js_name = reroute)]
     pub fn reroute(&mut self, rider_ref: u64, new_destination_ref: u64) -> WasmVoidResult {
-        let rider_eid = u64_to_entity(rider_ref);
-        // The unified `Simulation::reroute` takes a `Route`; build a
-        // single-leg direct route from the rider's current stop. The
-        // multi-leg variants are exposed separately (see below).
-        let Some(origin) = self
-            .inner
-            .world()
-            .rider(rider_eid)
-            .and_then(elevator_core::components::Rider::current_stop)
-        else {
-            return Err("reroute: rider has no current stop".to_string()).into();
-        };
-        let route = elevator_core::components::Route::direct(
-            origin,
-            u64_to_entity(new_destination_ref),
-            elevator_core::ids::GroupId(0),
-        );
         self.inner
-            .reroute(elevator_core::entity::RiderId::from(rider_eid), route)
+            .reroute_to(
+                elevator_core::entity::RiderId::from(u64_to_entity(rider_ref)),
+                u64_to_entity(new_destination_ref),
+            )
             .map_err(|e| format!("reroute: {e}"))
             .into()
     }

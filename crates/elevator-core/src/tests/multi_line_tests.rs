@@ -2251,6 +2251,68 @@ fn shortest_route_spans_groups_via_transfer() {
 }
 
 #[test]
+fn reroute_to_another_group_delivers_through_the_transfer_stop() {
+    let mut sim = Simulation::new(&two_group_config(), ScanDispatch::new()).unwrap();
+    let transfer = sim.stop_entity(StopId(1)).unwrap();
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+
+    sim.reroute_to(rider, StopId(2)).unwrap();
+
+    let route = sim.world().route(rider.entity()).unwrap();
+    let legs: Vec<_> = route.legs.iter().map(|leg| (leg.to, leg.via)).collect();
+    assert_eq!(
+        legs,
+        [
+            (transfer, TransportMode::Group(GroupId(0))),
+            (top, TransportMode::Group(GroupId(1))),
+        ]
+    );
+    let arrived = (0..6000).any(|_| {
+        sim.step();
+        let r = sim.world().rider(rider.entity()).unwrap();
+        r.phase() == RiderPhase::Arrived && r.current_stop() == Some(top)
+    });
+    assert!(arrived, "rider should reach Top through the transfer stop");
+}
+
+#[test]
+fn reroute_to_keeps_the_current_group_when_two_groups_serve_the_trip() {
+    let mut sim = Simulation::new(&overlapping_groups_config(), ScanDispatch::new()).unwrap();
+    let rider = sim
+        .build_rider(StopId(0), StopId(1))
+        .unwrap()
+        .group(GroupId(1))
+        .spawn()
+        .unwrap();
+
+    sim.reroute_to(rider, StopId(1)).unwrap();
+
+    let route = sim.world().route(rider.entity()).unwrap();
+    assert_eq!(route.legs.len(), 1);
+    assert_eq!(route.legs[0].via, TransportMode::Group(GroupId(1)));
+}
+
+#[test]
+fn reroute_to_rejects_a_rider_that_is_aboard() {
+    let mut sim = Simulation::new(&two_group_config(), ScanDispatch::new()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    let aboard = (0..600).any(|_| {
+        sim.step();
+        matches!(
+            sim.world().rider(rider.entity()).unwrap().phase(),
+            RiderPhase::Riding(_)
+        )
+    });
+    assert!(aboard, "rider should board");
+
+    assert!(matches!(
+        sim.reroute_to(rider, StopId(0)),
+        Err(SimError::WrongRiderPhase { .. })
+    ));
+}
+
+#[test]
 fn shortest_route_returns_none_for_unreachable_stop() {
     // Two groups with no shared stops.
     let config = SimConfig {

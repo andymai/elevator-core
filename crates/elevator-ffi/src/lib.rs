@@ -3661,8 +3661,15 @@ pub unsafe extern "C" fn ev_sim_untag_entity(
 // (set_rider_route, reroute_rider, shortest_route) need a Route DTO and
 // land in a follow-up — todo:PR-Routes-DTO.
 
-/// Replace a rider's destination with `new_destination_entity_id`. Used
-/// for in-flight redirects (e.g. tenant changes mind).
+/// Send a `Waiting` or `Resident` rider to `new_destination_entity_id`
+/// (e.g. tenant changes mind).
+///
+/// The rider keeps its current dispatch group when that group serves both
+/// the rider's stop and the new destination. Otherwise the route is picked
+/// as for a new rider, and it can have more than one leg.
+///
+/// Returns `EvStatus_NotFound` if the rider has no current stop or no
+/// route to the new destination exists.
 ///
 /// # Safety
 ///
@@ -3688,20 +3695,17 @@ pub unsafe extern "C" fn ev_sim_reroute(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
-        // The unified `reroute` takes a `Route`; construct a single-leg
-        // direct route from the rider's current stop to the new destination.
-        // Mirrors the prior `reroute(RiderId, EntityId)` semantics.
-        let Some(origin) = ev
+        if ev
             .sim
             .world()
             .rider(rider)
             .and_then(elevator_core::components::Rider::current_stop)
-        else {
+            .is_none()
+        {
             set_last_error("rider has no current stop");
             return EvStatus::NotFound;
-        };
-        let route = elevator_core::components::Route::direct(origin, dest, GroupId(0));
-        match ev.sim.reroute(RiderId::from(rider), route) {
+        }
+        match ev.sim.reroute_to(RiderId::from(rider), dest) {
             Ok(()) => EvStatus::Ok,
             Err(e) => {
                 let status = mode_error_status(&e);
@@ -5134,7 +5138,9 @@ pub unsafe extern "C" fn ev_sim_cancel_door_hold(
 const fn mode_error_status(e: &elevator_core::error::SimError) -> EvStatus {
     use elevator_core::error::SimError;
     match e {
-        SimError::EntityNotFound(_) | SimError::NotAnElevator(_) => EvStatus::NotFound,
+        SimError::EntityNotFound(_) | SimError::NotAnElevator(_) | SimError::NoRoute { .. } => {
+            EvStatus::NotFound
+        }
         _ => EvStatus::InvalidArg,
     }
 }
