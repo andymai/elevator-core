@@ -45,10 +45,13 @@ pub fn run(
     initial_tick_rate: f64,
     show_welcome: bool,
 ) -> Result<()> {
-    let mut terminal = setup_terminal().context("setting up terminal")?;
+    crossterm::terminal::enable_raw_mode().context("enabling raw mode")?;
     // RAII: the terminal is restored when `_guard` drops, whether
-    // `event_loop` returns Ok, returns Err, or panics.
+    // `event_loop` returns Ok, returns Err, or panics. The guard comes
+    // before the rest of the setup, because a step that fails there must
+    // not leave the shell in raw mode.
     let _guard = TerminalGuard;
+    let mut terminal = enter_alternate_screen().context("setting up terminal")?;
     event_loop(&mut terminal, sim, config, initial_tick_rate, show_welcome)
 }
 
@@ -834,18 +837,16 @@ const fn digit_to_category(d: char) -> Option<EventCategory> {
     })
 }
 
-/// Switch the terminal into raw mode + alternate screen, enable
-/// mouse capture, and wrap stdout in a [`Terminal`] backed by
-/// [`CrosstermBackend`].
-fn setup_terminal() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
-    crossterm::terminal::enable_raw_mode()?;
+/// Switch the terminal to the alternate screen, enable mouse capture,
+/// and wrap stdout in a [`Terminal`] backed by [`CrosstermBackend`].
+fn enter_alternate_screen() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
     Terminal::new(CrosstermBackend::new(stdout))
 }
 
 /// RAII guard that restores the terminal on drop. Acts as the safety
-/// net for panics inside [`event_loop`].
+/// net for a failed setup step and for panics inside [`event_loop`].
 struct TerminalGuard;
 
 impl Drop for TerminalGuard {

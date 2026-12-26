@@ -168,20 +168,20 @@ Every fallible function returns `EvStatus`:
 
 | Code | Meaning |
 |---|---|
-| `EvStatusOk` | Success |
-| `EvStatusNullArg` | A required pointer argument was null |
-| `EvStatusInvalidUtf8` | A C string argument was not valid UTF-8 |
-| `EvStatusConfigLoad` / `EvStatusConfigParse` | Config file I/O / parse failure |
-| `EvStatusBuildFailed` | `SimulationBuilder::build` returned an error |
-| `EvStatusNotFound` | Entity, group, or resource not found |
-| `EvStatusInvalidArg` | Argument structurally valid but semantically rejected |
-| `EvStatusPanic` | A Rust panic was caught at the FFI boundary |
+| `EvStatus_Ok` | Success |
+| `EvStatus_NullArg` | A required pointer argument was null |
+| `EvStatus_InvalidUtf8` | A C string argument was not valid UTF-8 |
+| `EvStatus_ConfigLoad` / `EvStatus_ConfigParse` | Config file I/O / parse failure |
+| `EvStatus_BuildFailed` | `SimulationBuilder::build` returned an error |
+| `EvStatus_NotFound` | Entity, group, or resource not found |
+| `EvStatus_InvalidArg` | Argument structurally valid but semantically rejected |
+| `EvStatus_Panic` | A Rust panic was caught at the FFI boundary |
 
 On any non-`Ok` status, `ev_last_error()` returns a thread-local null-terminated description. The pointer is valid until the next FFI call on the same thread:
 
 ```c
 EvStatus s = ev_sim_step(sim);
-if (s != EvStatusOk) {
+if (s != EvStatus_Ok) {
     fprintf(stderr, "step failed: %s\n", ev_last_error());
 }
 ```
@@ -191,10 +191,11 @@ if (s != EvStatusOk) {
 C has no native dynamic arrays, so any FFI export that returns a list takes a caller-owned buffer with explicit capacity. Two-step usage: probe to size, then allocate and read:
 
 ```c
-// Step 1 — probe with capacity 0 to learn the required size.
+// Step 1 — probe with capacity 0 to learn the required size. The probe
+// of an existing route returns EvStatus_InvalidArg, which is expected.
 uint32_t needed = 0;
 EvStatus s = ev_sim_shortest_route(sim, from, to, NULL, 0, &needed);
-if (s == EvStatusNotFound) {
+if (s == EvStatus_NotFound) {
     // No route exists.
     return;
 }
@@ -204,7 +205,7 @@ if (s == EvStatusNotFound) {
 uint64_t* stops = malloc(needed * sizeof(uint64_t));
 uint32_t written = 0;
 s = ev_sim_shortest_route(sim, from, to, stops, needed, &written);
-assert(s == EvStatusOk && written == needed);
+assert(s == EvStatus_Ok && written == needed);
 
 for (uint32_t i = 0; i < written; i++) {
     /* ... handle stops[i] ... */
@@ -212,7 +213,16 @@ for (uint32_t i = 0; i < written; i++) {
 free(stops);
 ```
 
-The same pattern applies to `ev_sim_hall_calls_snapshot`, `ev_sim_car_calls_snapshot`, `ev_sim_drain_events`, `ev_sim_destination_queue`, the population queries (`ev_sim_waiting_at`, `ev_sim_residents_at`, `ev_sim_abandoned_at`), and `ev_sim_all_tags`.
+Other functions use the same two steps, but they do not all treat a small buffer in the same way:
+
+| Functions | Probe with capacity 0 | Buffer too small |
+|---|---|---|
+| `ev_sim_shortest_route`, `ev_sim_hall_calls_snapshot`, `ev_sim_car_calls_snapshot`, `ev_sim_all_tags` | Returns `EvStatus_InvalidArg` and the required size. Returns `EvStatus_Ok` if the list is empty. | Returns `EvStatus_InvalidArg` and the required size. Writes no items. |
+| `ev_sim_destination_queue`, `ev_sim_waiting_at`, `ev_sim_residents_at`, `ev_sim_abandoned_at` | Returns `EvStatus_Ok` and the total count. | Returns `EvStatus_Ok`. Writes the first `capacity` items and returns that number. |
+
+`ev_sim_all_tags` has two buffers, one for the tag pointers and one for the text. Probe with both capacities set to 0.
+
+`ev_sim_drain_events` does not use this pattern. [EvEvent and the event mirror](#evevent-and-the-event-mirror) shows how to read events.
 
 ### Sentinel encoding for optional values
 
@@ -228,29 +238,38 @@ These are the same sentinels used inside the engine's own `repr(C)` stuctures (e
 
 ### EvEvent and the event mirror
 
-`ev_sim_drain_events` writes a sequence of `EvEvent` records into a caller-owned buffer. Each record has a `kind` discriminator and 13 payload fields shared by every event kind; `ev_event_kind` provides named constants for every variant the Rust core emits.
+`ev_sim_drain_events` writes a sequence of `EvEvent` records into a caller-owned buffer. Each record has a `kind` discriminator and 14 payload fields shared by every event kind; the header defines a named constant for every variant the Rust core emits.
+
+You do not need to know the number of events before you call it. Use a buffer of any size, and call the function until `ev_sim_pending_event_count` returns 0. Events that do not fit in the buffer stay queued for the next call. A null buffer gives `EvStatus_NullArg`, and a capacity of 0 reads no events.
 
 The struct is wide on purpose — the wasm side hands consumers a discriminated union with variant-specific fields, while the FFI side keeps every event the same shape so a C consumer can iterate over a single typed array. Field semantics depend on `kind`; for example:
 
 ```c
-EvEvent buf[256];
-uint32_t written = 0;
-ev_sim_drain_events(sim, buf, 256, &written);
+#include <inttypes.h>
 
-for (uint32_t i = 0; i < written; i++) {
-    EvEvent* e = &buf[i];
-    switch (e->kind) {
-    case ev_event_kind_RIDER_SPAWNED:
-        printf("rider %llu at stop %llu, dest %llu\n", e->rider, e->stop, e->floor);
+EvEvent buf[256];
+while (ev_sim_pending_event_count(sim) > 0) {
+    uint32_t written = 0;
+    if (ev_sim_drain_events(sim, buf, 256, &written) != EvStatus_Ok) {
         break;
-    case ev_event_kind_DOOR_COMMAND_QUEUED:
-        // code1 = command (Open / Close / HoldOpen / CancelHold)
-        // count = hold ticks for HoldOpen, 0 otherwise
-        printf("door cmd %u on car %llu, hold %llu\n", e->code1, e->car, e->count);
-        break;
-    case ev_event_kind_UNKNOWN:
-        // Forward-compat: future variants surface here.
-        break;
+    }
+    for (uint32_t i = 0; i < written; i++) {
+        const EvEvent* e = &buf[i];
+        switch (e->kind) {
+        case RIDER_SPAWNED:
+            printf("rider %" PRIu64 " at stop %" PRIu64 ", dest %" PRIu64 "\n",
+                   e->rider, e->stop, e->floor);
+            break;
+        case DOOR_COMMAND_QUEUED:
+            // code1 = command (Open / Close / HoldOpen / CancelHold)
+            // count = hold ticks for HoldOpen, 0 otherwise
+            printf("door cmd %u on car %" PRIu64 ", hold %" PRIu64 "\n",
+                   e->code1, e->car, e->count);
+            break;
+        case UNKNOWN:
+            // Forward-compat: future variants surface here.
+            break;
+        }
     }
 }
 ```

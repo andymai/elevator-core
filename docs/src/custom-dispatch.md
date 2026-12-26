@@ -325,7 +325,7 @@ See [Testing Your Simulation](testing.md) for broader testing patterns including
 
 ## Putting it together: a runnable example
 
-See [`examples/custom_dispatch.rs`](https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs) in the repository -- a complete file implementing a round-robin strategy with all three trait methods, ready to `cargo run --example custom_dispatch`.
+See [`examples/custom_dispatch.rs`](https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs) in the repository -- a complete file that you can run with `cargo run --example custom_dispatch`. Its strategy ranks stops by distance and keeps state for each car. It implements `pre_dispatch`, `prepare_car`, `rank`, and `notify_removed`. The example also presses a hall button from code and pins a car to that call.
 
 ## Next steps
 

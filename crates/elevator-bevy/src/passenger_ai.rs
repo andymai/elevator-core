@@ -18,6 +18,11 @@ pub struct PassengerSpawnTimer {
     pub weight_max: f64,
 }
 
+/// Ticks until the next spawn. The delay is at least one tick.
+fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
+    (f64::from(mean_interval) * jitter).round().max(1.0) as u32
+}
+
 /// System to periodically spawn riders with random origin/destination.
 #[allow(clippy::needless_pass_by_value)]
 pub fn spawn_ai_passengers(
@@ -51,8 +56,26 @@ pub fn spawn_ai_passengers(
         let _ = sim.sim.spawn_rider(origin, destination, weight);
 
         let jitter = rng.random_range(0.5f64..1.5);
-        timer.ticks_until_spawn = (timer.mean_interval as f64 * jitter) as u32;
+        timer.ticks_until_spawn = spawn_delay_ticks(timer.mean_interval, jitter);
     } else {
         timer.ticks_until_spawn -= ticks_this_frame;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spawn_delay_is_at_least_one_tick() {
+        assert_eq!(spawn_delay_ticks(1, 0.5), 1);
+        assert_eq!(spawn_delay_ticks(1, 1.49), 1);
+    }
+
+    #[test]
+    fn spawn_delay_is_centered_on_the_mean_interval() {
+        assert_eq!(spawn_delay_ticks(2, 0.6), 1);
+        assert_eq!(spawn_delay_ticks(2, 1.0), 2);
+        assert_eq!(spawn_delay_ticks(2, 1.4), 3);
     }
 }

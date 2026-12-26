@@ -922,6 +922,11 @@ impl ElevatorSim {
     }
 }
 
+/// Ticks until the next spawn. The delay is at least one tick.
+fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
+    (f64::from(mean_interval) * jitter).round().max(1.0) as u32
+}
+
 impl ElevatorSim {
     /// Poisson-style spawn timer matching the Bevy `passenger_ai.rs` logic.
     fn maybe_spawn_rider(
@@ -954,11 +959,26 @@ impl ElevatorSim {
                 let _ = sim.spawn_rider(stop_ids[origin_idx], stop_ids[dest_idx], weight);
 
                 let jitter = rng.random_range(0.5f64..1.5);
-                *ticks_until_spawn = (f64::from(mean_interval) * jitter) as u32;
+                *ticks_until_spawn = spawn_delay_ticks(mean_interval, jitter);
             } else {
                 *ticks_until_spawn -= remaining;
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use elevator_core::builder::SimulationBuilder;
+
+    #[test]
+    fn an_interval_of_one_tick_spawns_one_rider_per_tick() {
+        let mut sim = SimulationBuilder::demo().build().unwrap();
+        let mut ticks_until_spawn = 1;
+        ElevatorSim::maybe_spawn_rider(&mut sim, &mut ticks_until_spawn, 1, 50.0, 100.0, 100);
+        assert_eq!(sim.world().iter_riders().count(), 100);
     }
 }
