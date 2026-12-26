@@ -2308,6 +2308,29 @@ fn reroute_to_keeps_the_current_group_when_two_groups_serve_the_trip() {
 }
 
 #[test]
+fn reroute_to_keeps_the_group_that_a_resident_arrived_with() {
+    let mut sim = Simulation::new(&overlapping_groups_config(), ScanDispatch::new()).unwrap();
+    let rider = sim
+        .build_rider(StopId(0), StopId(1))
+        .unwrap()
+        .group(GroupId(1))
+        .spawn()
+        .unwrap();
+    let arrived = (0..6000).any(|_| {
+        sim.step();
+        sim.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Arrived
+    });
+    assert!(arrived, "rider should arrive");
+    sim.settle_rider(rider).unwrap();
+
+    sim.reroute_to(rider, StopId(0)).unwrap();
+
+    let route = sim.world().route(rider.entity()).unwrap();
+    assert_eq!(route.legs.len(), 1);
+    assert_eq!(route.legs[0].via, TransportMode::Group(GroupId(1)));
+}
+
+#[test]
 fn reroute_to_rejects_a_rider_that_is_aboard() {
     let mut sim = Simulation::new(&two_group_config(), ScanDispatch::new()).unwrap();
     let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();

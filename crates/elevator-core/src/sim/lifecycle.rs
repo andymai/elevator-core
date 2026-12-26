@@ -97,21 +97,23 @@ impl Simulation {
     /// For Walk legs, looks ahead to the next leg to find the group.
     /// Falls back to `GroupId(0)` when no route exists or no group leg is found.
     pub(super) fn group_from_route(&self, route: Option<&Route>) -> GroupId {
-        if let Some(route) = route {
-            // Scan forward from current_leg looking for a Group or Line transport mode.
-            for leg in route.legs.iter().skip(route.current_leg) {
-                match leg.via {
-                    crate::components::TransportMode::Group(g) => return g,
-                    crate::components::TransportMode::Line(l) => {
-                        if let Some(line) = self.world.line(l) {
-                            return line.group();
-                        }
-                    }
-                    crate::components::TransportMode::Walk => {}
-                }
+        route
+            .and_then(|route| self.first_group(route.legs.iter().skip(route.current_leg)))
+            .unwrap_or(GroupId(0))
+    }
+
+    /// The group of the first leg that uses one. Walk legs have none.
+    fn first_group<'a>(
+        &self,
+        mut legs: impl Iterator<Item = &'a crate::components::RouteLeg>,
+    ) -> Option<GroupId> {
+        legs.find_map(|leg| match leg.via {
+            crate::components::TransportMode::Group(g) => Some(g),
+            crate::components::TransportMode::Line(l) => {
+                self.world.line(l).map(crate::components::Line::group)
             }
-        }
-        GroupId(0)
+            crate::components::TransportMode::Walk => None,
+        })
     }
 
     // ── Re-routing ───────────────────────────────────────────────────
@@ -233,16 +235,19 @@ impl Simulation {
         let destination = self.resolve_stop(destination.into())?;
         let (origin, _) = self.reroutable_stop(id)?;
 
-        let current_group = self.group_from_route(self.world.route(id));
+        // A rider that arrived has no current leg, so the last leg gives its group.
+        let current_group = self.world.route(id).and_then(|route| {
+            self.first_group(route.legs.iter().skip(route.current_leg))
+                .or_else(|| self.first_group(route.legs.iter().rev()))
+        });
         let current_group_serves_both = self.groups.iter().any(|g| {
-            g.id() == current_group
+            Some(g.id()) == current_group
                 && g.stop_entities().contains(&origin)
                 && g.stop_entities().contains(&destination)
         });
-        let route = if current_group_serves_both {
-            Route::direct(origin, destination, current_group)
-        } else {
-            self.auto_route(origin, destination)?
+        let route = match current_group.filter(|_| current_group_serves_both) {
+            Some(group) => Route::direct(origin, destination, group),
+            None => self.auto_route(origin, destination)?,
         };
         self.reroute(rider, route)
     }
