@@ -26,10 +26,10 @@ describe("quest: every stage starts in the wasm sim", () => {
   });
 });
 
-describe("quest: every reference solution passes its stage", () => {
+describe("quest: every reference solution gets 3 stars", () => {
   it.each(EACH_STAGE)("%s", async (_id, entry) => {
     const result = await runStage(entry, entry.referenceSolution ?? "");
-    expect(result.stars).toBeGreaterThanOrEqual(1);
+    expect(result.stars).toBe(3);
   });
 
   it("sky-lobby gives 3 stars only when the Floater moves", async () => {
@@ -131,6 +131,29 @@ describe("quest: what a controller sees", () => {
     expect(failure).toBeInstanceOf(ControllerError);
     expect((failure as ControllerError).message).toMatch(message);
     expect((failure as ControllerError).location?.line).toBe(line);
+  });
+
+  it("a rider's spawn event arrives before the tick in which they can board", () => {
+    const empty = new BigUint64Array();
+    const order: string[] = [];
+    let queued = [{ kind: "rider-spawned", tick: 0, rider: 1, origin: 0, destination: 1 }];
+    const wasm = {
+      elevatorLookupIter: () => empty,
+      stopLookupIter: () => empty,
+      drainEvents: () => queued.splice(0),
+      stepMany: () => {
+        order.push("tick");
+        queued = [{ kind: "rider-boarded", tick: 1, rider: 1, origin: 0, destination: 1 }];
+      },
+    };
+    const player = createPlayerApi(wasm as unknown as WasmSim);
+    const { onEvent } = player.simFor(null) as {
+      onEvent: (kind: string, handler: (event: { kind: string }) => void) => void;
+    };
+    for (const kind of ["rider-spawned", "rider-boarded"]) onEvent(kind, (e) => order.push(e.kind));
+    const events = player.step();
+    expect(order).toEqual(["rider-spawned", "tick", "rider-boarded"]);
+    expect(events.map((e) => e.kind)).toEqual(["rider-spawned", "rider-boarded"]);
   });
 
   it("the API reference lists every method", () => {

@@ -199,6 +199,12 @@ export function createPlayerApi(wasm: WasmSim): PlayerApi {
     for (const handler of handlers.get(event.kind) ?? []) handler(event);
   };
 
+  const deliver = (): EventDto[] => {
+    const events = wasm.drainEvents();
+    if (handlers.size > 0) events.map(translate).forEach(notify);
+    return events;
+  };
+
   return {
     simFor(unlockedApi) {
       const gate = ([name, method]: [string, PlayerMethod]): [string, PlayerMethod] => {
@@ -219,11 +225,11 @@ export function createPlayerApi(wasm: WasmSim): PlayerApi {
           directions.set(car, DIRECTION_SIGN[wasm.elevatorDirection(car) ?? ""] ?? 0);
         }
       }
+      // Before the tick, because a rider at an open car boards in it.
+      const spawned = deliver();
       wasm.stepMany(1);
       if (rankFailure !== null) throw rankFailure.cause;
-      const events = wasm.drainEvents();
-      if (handlers.size > 0) events.map(translate).forEach(notify);
-      return events;
+      return [...spawned, ...deliver()];
     },
   };
 }
