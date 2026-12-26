@@ -1,0 +1,34 @@
+crates/elevator-core/src/dispatch/assignment.rs
+  s_16e4c3aefa66e5::t_abe49003c8a915 223-234
+crates/elevator-core/src/dispatch/destination.rs
+  s_16e4c3aefa66e5::t_abe49003c8a915 31,179,209,241-242,247-249
+crates/elevator-core/src/dispatch/mod.rs
+  s_16e4c3aefa66e5::t_b0ce932c688c8b 267-269
+  s_16e4c3aefa66e5::t_abe49003c8a915 265-266,273-275,722-726,733-741
+  s_16e4c3aefa66e5::t_71ab93afe2697a 720-721,727-732
+  s_16e4c3aefa66e5::t_ea0a1747021874 742-743
+crates/elevator-core/src/tests/multi_line_tests.rs
+  s_16e4c3aefa66e5::t_772e0ca8600d72 2353-2372,2375-2378,2380-2393,2398-2404
+  s_16e4c3aefa66e5::t_14b123324bfaeb 12,2373-2374,2379,2394-2397
+  s_16e4c3aefa66e5::t_e4170e5db47dd9 2406-2407,2427-2450
+  s_16e4c3aefa66e5::t_c5f5a2962d63d1 2408-2426
+  s_16e4c3aefa66e5::t_8a328f0f09e2ec 10,2405
+crates/elevator-core/src/systems/loading.rs
+  s_16e4c3aefa66e5::t_abe49003c8a915 208-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b9de210ab83cd0e0610012fc1f5ef528b189e6b",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
