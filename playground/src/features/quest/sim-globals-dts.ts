@@ -55,11 +55,12 @@ declare interface RankCtx {
 declare type RankFn = (ctx: RankCtx) => number | null;
 
 /**
- * Loose typing for the event union — players narrow by \`kind\`.
+ * An event of the sim, or one that the stage sends, such as "fire-alarm".
+ * The wasm package has no type for the second kind, so the fields are loose.
  * \`stop\`, \`elevator\` and \`rider\` are plain numbers: wrap them in
  * \`BigInt()\` to pass them to a method.
  */
-declare interface EventDto {
+declare interface PlayerEvent {
   readonly kind: string;
   readonly tick: number;
   readonly [key: string]: any;
@@ -73,9 +74,9 @@ declare const sim: {
   /** Stop ids the riders inside the car have pressed. */
   carCalls(carRef: Ref): readonly number[];
   /** Take the events that fired before your code ran. Use onEvent for later events. */
-  drainEvents(): readonly EventDto[];
+  drainEvents(): readonly PlayerEvent[];
   /** Run a handler for each event of a kind, such as "hall-button-pressed". */
-  onEvent(kind: string, handler: (event: EventDto) => void): void;
+  onEvent(kind: string, handler: (event: PlayerEvent) => void): void;
   /** Swap to a built-in dispatch strategy. */
   setStrategy(name: StrategyName): boolean;
   /** Register a JS rank function as the dispatcher. */
