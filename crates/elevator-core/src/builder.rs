@@ -1,4 +1,4 @@
-//! Fluent builder for constructing a [`Simulation`](crate::sim::Simulation)
+//! Fluent builder for constructing a [`Simulation`]
 //! programmatically.
 
 use serde::{Serialize, de::DeserializeOwned};

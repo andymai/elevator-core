@@ -2,7 +2,7 @@
 //!
 //! Classifies the current simulation moment into one of a small set
 //! of `TrafficMode` variants by reading the
-//! [`ArrivalLog`](crate::arrival_log::ArrivalLog)'s rolling window.
+//! [`ArrivalLog`]'s rolling window.
 //! Consumers — dispatch tuning, adaptive reposition, HUD narration —
 //! read [`crate::traffic_detector::TrafficDetector::current_mode`]
 //! each tick to get a cheap, pre-computed answer instead of
@@ -16,7 +16,7 @@
 //! noise floor; everything else is inter-floor. Down-peak detection
 //! needs a destination signal (rides heading *to* the lobby, not
 //! arrivals *from* it) which the base
-//! [`ArrivalLog`](crate::arrival_log::ArrivalLog) doesn't carry;
+//! [`ArrivalLog`] doesn't carry;
 //! [`crate::traffic_detector::TrafficMode::DownPeak`] is in the enum
 //! for API stability and will flip on in a follow-up.
 
