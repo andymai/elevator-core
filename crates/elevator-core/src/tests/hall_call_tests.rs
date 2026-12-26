@@ -1088,3 +1088,51 @@ fn iter_hall_calls_with_id_yields_stop_keyed_pairs() {
         "iter_hall_calls_with_id and iter_hall_calls must agree on count"
     );
 }
+
+#[test]
+fn assigned_car_is_set_when_the_only_call_is_against_the_travel_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let bottom = sim.stop_entity(StopId(0)).unwrap();
+
+    sim.press_hall_button(top, CallDirection::Down).unwrap();
+    sim.step();
+    assert_eq!(
+        sim.assigned_car(top, CallDirection::Down),
+        Some(car.entity())
+    );
+    assert!(sim.eta_for_call(top, CallDirection::Down).is_ok());
+
+    for _ in 0..10_000 {
+        if sim.world().hall_call(top, CallDirection::Down).is_none() {
+            break;
+        }
+        sim.step();
+    }
+    sim.press_hall_button(bottom, CallDirection::Up).unwrap();
+    for _ in 0..10_000 {
+        if sim.world().elevator(car.entity()).unwrap().target_stop() == Some(bottom) {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.assigned_car(bottom, CallDirection::Up),
+        Some(car.entity())
+    );
+}
+
+#[test]
+fn assigned_car_is_set_only_on_the_call_in_the_travel_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let middle = sim.stop_entity(StopId(1)).unwrap();
+
+    sim.press_hall_button(middle, CallDirection::Up).unwrap();
+    sim.press_hall_button(middle, CallDirection::Down).unwrap();
+    sim.step();
+
+    assert_eq!(sim.assigned_car(middle, CallDirection::Up), Some(car));
+    assert_eq!(sim.assigned_car(middle, CallDirection::Down), None);
+}

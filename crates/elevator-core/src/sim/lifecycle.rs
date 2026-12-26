@@ -717,6 +717,7 @@ impl Simulation {
                 rid,
                 crate::components::rider_state::InternalRiderPhase::Abandoned { stop: id },
             );
+            self.metrics.mark_abandoned_resident(rid);
             self.events.emit(Event::RiderAbandoned {
                 rider: rid,
                 stop: id,

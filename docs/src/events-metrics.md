@@ -141,7 +141,7 @@ println!("Total distance:    {:.1} units", m.total_distance());
 | `throughput()` | Riders delivered in the current throughput window (default: 3600 ticks) |
 | `total_delivered()` | Cumulative riders successfully delivered |
 | `total_spawned()` | Cumulative riders spawned |
-| `total_abandoned()` | Cumulative riders who gave up waiting |
+| `total_abandoned()` | Cumulative riders who gave up waiting. A resident whose stop closes is not counted, because its trip already ended |
 | `abandonment_rate()` | `total_abandoned / total_spawned` (0.0 to 1.0) |
 | `total_settled()` | Cumulative riders settled as residents |
 | `total_rerouted()` | Cumulative riders rerouted from resident phase |

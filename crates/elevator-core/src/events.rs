@@ -147,6 +147,10 @@ pub enum Event {
         tick: u64,
     },
     /// A rider gave up waiting and left the stop.
+    ///
+    /// Also emitted for each resident of a stop that is disabled or removed.
+    /// The trip of a resident already ended, so this case does not add to
+    /// [`Metrics::total_abandoned`](crate::metrics::Metrics::total_abandoned).
     RiderAbandoned {
         /// The rider that abandoned.
         rider: EntityId,

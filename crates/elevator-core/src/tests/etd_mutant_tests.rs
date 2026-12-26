@@ -184,21 +184,19 @@ fn etd_door_cost_scales_with_door_ticks() {
 
 // ── Existing-rider detour delay (lines 141-153) ─────────────────────
 
-/// Kills `replace - with +` and `replace - with /` on the detour
-/// computation `detour_dist - direct_dist`. With a rider aboard heading
-/// to a stop "behind" the elevator, picking up at a stop "ahead" forces
-/// a detour. The cost rises in proportion to that detour.
+/// A pickup away from the destination of a rider aboard costs that rider
+/// a detour. The two cars are equal in all other terms, and the car with
+/// the rider is first in the pool, so it gets the stop if the detour term
+/// is lost. The exact cost is asserted in `etd_compute_cost_tests.rs`.
 #[test]
 fn etd_detour_for_existing_rider_costs_more() {
     let (mut world, stops) = test_world();
-    let elev_no_riders = spawn_elevator(&mut world, 0.0);
-    let elev_with_rider = spawn_elevator(&mut world, 0.0);
+    let elev_with_rider = spawn_elevator(&mut world, 8.0);
+    let elev_no_riders = spawn_elevator(&mut world, 8.0);
 
-    // elev_with_rider has a rider whose route currently destinates to
-    // stops[3] (pos 12). Picking up at stops[1] (pos 4) forces a
-    // detour: original route = 0→12 = 12; detour = 0→4 + 4→12 = 16;
-    // extra = 4. With max_speed=2, that's 2s of delay weighted by
-    // delay_weight.
+    // The rider goes to stops[3] (pos 12). A pickup at stops[1] (pos 4)
+    // makes the trip 8→4→12 = 12 instead of 8→12 = 4, so extra = 8. With
+    // max_speed=2, that is 4 s of delay weighted by delay_weight.
     let rider = world.spawn();
     world
         .elevator_mut(elev_with_rider)
@@ -210,7 +208,7 @@ fn etd_detour_for_existing_rider_costs_more() {
         Route::direct(stops[0], stops[3], crate::ids::GroupId(0)),
     );
 
-    let group = test_group(&stops, vec![elev_no_riders, elev_with_rider]);
+    let group = test_group(&stops, vec![elev_with_rider, elev_no_riders]);
     let mut manifest = DispatchManifest::default();
     add_demand(&mut manifest, &mut world, stops[1], 70.0);
 
@@ -218,7 +216,7 @@ fn etd_detour_for_existing_rider_costs_more() {
     let mut etd = EtdDispatch::with_weights(1.0, 100.0, 0.5);
     let decisions = decide_all(
         &mut etd,
-        &[(elev_no_riders, 0.0), (elev_with_rider, 0.0)],
+        &[(elev_with_rider, 8.0), (elev_no_riders, 8.0)],
         &group,
         &manifest,
         &mut world,

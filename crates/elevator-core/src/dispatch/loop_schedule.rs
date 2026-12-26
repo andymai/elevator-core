@@ -327,7 +327,11 @@ impl DispatchStrategy for LoopScheduleDispatch {
         // failure instead of a silently-defaulted strategy with
         // observably different dwell timing.
         let restored: Self = ron::from_str(config).map_err(|e| e.to_string())?;
-        *self = restored;
+        *self = Self::new(
+            restored.dwell_ticks,
+            restored.target_headway_ticks,
+            restored.hold_cap_ticks,
+        );
         Ok(())
     }
 

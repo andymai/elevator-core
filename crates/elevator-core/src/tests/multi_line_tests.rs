@@ -1515,6 +1515,20 @@ fn loop_schedule_strategy_round_trips_through_snapshot_identity() {
 
 #[cfg(feature = "loop_lines")]
 #[test]
+fn loop_schedule_restore_applies_the_minimum_of_new() {
+    use crate::dispatch::{DispatchStrategy, LoopScheduleDispatch};
+
+    let mut restored = LoopScheduleDispatch::default();
+    restored
+        .restore_config("(dwell_ticks:0,target_headway_ticks:0,hold_cap_ticks:0)")
+        .unwrap();
+    assert_eq!(restored.dwell_ticks(), 1);
+    assert_eq!(restored.target_headway_ticks(), 1);
+    assert_eq!(restored.hold_cap_ticks(), 1);
+}
+
+#[cfg(feature = "loop_lines")]
+#[test]
 fn loop_schedule_overrides_per_car_door_open_ticks() {
     use crate::dispatch::LoopScheduleDispatch;
 

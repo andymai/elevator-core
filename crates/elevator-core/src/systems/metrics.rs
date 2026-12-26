@@ -50,8 +50,10 @@ pub fn run(
                 }
             }
             Event::RiderAbandoned { rider, .. } => {
-                metrics.record_abandonment();
-                tag_terminals.push((*rider, false));
+                if !metrics.take_abandoned_resident(*rider) {
+                    metrics.record_abandonment();
+                    tag_terminals.push((*rider, false));
+                }
             }
             #[cfg(feature = "energy")]
             Event::EnergyConsumed {
@@ -64,6 +66,8 @@ pub fn run(
             _ => {}
         }
     }
+
+    metrics.clear_abandoned_residents();
 
     // Update per-tag metrics and clean up terminal riders.
     if let Some(tags) = world.resource_mut::<MetricTags>() {

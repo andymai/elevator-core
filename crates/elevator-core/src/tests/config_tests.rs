@@ -267,6 +267,25 @@ fn rejects_legacy_zero_schema_version() {
 }
 
 #[test]
+fn rejects_every_older_schema_version() {
+    use super::helpers;
+    for version in 0..crate::config::CURRENT_CONFIG_SCHEMA_VERSION {
+        let mut config = helpers::default_config();
+        config.schema_version = version;
+        match crate::sim::Simulation::new(&config, helpers::scan()) {
+            Err(SimError::InvalidConfig { field, reason }) => {
+                assert_eq!(field, "schema_version");
+                assert!(
+                    reason.contains(&format!("schema_version={version}")),
+                    "the message must name the version it found: {reason}"
+                );
+            }
+            other => panic!("schema_version={version} must be rejected, got {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn rejects_forward_incompatible_schema_version() {
     use super::helpers;
     let mut config = helpers::default_config();

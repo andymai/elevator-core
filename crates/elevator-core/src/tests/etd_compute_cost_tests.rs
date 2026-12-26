@@ -22,7 +22,9 @@
 //! direction-bonus phase machinery we set up the minimum World state
 //! and call `rank` through `RankContext`.
 
-use crate::components::{Accel, Elevator, ElevatorPhase, Position, Speed, Stop, Velocity, Weight};
+use crate::components::{
+    Accel, Elevator, ElevatorPhase, Position, Route, Speed, Stop, Velocity, Weight,
+};
 use crate::dispatch::etd::EtdDispatch;
 use crate::dispatch::{
     DispatchManifest, DispatchStrategy, ElevatorGroup, LineInfo, RankContext, RiderInfo,
@@ -178,6 +180,38 @@ fn compute_cost_distance_is_symmetric_in_position_order() {
         "distance is |elev - target|, not signed; up={up}, down={down}"
     );
     let _ = stops;
+}
+
+// ===== Existing-rider detour =====
+
+fn stopped_car_cost_with_rider_aboard(car_pos: f64, target_pos: f64, destination: usize) -> f64 {
+    let (mut world, stops) = world_with_stops(&[0.0, 4.0, 8.0, 12.0]);
+    let elev = idle_elevator(&mut world, car_pos, 1.0);
+    let rider = world.spawn();
+    world.set_route(
+        rider,
+        Route::direct(stops[0], stops[destination], GroupId(0)),
+    );
+    let car = world.elevator_mut(elev).unwrap();
+    car.phase = ElevatorPhase::Stopped;
+    car.riders.push(rider);
+    let mut etd = EtdDispatch::new();
+    etd.delay_weight = 2.0;
+    etd.compute_cost(elev, car_pos, target_pos, &world)
+}
+
+#[test]
+fn compute_cost_adds_the_detour_of_a_rider_aboard() {
+    // Direct trip 8 -> 12 is 4. The pickup makes it 8 -> 4 -> 12, which is 12.
+    // cost = travel 4 + delay_weight 2 * extra 8 = 20.
+    let cost = stopped_car_cost_with_rider_aboard(8.0, 4.0, 3);
+    assert!((cost - 20.0).abs() < 1e-9, "expected 20.0; got {cost}");
+}
+
+#[test]
+fn compute_cost_pickup_on_the_way_adds_no_delay() {
+    let cost = stopped_car_cost_with_rider_aboard(0.0, 4.0, 3);
+    assert!((cost - 4.0).abs() < 1e-9, "expected 4.0; got {cost}");
 }
 
 // ===== Direction bonus: idle-phase arm (`-travel_time * 0.3`) =====

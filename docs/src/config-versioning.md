@@ -21,6 +21,9 @@ The explicit `schema_version` makes the contract observable:
 - `Simulation::new` rejects `schema_version: 0` with an `InvalidConfig`
   error pointing at this page, so the operator audits the field
   defaults rather than running a silent migration.
+- `Simulation::new` also rejects every other version below
+  `CURRENT_CONFIG_SCHEMA_VERSION`. The operator applies the
+  [migrations](#migrations) and updates `schema_version`.
 - A config with `schema_version > CURRENT_CONFIG_SCHEMA_VERSION` is
   rejected as forward-incompatible; the operator must upgrade
   `elevator-core` or downgrade the config.

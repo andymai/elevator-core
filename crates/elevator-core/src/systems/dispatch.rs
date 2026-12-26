@@ -211,10 +211,7 @@ pub fn run(
                 DispatchDecision::GoToStop(stop_eid) => {
                     commit_go_to_stop(world, events, ctx, groups, eid, stop_eid);
                     // Update the call's `assigned_car` so games querying
-                    // `sim.assigned_car(...)` see dispatch's choice. The
-                    // direction written matches the car's travel
-                    // direction toward the stop — opposite-direction
-                    // calls at the same floor keep their own bookkeeping.
+                    // `sim.assigned_car(...)` see dispatch's choice.
                     record_hall_assignment(world, stop_eid, eid);
                 }
                 DispatchDecision::Idle => {
@@ -377,12 +374,13 @@ fn commit_go_to_stop(
 /// Mirror dispatch's choice back onto the hall call so games querying
 /// `Simulation::assigned_car` see which elevator is coming.
 ///
-/// The direction is inferred from the car's travel vector toward the
-/// stop: traveling up → serves the Up call; down → Down. An
-/// already-at-stop commit (equal positions) writes to whichever
-/// direction has a pending call, preferring Up if both exist. Only the
-/// matching direction is updated — the other direction's call keeps
-/// its own assignment bookkeeping.
+/// Dispatch picks a stop, not a direction, so the call is inferred from
+/// the car's travel vector toward the stop: the Up call for a car that
+/// travels up, the Down call for a car that travels down. The other
+/// direction's call then keeps its own assignment bookkeeping. If the
+/// stop has no unpinned call in the travel direction, the car comes for
+/// the opposite call, so that call gets the assignment. A car that is
+/// already at the stop is recorded on both calls.
 fn record_hall_assignment(world: &mut World, stop: EntityId, car: EntityId) {
     use crate::components::CallDirection;
     let Some(car_pos) = world.position(car).map(|p| p.value) else {
@@ -392,9 +390,13 @@ fn record_hall_assignment(world: &mut World, stop: EntityId, car: EntityId) {
         return;
     };
     if stop_pos > car_pos {
-        update_assignment(world, stop, CallDirection::Up, car);
+        if !update_assignment(world, stop, CallDirection::Up, car) {
+            update_assignment(world, stop, CallDirection::Down, car);
+        }
     } else if stop_pos < car_pos {
-        update_assignment(world, stop, CallDirection::Down, car);
+        if !update_assignment(world, stop, CallDirection::Down, car) {
+            update_assignment(world, stop, CallDirection::Up, car);
+        }
     } else {
         // Equal position: dispatch picks a stop, not a direction. If both
         // Up and Down calls exist at this stop, mark BOTH so the
@@ -411,20 +413,23 @@ fn record_hall_assignment(world: &mut World, stop: EntityId, car: EntityId) {
 /// call if it exists and is unpinned. Keyed by the car's line — a new
 /// assignment on a different line is *added*, not overwriting other
 /// lines' entries. Within the same line, the latest writer wins.
+/// Returns whether the assignment was recorded.
 fn update_assignment(
     world: &mut World,
     stop: EntityId,
     direction: crate::components::CallDirection,
     car: EntityId,
-) {
+) -> bool {
     let Some(line) = world.elevator(car).map(crate::components::Elevator::line) else {
-        return;
+        return false;
     };
     if let Some(call) = world.hall_call_mut(stop, direction)
         && !call.pinned
     {
         call.assigned_cars_by_line.insert(line, car);
+        return true;
     }
+    false
 }
 
 /// Update the direction indicator lamps on an elevator and emit a

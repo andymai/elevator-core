@@ -91,6 +91,58 @@ fn settle_from_abandoned() {
 }
 
 #[test]
+fn closing_a_stop_does_not_count_a_delivered_resident_as_abandoned() {
+    let config = default_config();
+    let mut sim = Simulation::new(&config, scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    run_until_arrived(&mut sim, rider);
+    sim.settle_rider(rider).unwrap();
+
+    sim.disable(sim.stop_entity(StopId(2)).unwrap()).unwrap();
+    sim.step();
+
+    assert_eq!(
+        sim.world().rider(rider.entity()).unwrap().phase(),
+        RiderPhase::Abandoned
+    );
+    let metrics = sim.metrics();
+    assert_eq!(metrics.total_delivered(), 1);
+    assert_eq!(metrics.total_abandoned(), 0);
+    assert_eq!(
+        metrics.total_delivered() + metrics.total_abandoned(),
+        metrics.total_spawned()
+    );
+}
+
+#[test]
+fn closing_a_stop_does_not_count_an_abandoned_resident_twice() {
+    let config = default_config();
+    let mut sim = Simulation::new(&config, scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.world_mut().set_patience(
+        rider.entity(),
+        crate::components::Patience {
+            max_wait_ticks: 1,
+            waited_ticks: 0,
+        },
+    );
+    run_until_abandoned(&mut sim, rider);
+    sim.settle_rider(rider).unwrap();
+
+    sim.remove_stop(sim.stop_entity(StopId(0)).unwrap())
+        .unwrap();
+    sim.step();
+
+    let metrics = sim.metrics();
+    assert_eq!(metrics.total_abandoned(), 1);
+    assert!(
+        metrics.abandonment_rate() <= 1.0,
+        "rate {}",
+        metrics.abandonment_rate()
+    );
+}
+
+#[test]
 fn settle_wrong_phase_returns_error() {
     let config = default_config();
     let mut sim = Simulation::new(&config, scan()).unwrap();
