@@ -1,6 +1,7 @@
 import {
   outwardNormal,
   rectIntersects,
+  slideAlongTangent,
   tracedRoundedRect,
   type AABB,
   type PerimeterPoint,
@@ -90,19 +91,18 @@ function formatKmh(vMs: number): string {
   return `${Math.round(kph)} km/h`;
 }
 
-function overlapsAny(me: HudPlacement, others: HudPlacement[], myIdx: number): boolean {
+function overlapsAny(me: AABB, others: HudPlacement[], myIdx: number): boolean {
   for (let i = 0; i < others.length; i++) {
     if (i === myIdx) continue;
     const o = others[i];
-    if (o && rectIntersects(me.bx, me.by, me.bubbleW, me.bubbleH, o.bx, o.by, o.bubbleW, o.bubbleH))
-      return true;
+    if (o && rectIntersects(me.x, me.y, me.w, me.h, o.bx, o.by, o.bubbleW, o.bubbleH)) return true;
   }
   return false;
 }
 
-function overlapsObstacle(me: HudPlacement, obstacles: AABB[]): boolean {
+function overlapsObstacle(me: AABB, obstacles: AABB[]): boolean {
   for (const o of obstacles) {
-    if (rectIntersects(me.bx, me.by, me.bubbleW, me.bubbleH, o.x, o.y, o.w, o.h)) return true;
+    if (rectIntersects(me.x, me.y, me.w, me.h, o.x, o.y, o.w, o.h)) return true;
   }
   return false;
 }
@@ -184,23 +184,18 @@ export function drawTrainHuds(
   for (let i = 0; i < placements.length; i++) {
     const me = placements[i];
     if (!me) continue;
-    const tan = me.placement.anchor.tangent;
-    const tx = Math.cos(tan);
-    const ty = Math.sin(tan);
-    let attempts = 0;
-    while (
-      attempts < 12 &&
-      (overlapsAny(me, placements, i) || overlapsObstacle(me, stationObstacles))
-    ) {
-      const sign = attempts % 2 === 0 ? 1 : -1;
-      const stepCount = Math.floor(attempts / 2) + 1;
-      const step = sign * (me.bubbleH * 0.5 + 8) * stepCount;
-      me.bx = Math.max(4, Math.min(canvasW - me.bubbleW - 4, me.bx + tx * step));
-      me.by = Math.max(4, Math.min(canvasH - me.bubbleH - 4, me.by + ty * step));
-      attempts++;
-    }
+    const size = { w: me.bubbleW, h: me.bubbleH };
+    const free = slideAlongTangent(
+      { x: me.bx, y: me.by, ...size },
+      me.placement.anchor.tangent,
+      me.bubbleH * 0.5 + 8,
+      { w: canvasW, h: canvasH },
+      (box) => overlapsAny(box, placements, i) || overlapsObstacle(box, stationObstacles),
+    );
+    me.bx = free.x;
+    me.by = free.y;
     if (
-      overlapsAny(me, placements, i) &&
+      overlapsAny({ ...free, ...size }, placements, i) &&
       innerSafe.w > me.bubbleW + 8 &&
       innerSafe.h > me.bubbleH + 8
     ) {
