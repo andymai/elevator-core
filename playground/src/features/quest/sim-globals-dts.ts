@@ -59,7 +59,7 @@ declare type RankFn = (ctx: RankCtx) => number | null;
  * \`stop\`, \`elevator\` and \`rider\` are plain numbers: wrap them in
  * \`BigInt()\` to pass them to a method.
  */
-declare interface SimEvent {
+declare interface EventDto {
   readonly kind: string;
   readonly tick: number;
   readonly [key: string]: any;
@@ -73,9 +73,9 @@ declare const sim: {
   /** Stop ids the riders inside the car have pressed. */
   carCalls(carRef: Ref): readonly number[];
   /** Take the events that fired before your code ran. Use onEvent for later events. */
-  drainEvents(): readonly SimEvent[];
+  drainEvents(): readonly EventDto[];
   /** Run a handler for each event of a kind, such as "hall-button-pressed". */
-  onEvent(kind: string, handler: (event: SimEvent) => void): void;
+  onEvent(kind: string, handler: (event: EventDto) => void): void;
   /** Swap to a built-in dispatch strategy. */
   setStrategy(name: StrategyName): boolean;
   /** Register a JS rank function as the dispatcher. */

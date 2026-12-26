@@ -40,7 +40,7 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   },
   {
     name: "drainEvents",
-    signature: "drainEvents(): SimEvent[]",
+    signature: "drainEvents(): EventDto[]",
     description:
       "Take the events that fired before your code ran, such as the first riders. Use onEvent for later events.",
   },
