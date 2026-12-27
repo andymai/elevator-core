@@ -1,0 +1,19 @@
+crates/elevator-wasm/tests/input_errors.rs
+  s_b0482ed9d21681::t_c971c2b438b014 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0968d77fc54395f6f762377b0137f28295e3f0a5",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
