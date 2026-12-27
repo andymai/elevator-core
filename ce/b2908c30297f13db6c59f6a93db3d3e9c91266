@@ -1,0 +1,29 @@
+playground/src/features/quest/dom-utils.ts
+  s_16e4c3aefa66e5::t_efb3ac02803b33 8,12-16
+playground/src/features/quest/results-modal.ts
+  s_16e4c3aefa66e5::t_9ef9dea13c8624 77-78
+playground/src/features/quest/stages/types.ts
+  s_16e4c3aefa66e5::t_510cfd4c1a9427 80,82
+playground/src/render/color-utils.ts
+  s_16e4c3aefa66e5::t_51cab889f16167 63
+playground/src/sim/traffic-driver.ts
+  s_16e4c3aefa66e5::t_99f7de638cfd84 51
+playground/src/types/scenario.ts
+  s_16e4c3aefa66e5::t_c94b0ea48900f6 4-5,21-22,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ceb2908c30297f13db6c59f6a93db3d3e9c91266",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
