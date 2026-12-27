@@ -381,6 +381,11 @@ impl Metrics {
         self.total_rerouted += 1;
     }
 
+    /// Record floor crossings (passing floors and arrivals).
+    pub(crate) const fn record_moves(&mut self, count: u64) {
+        self.total_moves += count;
+    }
+
     /// Record elevator distance traveled this tick.
     pub(crate) fn record_distance(&mut self, distance: f64) {
         self.total_distance += distance;
