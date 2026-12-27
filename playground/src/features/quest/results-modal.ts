@@ -75,10 +75,8 @@ export function showResults(
   }
   handles.detail.textContent = formatDetail(result.grade, result.passed, failHint);
 
-  // Bind a fresh retry handler each show so a previous run's
-  // closure doesn't leak. Same for close — `addEventListener` with
-  // `{ once: true }` keeps us from accumulating listeners across
-  // many runs.
+  // Assign `onclick` on each show: it replaces the handler of the
+  // previous run, where `addEventListener` would add one more.
   handles.retry.onclick = () => {
     hideResults(handles);
     onRetry();

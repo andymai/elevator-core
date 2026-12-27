@@ -48,8 +48,7 @@ export class TrafficDriver {
   /**
    * Install a new phase schedule. Called on scenario load. Empty array
    * clears the schedule — the driver then reports rate 0 and emits no
-   * spawns (used by the convention burst scenario, which pre-seeds
-   * riders via `seedSpawns` instead).
+   * spawns.
    */
   setPhases(phases: Phase[]): void {
     this.#phases = phases;
