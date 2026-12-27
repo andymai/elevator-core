@@ -595,7 +595,8 @@ impl RiderBuilder<'_> {
         self.sim.require_stops(
             [self.origin, self.destination]
                 .into_iter()
-                .chain(route.remaining_stops()),
+                .chain(route.remaining_stops())
+                .chain(route.final_destination()),
         )?;
 
         let eid = self

@@ -277,11 +277,14 @@ fn spawn_with_a_route_rejects_a_removed_stop() {
     transfer_at_removed
         .legs
         .extend(Route::direct(removed, first, GroupId(0)).legs);
+    let mut complete = Route::direct(ground, removed, GroupId(0));
+    complete.advance();
 
     for (origin, destination, route) in [
         (removed, ground, Route::direct(removed, ground, GroupId(0))),
         (ground, removed, Route::direct(ground, removed, GroupId(0))),
         (ground, first, transfer_at_removed),
+        (ground, first, complete),
     ] {
         let result = sim
             .build_rider(origin, destination)
