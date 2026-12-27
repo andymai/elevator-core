@@ -1,0 +1,21 @@
+crates/elevator-gdext/src/sim_node.rs
+  s_b0482ed9d21681::t_0a79e5785c18a4 25-26,83-85,101,150-160,951,955-956,967,975,980,982-984,997-998,1004,1027,1048
+crates/elevator-bevy/src/passenger_ai.rs
+  s_b0482ed9d21681::t_0a79e5785c18a4 3-4,24,28-29,43,48-56,61-62,68-70,84-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "504a50f2b3b2d5a4b31be6579a90f18690b69b78",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
