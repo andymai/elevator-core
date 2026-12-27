@@ -428,3 +428,138 @@ fn queue_is_capped() {
         crate::components::DOOR_COMMAND_QUEUE_CAP
     );
 }
+
+fn phase(sim: &Simulation, elev: ElevatorId) -> ElevatorPhase {
+    sim.world().elevator(elev.entity()).unwrap().phase()
+}
+
+/// Step until the doors are fully open.
+fn step_until_open(sim: &mut Simulation, elev: ElevatorId) {
+    for _ in 0..500 {
+        if phase(sim, elev) == ElevatorPhase::Loading {
+            return;
+        }
+        sim.step();
+    }
+    panic!("the doors did not open");
+}
+
+/// Step until the doors are fully open, then count the ticks until they
+/// start to close.
+fn next_dwell(sim: &mut Simulation, elev: ElevatorId) -> u32 {
+    step_until_open(sim, elev);
+    let mut ticks = 0;
+    while phase(sim, elev) == ElevatorPhase::Loading {
+        sim.step();
+        ticks += 1;
+    }
+    ticks
+}
+
+/// Send the car to the top stop and step until it moves.
+fn start_trip(sim: &mut Simulation, elev: ElevatorId) {
+    let dest = sim.stop_entity(StopId(2)).unwrap();
+    sim.push_destination(elev, dest).unwrap();
+    while !phase(sim, elev).is_moving() {
+        sim.step();
+    }
+}
+
+fn base_dwell() -> u32 {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    next_dwell(&mut sim, elev)
+}
+
+#[test]
+fn hold_on_a_moving_car_waits_for_the_next_stop() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    drain_events(&mut sim);
+
+    let hold = DoorCommand::HoldOpen { ticks: 20 };
+    sim.hold_door(elev, 20).unwrap();
+    while phase(&sim, elev) != ElevatorPhase::Loading {
+        sim.step();
+        assert!(
+            phase(&sim, elev) == ElevatorPhase::Loading
+                || !has_applied(&drain_events(&mut sim), hold),
+            "the hold must not apply before the doors are open"
+        );
+    }
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+    assert!(has_applied(&drain_events(&mut sim), hold));
+}
+
+#[test]
+fn hold_on_an_idle_car_waits_for_the_doors_to_open() {
+    let (mut sim, elev) = make_sim();
+    let hold = DoorCommand::HoldOpen { ticks: 20 };
+    sim.hold_door(elev, 20).unwrap();
+    for _ in 0..10 {
+        sim.step();
+    }
+    assert!(!has_applied(&drain_events(&mut sim), hold));
+
+    sim.open_door(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+    assert!(has_applied(&drain_events(&mut sim), hold));
+}
+
+#[test]
+fn hold_on_closing_doors_waits_for_the_next_opening() {
+    let (mut sim, elev) = make_sim();
+    sim.open_door(elev).unwrap();
+    next_dwell(&mut sim, elev);
+    assert_eq!(phase(&sim, elev), ElevatorPhase::DoorClosing);
+
+    sim.hold_door(elev, 20).unwrap();
+    while phase(&sim, elev) == ElevatorPhase::DoorClosing {
+        sim.step();
+    }
+    sim.open_door(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+}
+
+#[test]
+fn cancel_removes_a_hold_that_waits() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.step();
+    sim.cancel_door_hold(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn cancel_removes_a_hold_made_while_the_doors_open() {
+    let (mut sim, elev) = make_sim();
+    sim.open_door(elev).unwrap();
+    sim.step();
+    assert_eq!(phase(&sim, elev), ElevatorPhase::DoorOpening);
+    sim.hold_door(elev, 20).unwrap();
+    sim.cancel_door_hold(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn cancel_keeps_a_later_hold() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 50).unwrap();
+    sim.cancel_door_hold(elev).unwrap();
+    sim.hold_door(elev, 20).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+}
+
+#[test]
+fn a_repeated_command_is_queued_twice_and_applied_once() {
+    let (mut sim, elev) = make_sim();
+    sim.open_door(elev).unwrap();
+    sim.open_door(elev).unwrap();
+    sim.step();
+    let events = drain_events(&mut sim);
+    let count = |matches: fn(&Event) -> bool| events.iter().filter(|e| matches(e)).count();
+    assert_eq!(count(|e| matches!(e, Event::DoorCommandQueued { .. })), 2);
+    assert_eq!(count(|e| matches!(e, Event::DoorCommandApplied { .. })), 1);
+}

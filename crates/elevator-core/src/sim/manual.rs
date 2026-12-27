@@ -79,8 +79,11 @@ impl super::Simulation {
     /// Extend the doors' open dwell by `ticks`.
     ///
     /// Cumulative — two calls of 30 ticks each extend the dwell by 60
-    /// ticks in total. If the doors aren't open yet, the hold is queued
-    /// and applied when they next reach the fully-open state.
+    /// ticks in total. If the doors are not fully open, for example because
+    /// the car moves or the doors close, the hold waits in the queue and
+    /// applies when they are next fully open.
+    /// [`cancel_door_hold`](Self::cancel_door_hold) removes a hold that
+    /// waits.
     ///
     /// # Errors
     ///
@@ -105,10 +108,11 @@ impl super::Simulation {
         Ok(())
     }
 
-    /// Cancel any pending hold extension.
+    /// Cancel the hold extensions that were made before this call.
     ///
-    /// If the base open timer has already elapsed the doors close on
-    /// the next doors-phase tick.
+    /// With open doors, the remaining dwell drops to at most
+    /// [`door_open_ticks`](crate::components::Elevator::door_open_ticks).
+    /// A hold that still waits for the doors to open is removed.
     ///
     /// # Errors
     ///

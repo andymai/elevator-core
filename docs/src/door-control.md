@@ -59,10 +59,10 @@ Four methods let game code override automatic door behavior:
 |---|---|---|
 | `sim.open_door(elev)` | `Open` | Open doors now, or on arrival at the next stop |
 | `sim.close_door(elev)` | `Close` | Close doors now, or as soon as loading finishes |
-| `sim.hold_door(elev, ticks)` | `HoldOpen { ticks }` | Extend the open dwell by `ticks` (cumulative) |
-| `sim.cancel_door_hold(elev)` | `CancelHold` | Cancel any pending hold extension |
+| `sim.hold_door(elev, ticks)` | `HoldOpen { ticks }` | Extend the open dwell by `ticks` (cumulative), now or when the doors are next fully open |
+| `sim.cancel_door_hold(elev)` | `CancelHold` | Cancel the holds made before this call, including a hold that still waits |
 
-Commands are queued on the target elevator and processed at the start of the Doors phase. Commands that are not yet valid (e.g., `Open` while already opening) stay queued until they become applicable.
+Commands are queued on the target elevator and processed at the start of the Doors phase. Commands that are not yet valid (e.g., `Open` or `HoldOpen` while the car moves) stay queued until they become applicable.
 
 Here is a practical example -- hold doors for a late arrival, then force them shut:
 
@@ -84,10 +84,12 @@ sim.close_door(elev).unwrap();
 |---|---|
 | `DoorOpened { elevator, tick }` | Doors finish opening (transition to `Open`) |
 | `DoorClosed { elevator, tick }` | Doors finish closing (transition to `Closed`) |
-| `DoorCommandQueued { elevator, command, tick }` | A manual command was accepted onto the queue |
-| `DoorCommandApplied { elevator, command, tick }` | A queued command took effect |
+| `DoorCommandQueued { elevator, command, tick }` | A door method was called and returned `Ok` |
+| `DoorCommandApplied { elevator, command, tick }` | A queued command acted on the doors, or found them already in the state it asks for |
 
 The `Queued`/`Applied` pair is useful for driving UI feedback (button flash, sound effect) without polling the elevator every tick. A command is queued immediately when you call `open_door()` etc., but may not be applied until a later tick when the door state is compatible.
+
+Some commands get no `DoorCommandApplied`: a command that repeats the last one in the queue, a hold that `cancel_door_hold()` removes, a command that a full queue drops (the limit is 16), and a command that still waits when the car leaves Manual mode.
 
 ## Interaction with Loading
 

@@ -205,6 +205,9 @@ fn process_door_commands(
     let mut remaining: Vec<DoorCommand> = Vec::new();
 
     for cmd in queue {
+        if cmd == DoorCommand::CancelHold {
+            remaining.retain(|c| !matches!(c, DoorCommand::HoldOpen { .. }));
+        }
         if try_apply_command(world, groups, eid, cmd) {
             events.emit(Event::DoorCommandApplied {
                 elevator: eid,
@@ -313,7 +316,7 @@ fn apply_close(world: &mut World, eid: EntityId, phase: ElevatorPhase) -> bool {
 }
 
 /// Apply a pending `HoldOpen` command. Returns `false` to leave the
-/// command queued until the doors finish opening.
+/// command queued until the doors are fully open.
 fn apply_hold(world: &mut World, eid: EntityId, phase: ElevatorPhase, ticks: u32) -> bool {
     match phase {
         ElevatorPhase::Loading => {
@@ -326,19 +329,18 @@ fn apply_hold(world: &mut World, eid: EntityId, phase: ElevatorPhase, ticks: u32
             }
             true
         }
-        // Doors not open yet — wait. All other phases drop the hold
-        // (nothing to extend).
-        ElevatorPhase::DoorOpening => false,
-        ElevatorPhase::DoorClosing
+        ElevatorPhase::DoorOpening
+        | ElevatorPhase::DoorClosing
         | ElevatorPhase::Stopped
         | ElevatorPhase::Idle
         | ElevatorPhase::MovingToStop(_)
-        | ElevatorPhase::Repositioning(_) => true,
+        | ElevatorPhase::Repositioning(_) => false,
     }
 }
 
-/// Apply a pending `CancelHold` command. Always succeeds; if there is
-/// nothing held, it is simply a no-op.
+/// Apply a pending `CancelHold` command to open doors. Always succeeds; if
+/// there is nothing held, it is simply a no-op. The caller removes the holds
+/// that still wait in the queue.
 fn apply_cancel_hold(world: &mut World, eid: EntityId, phase: ElevatorPhase) -> bool {
     if matches!(phase, ElevatorPhase::Loading)
         && let Some(car) = world.elevator_mut(eid)
