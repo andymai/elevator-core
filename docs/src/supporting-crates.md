@@ -9,8 +9,8 @@ The workspace ships a handful of crates that don't surface a runtime API to cons
 A terminal viewer with pause / step / strategy-swap controls, doubling as a headless smoke runner. The TUI never mutates state outside the simulation it owns, so it is also the canonical example of a "read-only host" — its column in `bindings.toml` shows the inverse pattern from a write-heavy host like GMS.
 
 ```bash
-cargo run -p elevator-tui                # interactive viewer
-cargo run -p elevator-tui -- --headless  # smoke run (CI uses this)
+cargo run -p elevator-tui                                          # interactive viewer
+cargo run -p elevator-tui -- assets/config/default.ron --headless  # smoke run
 ```
 
 See [TUI Debugger](tui-debugger.md) for the full key map and panel layout.

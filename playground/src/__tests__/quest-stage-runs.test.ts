@@ -97,6 +97,31 @@ describe("quest: what a controller sees", () => {
     );
   });
 
+  it("the globals for the network and for stored data are gone", async () => {
+    const names = [
+      "fetch",
+      "XMLHttpRequest",
+      "WebSocket",
+      "WebTransport",
+      "EventSource",
+      "BroadcastChannel",
+      "Worker",
+      "SharedWorker",
+      "importScripts",
+      "caches",
+      "indexedDB",
+    ];
+    const globals = Object.fromEntries(names.map((name) => [name, {}]));
+    Object.setPrototypeOf(self, { ...globals });
+    Object.assign(self, globals);
+    await check(
+      "first-floor",
+      `const names = ${JSON.stringify(names)};
+       expect(names.filter((name) => name in self && self[name] !== undefined), "[]");
+       expect(names.filter((name) => Object.getPrototypeOf(self)[name] !== undefined), "[]");`,
+    );
+  });
+
   it("a locked method names the unlocked methods", async () => {
     await expect(check("first-floor", 'sim.setStrategy("etd");')).rejects.toThrow(
       "sim.setStrategy is locked at this stage. Unlocked methods: pushDestination.",

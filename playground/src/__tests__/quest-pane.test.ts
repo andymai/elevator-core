@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bootQuestPane, STAGES } from "../features/quest";
+import { bootQuestPane, STAGES, type HostToWorker, type WorkerToHost } from "../features/quest";
 import { mountQuestEditor, type QuestEditor } from "../features/quest/editor";
 import { FakeElement, installFakeDom, type FakeDom } from "./fake-dom";
 
@@ -9,6 +9,47 @@ vi.mock("../render", () => ({
     draw(): void {}
   },
 }));
+
+vi.mock("../features/quest/worker.ts?worker", () => ({ default: FakeWorker }));
+
+/** Answers each request except the kind in `silentKind`. */
+class FakeWorker {
+  static created: FakeWorker[] = [];
+  static silentKind: HostToWorker["kind"] = "tick";
+
+  terminated = false;
+  #listener: (event: { data: WorkerToHost }) => void = () => undefined;
+  #silenced: HostToWorker | null = null;
+
+  constructor() {
+    FakeWorker.created.push(this);
+  }
+
+  addEventListener(type: string, listener: (event: { data: WorkerToHost }) => void): void {
+    if (type === "message") this.#listener = listener;
+  }
+
+  removeEventListener(): void {}
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  postMessage(message: HostToWorker): void {
+    if (message.kind === FakeWorker.silentKind) this.#silenced = message;
+    else this.#answer(message);
+  }
+
+  answerNow(): void {
+    if (this.#silenced !== null) this.#answer(this.#silenced);
+  }
+
+  #answer({ id }: HostToWorker): void {
+    queueMicrotask(() => {
+      this.#listener({ data: { kind: "ok", id } });
+    });
+  }
+}
 
 const mount = vi.mocked(mountQuestEditor);
 
@@ -59,6 +100,8 @@ beforeEach(() => {
   dom = installFakeDom();
   toastEl = new FakeElement();
   mount.mockReset();
+  FakeWorker.created = [];
+  FakeWorker.silentKind = "tick";
 });
 
 afterEach(() => {
@@ -105,10 +148,77 @@ describe("quest pane: the editor load", () => {
     const booted = boot("grid");
     cards()[3]?.click();
     expect(byId("quest-result").textContent).toBe("Loading editor…");
+    expect(byId("quest-run").disabled).toBe(true);
     finish();
     await booted;
     expect(editor?.getValue()).toBe(STAGES[3]?.starterCode);
     expect(byId("quest-result").textContent).toBe("");
+  });
+});
+
+describe("quest pane: leaving a stage during its run", () => {
+  const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(10);
+
+  async function startRun(): Promise<FakeWorker> {
+    byId("quest-run").click();
+    await settle();
+    expect(byId("quest-run").disabled).toBe(true);
+    const worker = FakeWorker.created.at(-1);
+    if (!worker) throw new Error("the run has no worker");
+    return worker;
+  }
+
+  beforeEach(async () => {
+    Object.assign(dom.document, { baseURI: "https://example.test/" });
+    mount.mockImplementation(({ initialValue }) => Promise.resolve(fakeEditor(initialValue)));
+    await boot("stage");
+  });
+
+  it.each([
+    ["a different stage", 1],
+    ["the same stage", 0],
+  ])("stops the run, and Run works in %s", async (_which, next) => {
+    const worker = await startRun();
+
+    byId("quest-back-to-grid").click();
+    cards()[next]?.click();
+    expect(byId("quest-run").disabled).toBe(false);
+    await settle();
+
+    expect(worker.terminated).toBe(true);
+    expect(byId("quest-result").textContent).toBe("");
+    expect(byId("quest-shaft-idle").hidden).toBe(false);
+  });
+
+  it("a run that stops late does not change the next run", async () => {
+    FakeWorker.silentKind = "init";
+    const left = await startRun();
+    byId("quest-back-to-grid").click();
+    cards()[1]?.click();
+    FakeWorker.silentKind = "tick";
+    const next = await startRun();
+
+    left.answerNow();
+    await settle();
+
+    expect(left.terminated).toBe(true);
+    expect(next.terminated).toBe(false);
+    expect(byId("quest-run").disabled).toBe(true);
+    expect(byId("quest-result").textContent).toBe("Running…");
+    expect(byId("quest-shaft-idle").hidden).toBe(true);
+  });
+
+  it("only the newest run draws", async () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (frame: () => void) => frames.push(frame));
+    await startRun();
+    byId("quest-back-to-grid").click();
+    cards()[1]?.click();
+    await startRun();
+    expect(frames).toHaveLength(2);
+
+    for (const frame of frames.splice(0)) frame();
+    expect(frames).toHaveLength(1);
   });
 });
 

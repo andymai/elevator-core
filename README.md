@@ -7,14 +7,14 @@
 [![docs.rs](https://img.shields.io/docsrs/elevator-core)](https://docs.rs/elevator-core)
 [![Last release](https://img.shields.io/github/release-date/andymai/elevator-core?label=last%20release)](https://github.com/andymai/elevator-core/releases)
 [![Commit activity](https://img.shields.io/github/commit-activity/m/andymai/elevator-core?label=commits%2Fmonth)](https://github.com/andymai/elevator-core/commits/main)
-[![License](https://img.shields.io/crates/l/elevator-core.svg)](LICENSE-MIT)
+[![License](https://img.shields.io/crates/l/elevator-core.svg)](https://github.com/andymai/elevator-core/blob/main/LICENSE-MIT)
 
 A tick-based elevator simulation library for Rust, with no game engine dependency.\
 Use it with Bevy, Unity, or your own renderer, or run it headless.
 
 One engine and one API run a 5-story office or a space elevator.
 
-[Guide](https://andymai.github.io/elevator-core/) · [API Reference](https://docs.rs/elevator-core) · [Examples](crates/elevator-core/examples/)
+[Guide](https://andymai.github.io/elevator-core/) · [API Reference](https://docs.rs/elevator-core) · [Examples](https://github.com/andymai/elevator-core/tree/main/crates/elevator-core/examples)
 
 **[▶ Try the live playground](https://andymai.github.io/elevator-core/playground/)**: race two dispatch strategies side by side on the same traffic, in your browser.
 
@@ -99,7 +99,7 @@ cargo run --example basic -p elevator-core
 
 By design, this library does not:
 
-- **Render or draw elevators.** The core is headless. Use a host crate (`elevator-bevy`, `elevator-tui`, `elevator-wasm`), or connect your own renderer.
+- **Render or draw elevators.** The core is headless. Use one of the [host crates](#hosts), or connect your own renderer.
 - **Model 2-D or n-D space.** Motion is 1-D only. The simulation has no floor plans, room geometry, or lateral movement.
 - **Simulate building systems.** HVAC, power, occupancy models, and other building automation are out of scope.
 - **Generate or manage traffic by itself.** The caller spawns each rider. The optional `traffic` feature adds Poisson helpers, but the simulation never spawns riders on its own.
@@ -109,13 +109,19 @@ By design, this library does not:
 
 `elevator-core` itself is headless. Pick the host that matches your engine:
 
-| Host                     | Crate                                     | Use it for                                          |
-| ------------------------ | ----------------------------------------- | --------------------------------------------------- |
-| Bevy                     | [`elevator-bevy`](crates/elevator-bevy)   | 2-D Rust game with HUD, mesh, and keyboard controls |
-| Browser                  | [`elevator-wasm`](crates/elevator-wasm)   | wasm-bindgen surface that runs the live playground  |
-| Unity / .NET / GameMaker | [`elevator-ffi`](crates/elevator-ffi)     | C ABI wrapper for native consumers                  |
-| Godot                    | [`elevator-gdext`](crates/elevator-gdext) | gdext extension                                     |
-| Terminal                 | [`elevator-tui`](crates/elevator-tui)     | tick-by-tick debugger and headless smoke runner     |
+| Host                     | Crate              | Use it for                                          |
+| ------------------------ | ------------------ | --------------------------------------------------- |
+| Bevy                     | [`elevator-bevy`]  | 2-D Rust game with HUD, mesh, and keyboard controls |
+| Browser                  | [`elevator-wasm`]  | wasm-bindgen surface that runs the live playground  |
+| Unity / .NET / GameMaker | [`elevator-ffi`]   | C ABI wrapper for native consumers                  |
+| Godot                    | [`elevator-gdext`] | gdext extension                                     |
+| Terminal                 | [`elevator-tui`]   | tick-by-tick debugger and headless smoke runner     |
+
+[`elevator-bevy`]: https://github.com/andymai/elevator-core/tree/main/crates/elevator-bevy
+[`elevator-wasm`]: https://github.com/andymai/elevator-core/tree/main/crates/elevator-wasm
+[`elevator-ffi`]: https://github.com/andymai/elevator-core/tree/main/crates/elevator-ffi
+[`elevator-gdext`]: https://github.com/andymai/elevator-core/tree/main/crates/elevator-gdext
+[`elevator-tui`]: https://github.com/andymai/elevator-core/tree/main/crates/elevator-tui
 
 For an engine that is not on the list, call `Simulation::step()` from your own code. The API does not depend on an engine.
 
@@ -144,16 +150,16 @@ cargo run -p elevator-tui -- assets/config/default.ron               # TUI debug
 cargo run -p elevator-tui -- assets/config/default.ron --headless --until 5000  # headless CI smoke
 ```
 
-The workspace includes a [Bevy frontend](crates/elevator-bevy) (a 2-D renderer) and [`elevator-tui`](crates/elevator-tui). `elevator-tui` is a tick-by-tick debugger with pause and step controls, an event log, a dispatch summary, and snapshot save and load. See the [TUI Debugger guide](https://andymai.github.io/elevator-core/tui-debugger.html).
+The workspace includes a [Bevy frontend](https://github.com/andymai/elevator-core/tree/main/crates/elevator-bevy) (a 2-D renderer) and [`elevator-tui`]. `elevator-tui` is a tick-by-tick debugger with pause and step controls, an event log, a dispatch summary, and snapshot save and load. See the [TUI Debugger guide](https://andymai.github.io/elevator-core/tui-debugger.html).
 
-The supporting crates (`elevator-contract`, `elevator-layout-derive`, `elevator-layout-runtime`, `elevator-layout-codegen`) run only at build time or in tests. They keep the host bindings in sync. See [CLAUDE.md](CLAUDE.md#project-structure) for the full workspace layout.
+The supporting crates (`elevator-contract`, `elevator-layout-derive`, `elevator-layout-runtime`, `elevator-layout-codegen`) run only at build time or in tests. They keep the host bindings in sync. See [CLAUDE.md](https://github.com/andymai/elevator-core/blob/main/CLAUDE.md#project-structure) for the full workspace layout.
 
 ## See also
 
-- [Stability and Versioning](STABILITY.md): what counts as a breaking change, and what does not
-- [`elevator-core` changelog](crates/elevator-core/CHANGELOG.md): release-please writes it
-- [AI disclosure](AI-DISCLOSURE.md): how this repo uses AI tools
+- [Stability and Versioning](https://github.com/andymai/elevator-core/blob/main/STABILITY.md): what counts as a breaking change, and what does not
+- [`elevator-core` changelog](https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/CHANGELOG.md): release-please writes it
+- [AI disclosure](https://github.com/andymai/elevator-core/blob/main/AI-DISCLOSURE.md): how this repo uses AI tools
 
 ## License
 
-[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option.
+[MIT](https://github.com/andymai/elevator-core/blob/main/LICENSE-MIT) or [Apache 2.0](https://github.com/andymai/elevator-core/blob/main/LICENSE-APACHE), at your option.

@@ -86,7 +86,7 @@ describe("quest: protocol shape", () => {
     expect(b.reposition).toBe("predictive");
   });
 
-  it("WorkerSim.loadController posts a load-controller request", () => {
+  it("WorkerSim.loadController posts a load-controller request", async () => {
     // Verify the host-side wrapper produces the right protocol shape.
     // The mock Worker captures the posted message without spinning up
     // a real worker.
@@ -101,7 +101,7 @@ describe("quest: protocol shape", () => {
     } as unknown as Worker;
 
     const sim = new WorkerSim(mock);
-    void sim.loadController("sim.addDestination(0, 2);");
+    const load = sim.loadController("sim.addDestination(0, 2);");
 
     expect(posted).toHaveLength(1);
     const msg = posted[0];
@@ -110,6 +110,9 @@ describe("quest: protocol shape", () => {
     if (msg.kind === "load-controller") {
       expect(msg.source).toContain("addDestination");
     }
+
+    sim.dispose();
+    await expect(load).rejects.toThrow(/disposed/);
   });
 
   it("public surface re-exports WorkerSim and createWorkerSim", () => {

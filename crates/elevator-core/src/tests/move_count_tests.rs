@@ -325,10 +325,7 @@ fn move_count_counts_reposition_arrivals() {
 
     // Expected: 1 passing (stop 1) + 1 arrival (stop 0) = 2 moves.
     let count = sim.elevator_move_count(elev.into()).unwrap();
-    assert!(
-        count >= 2,
-        "expected at least 2 moves (passing + arrival) during reposition, got {count}",
-    );
+    assert_eq!(count, 2, "expected one passing move and one arrival");
     assert_eq!(
         count,
         sim.metrics().total_moves(),

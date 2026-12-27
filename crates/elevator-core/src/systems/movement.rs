@@ -331,7 +331,7 @@ pub fn run(
             // be incremented — keep the invariant total_moves == sum(per-elevator).
             if let Some(car) = world.elevator_mut(eid) {
                 car.move_count += passing_moves;
-                metrics.total_moves += passing_moves;
+                metrics.record_moves(passing_moves);
             }
         }
 
@@ -353,7 +353,7 @@ pub fn run(
             // consistent. Passing floors during a repositioning trip are already
             // counted above; skipping the arrival here would undercount.
             car.move_count += 1;
-            metrics.total_moves += 1;
+            metrics.record_moves(1);
             if is_repositioning {
                 // Repositioned elevators go directly to Idle — no door cycle.
                 // A reposition trip sets the indicators to its travel
@@ -538,7 +538,7 @@ fn tick_manual(
         && let Some(car) = world.elevator_mut(eid)
     {
         car.move_count += passing_moves;
-        metrics.total_moves += passing_moves;
+        metrics.record_moves(passing_moves);
     }
 }
 

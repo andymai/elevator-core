@@ -28,14 +28,26 @@ export interface WorkerSimOptions {
   readonly reposition?: RepositionStrategyName;
 }
 
-/** Instantiate a Quest worker and complete its `init` handshake. */
-export async function createWorkerSim(opts: WorkerSimOptions): Promise<WorkerSim> {
+/**
+ * Instantiate a Quest worker and complete its `init` handshake. Aborting
+ * `signal` stops the worker at any time, also before it answers.
+ */
+export async function createWorkerSim(
+  opts: WorkerSimOptions,
+  signal?: AbortSignal,
+): Promise<WorkerSim> {
   // Vite bundles `?worker` imports as a separate chunk and produces a
   // constructor that builds a fresh Worker per call. The `module`
   // type lets the worker use ESM `import` for protocol types.
   const QuestWorker = (await import("./worker.ts?worker")).default;
+  signal?.throwIfAborted();
   const worker = new QuestWorker();
-  const handle = new WorkerSim(worker);
+  const onAbort = (): void => {
+    const reason: unknown = signal?.reason;
+    handle.dispose(reason instanceof Error ? reason : undefined);
+  };
+  const handle = new WorkerSim(worker, () => signal?.removeEventListener("abort", onAbort));
+  signal?.addEventListener("abort", onAbort);
   try {
     await handle.init(opts);
   } catch (err) {
@@ -47,12 +59,15 @@ export async function createWorkerSim(opts: WorkerSimOptions): Promise<WorkerSim
 
 export class WorkerSim {
   readonly #worker: Worker;
+  readonly #onStop: () => void;
   readonly #pending = new Map<number, PendingResolver>();
   #nextId = 1;
   #disposed = false;
 
-  constructor(worker: Worker) {
+  /** `onStop` runs once, when the worker stops for any reason. */
+  constructor(worker: Worker, onStop: () => void = () => undefined) {
     this.#worker = worker;
+    this.#onStop = onStop;
     this.#worker.addEventListener("message", this.#onMessage);
     // A wasm panic or unhandled worker exception fires `error` /
     // `messageerror` on the `Worker` object itself, not `message`. Without
@@ -202,14 +217,19 @@ export class WorkerSim {
     });
   }
 
-  dispose(): void {
+  dispose(reason = new Error("WorkerSim disposed")): void {
+    this.#stop(reason);
+  }
+
+  #stop(reason: Error): void {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#worker.removeEventListener("message", this.#onMessage);
     this.#worker.removeEventListener("error", this.#onWorkerError);
     this.#worker.removeEventListener("messageerror", this.#onWorkerError);
     this.#worker.terminate();
-    this.#rejectAllPending(new Error("WorkerSim disposed"));
+    this.#rejectAllPending(reason);
+    this.#onStop();
   }
 
   #rejectAllPending(reason: Error): void {
@@ -262,9 +282,7 @@ export class WorkerSim {
       typeof candidate === "string" && candidate.length > 0
         ? candidate
         : "worker errored before responding";
-    this.#disposed = true;
-    this.#worker.terminate();
-    this.#rejectAllPending(new Error(message));
+    this.#stop(new Error(message));
   };
 
   readonly #onMessage = (event: MessageEvent<WorkerToHost>): void => {

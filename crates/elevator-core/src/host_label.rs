@@ -73,7 +73,7 @@ pub fn parse_service_mode(label: &str) -> Option<ServiceMode> {
     }
 }
 
-/// Format a [`Direction`] as `"up"` / `"down"` / `"either"`.
+/// Format a [`Direction`] as `"up"` / `"down"` / `"forward"` / `"either"`.
 ///
 /// `Direction` is `#[non_exhaustive]`; unrecognised variants fall back
 /// to `"either"`.
@@ -82,7 +82,21 @@ pub const fn direction(dir: Direction) -> &'static str {
     match dir {
         Direction::Up => "up",
         Direction::Down => "down",
+        Direction::Forward => "forward",
         Direction::Either | _ => "either",
+    }
+}
+
+/// Format a [`CallDirection`] as `"up"` / `"down"`.
+///
+/// `CallDirection` is `#[non_exhaustive]`; unrecognised variants give
+/// `"unknown"`.
+#[must_use]
+pub const fn call_direction(dir: CallDirection) -> &'static str {
+    match dir {
+        CallDirection::Up => "up",
+        CallDirection::Down => "down",
+        _ => "unknown",
     }
 }
 
@@ -163,6 +177,14 @@ mod tests {
         assert_eq!(direction(Direction::Up), "up");
         assert_eq!(direction(Direction::Down), "down");
         assert_eq!(direction(Direction::Either), "either");
+        assert_eq!(direction(Direction::Forward), "forward");
+    }
+
+    #[test]
+    fn call_direction_round_trips() {
+        for dir in [CallDirection::Up, CallDirection::Down] {
+            assert_eq!(parse_call_direction(call_direction(dir)), Ok(dir));
+        }
     }
 
     #[test]

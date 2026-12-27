@@ -107,6 +107,12 @@ let sim = snapshot.restore(RestoreOptions::with_factory(&|name: &str| match name
 
 Custom strategies register their snapshot identity by overriding [`DispatchStrategy::builtin_id`](https://docs.rs/elevator-core/latest/elevator_core/dispatch/trait.DispatchStrategy.html#method.builtin_id) to return `BuiltinStrategy::Custom("name")`; that name is what the snapshot stores and what the factory closure receives on restore -- make sure the two match. Overriding [`snapshot_config`](https://docs.rs/elevator-core/latest/elevator_core/dispatch/trait.DispatchStrategy.html#method.snapshot_config) / [`restore_config`](https://docs.rs/elevator-core/latest/elevator_core/dispatch/trait.DispatchStrategy.html#method.restore_config) gives the same tuning-survival guarantee the built-ins get. See [Writing a Custom Dispatch -- Step 4](custom-dispatch.md#step-4----snapshot-support) for the full pattern.
 
+### Reposition settings across restore
+
+The snapshot also stores the settings of the built-in reposition strategies: the parking window of `PredictiveParking` and `AdaptiveParking`, and the home stop of `ReturnToLobby` and `AdaptiveParking`. A snapshot that does not have these settings restores with the defaults.
+
+Restore does not create custom reposition strategies. It emits `Event::RepositionStrategyNotRestored` for the group, and you install the strategy again with `Simulation::set_reposition`. If the strategy has settings, implement `RepositionStrategy::snapshot_config` and `restore_config`, and read the saved string from `WorldSnapshot::reposition_config` before you call `restore`.
+
 ### Extensions across restore
 
 Extensions are serialized by their registered name. Dispatch-internal extensions the sim itself owns (currently `AssignedCar` for `DestinationDispatch`) are auto-registered and auto-deserialized in `Simulation::from_parts`, so a DCS snapshot round-trip preserves sticky rider assignments without caller involvement. Game-owned extensions still need manual re-registration -- re-register on the restored simulation's world and call `load_extensions`:

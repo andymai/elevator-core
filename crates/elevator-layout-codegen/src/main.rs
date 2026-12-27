@@ -141,6 +141,7 @@ fn csharp_field_type(field: &Field, known_structs: &std::collections::HashSet<&s
         FieldKind::U8 => "byte".to_string(),
         FieldKind::I8 => "sbyte".to_string(),
         FieldKind::U16 => "ushort".to_string(),
+        FieldKind::I16 => "short".to_string(),
         FieldKind::I32 => "int".to_string(),
         FieldKind::U32 => "uint".to_string(),
         FieldKind::U64 => "ulong".to_string(),
@@ -264,4 +265,38 @@ fn render_c_asserts(entries: &[&LayoutEntry]) -> String {
     writeln!(out).unwrap();
     writeln!(out, "#endif /* ELEVATOR_FFI_LAYOUT_ASSERTS_H */").unwrap();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_field_kind_has_a_csharp_type() {
+        for kind in [
+            FieldKind::U8,
+            FieldKind::I8,
+            FieldKind::U16,
+            FieldKind::I16,
+            FieldKind::U32,
+            FieldKind::I32,
+            FieldKind::U64,
+            FieldKind::I64,
+            FieldKind::F32,
+            FieldKind::F64,
+            FieldKind::Ptr,
+            FieldKind::UPtr,
+            FieldKind::Bytes,
+        ] {
+            let field = Field {
+                name: "field",
+                offset: 0,
+                size: 0,
+                kind,
+                type_name: "",
+            };
+            let cs_type = csharp_field_type(&field, &std::collections::HashSet::new());
+            assert!(!cs_type.contains("unknown"), "{kind:?} gives {cs_type}");
+        }
+    }
 }

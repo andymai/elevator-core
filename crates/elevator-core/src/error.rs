@@ -49,7 +49,8 @@ pub enum SimError {
     WrongRiderPhase {
         /// The rider entity.
         rider: EntityId,
-        /// The phase required by the operation.
+        /// One phase that the operation accepts. An operation can accept
+        /// more than one; the `# Errors` section of the method lists them.
         expected: RiderPhaseKind,
         /// The rider's current phase.
         actual: RiderPhaseKind,

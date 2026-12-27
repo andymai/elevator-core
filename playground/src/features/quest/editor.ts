@@ -112,8 +112,7 @@ async function configureWorkerEnvironment(): Promise<void> {
     import("monaco-editor/esm/vs/language/typescript/ts.worker?worker"),
     import("monaco-editor/esm/vs/editor/editor.worker?worker"),
   ]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).MonacoEnvironment = {
+  globalThis.MonacoEnvironment = {
     getWorker(_workerId: string, label: string): Worker {
       if (label === "typescript" || label === "javascript") {
         return new TsWorker();
@@ -151,11 +150,10 @@ interface TypescriptDefaults {
  * accept repeated calls; the latter dedupes by path.
  */
 function configureTypeScriptService(monaco: typeof Monaco): void {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tsModule = (monaco.languages as any).typescript as
-    | { typescriptDefaults?: TypescriptDefaults }
-    | undefined;
-  const ts = tsModule?.typescriptDefaults;
+  const languages = monaco.languages as unknown as {
+    typescript?: { typescriptDefaults?: TypescriptDefaults };
+  };
+  const ts = languages.typescript?.typescriptDefaults;
   if (!ts) return; // Monaco was loaded without the TS service — leave defaults alone.
   // Numeric enum values from the upstream `typescript` package.
   // ES2020 = 7 (covers BigInt, optional chaining, nullish coalesce).
@@ -229,6 +227,7 @@ function registerWarmDarkTheme(monaco: typeof Monaco): void {
       "editorSuggestWidget.border": "#3a3a45",
       "editorSuggestWidget.foreground": "#fafafa",
       "editorSuggestWidget.selectedBackground": "#323240",
+      "editorSuggestWidget.selectedForeground": "#fafafa",
       "editorSuggestWidget.highlightForeground": "#f59e0b",
       // Monaco draws the matched-prefix highlight in two states:
       // `highlightForeground` for unfocused rows, and a separate

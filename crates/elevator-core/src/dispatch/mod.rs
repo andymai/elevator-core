@@ -1202,6 +1202,38 @@ pub trait RepositionStrategy: Send + Sync {
         None
     }
 
+    /// Serialize the settings of this strategy to a string that
+    /// [`restore_config`](Self::restore_config) can apply to a new
+    /// instance.
+    ///
+    /// [`Simulation::snapshot`](crate::sim::Simulation::snapshot) stores
+    /// the string in
+    /// [`WorldSnapshot::reposition_config`](crate::snapshot::WorldSnapshot::reposition_config).
+    /// Without it, a restored built-in runs with the defaults of
+    /// [`BuiltinReposition::instantiate`].
+    ///
+    /// Default: `None` (no settings to save).
+    #[must_use]
+    fn snapshot_config(&self) -> Option<String> {
+        None
+    }
+
+    /// Apply settings that [`snapshot_config`](Self::snapshot_config)
+    /// produced on the same strategy variant.
+    ///
+    /// [`WorldSnapshot::restore`](crate::snapshot::WorldSnapshot::restore)
+    /// calls this for each built-in strategy. It does not create
+    /// [`BuiltinReposition::Custom`] strategies, so a game that installs
+    /// one after the restore must apply the saved string itself.
+    ///
+    /// # Errors
+    /// Returns the parse error as a `String` when the serialized form
+    /// is not valid. The default implementation ignores the argument and
+    /// returns `Ok(())`.
+    fn restore_config(&mut self, _serialized: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Minimum [`ArrivalLog`](crate::arrival_log::ArrivalLog) retention
     /// (in ticks) the strategy needs to function. Strategies that read
     /// the log directly with a custom rolling window must override this
@@ -1261,6 +1293,8 @@ impl BuiltinReposition {
     ///
     /// Returns `None` for `Custom` — the game must provide those via
     /// a factory function. `ReturnToLobby` uses stop index 0 as default.
+    /// Snapshot restore then applies the saved settings through
+    /// [`RepositionStrategy::restore_config`].
     #[must_use]
     pub fn instantiate(&self) -> Option<Box<dyn RepositionStrategy>> {
         match self {

@@ -1,9 +1,8 @@
 import type { RepositionStrategyName, StrategyName } from "./strategies";
 
 /**
- * One phase of a scenario's day cycle. The `TrafficDriver` linearly
- * interpolates spawn volume between adjacent phases so transitions
- * feel continuous rather than stepwise.
+ * One phase of a scenario's day cycle. The `TrafficDriver` keeps the
+ * spawn rate and the weights of a phase until the next phase starts.
  */
 export interface Phase {
   /** Short human-readable label (e.g. "Morning rush"). */
@@ -19,11 +18,8 @@ export interface Phase {
    */
   originWeights?: number[];
   /**
-   * Destination-selection weights, same shape as `originWeights`. If
-   * the drawn origin has weight 0 in this vector, the driver clones
-   * `originWeights` (reversed if `mirrorDestinations` is set) so a
-   * same-stop collision is still possible — the rider spec generator
-   * will flip it to the neighboring stop like today.
+   * Destination-selection weights, same shape as `originWeights`. When
+   * the driver draws the origin again, it takes the next stop.
    */
   destWeights?: number[];
 }
@@ -124,7 +120,7 @@ export interface ScenarioMeta {
   configFilename: string;
   /** Baseline dispatch strategy for this scenario. User can still swap. */
   defaultStrategy: StrategyName;
-  /** Day-cycle phases, ordered. Empty array = static (used by convention-burst). */
+  /** Day-cycle phases, ordered. Empty array = no riders. */
   phases: Phase[];
   /**
    * Seeded initial spawns dropped into the sim on load. Used by the

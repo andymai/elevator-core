@@ -175,6 +175,22 @@ fn rejects_invalid_passenger_spawning() {
             "passenger_spawning.weight_range",
         ),
         (
+            "weight_range=(50, NaN)",
+            PassengerSpawnConfig {
+                mean_interval_ticks: 120,
+                weight_range: (50.0, f64::NAN),
+            },
+            "passenger_spawning.weight_range",
+        ),
+        (
+            "weight_range=(-inf, 50)",
+            PassengerSpawnConfig {
+                mean_interval_ticks: 120,
+                weight_range: (f64::NEG_INFINITY, 50.0),
+            },
+            "passenger_spawning.weight_range",
+        ),
+        (
             "weight_range=(-50, -50)",
             PassengerSpawnConfig {
                 mean_interval_ticks: 120,

@@ -29,6 +29,6 @@ expression: frame
 │               1.2      │ · ││p95 wait (ticks)                                                    │
 │               0.8      │ · ││                                                                    │
 │               0.4      │ * ││total occupancy                                                     │
-│  Ground       0.0      │ ▲ ││                                                                    │
+│  Ground       0.0      │ · ││                                                                    │
 ╰────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
  RUNNING  shaft  │  Spc pause · [/] car · m mode · Tab pane · ? help

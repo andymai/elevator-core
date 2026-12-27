@@ -19,9 +19,7 @@ import sys
 root = sys.argv[1] if len(sys.argv) > 1 else "target/criterion"
 lines = []
 for est in sorted(glob.glob(os.path.join(root, "**", "new", "estimates.json"), recursive=True)):
-    parts = est.split(os.sep)
-    ci = len(parts) - 1 - parts[::-1].index("criterion") if "criterion" in parts else 0
-    name = "/".join(parts[ci + 1:-2])
+    name = "/".join(os.path.relpath(est, root).split(os.sep)[:-2])
     with open(est) as f:
         data = json.load(f)
     mean = data.get("mean", {}).get("point_estimate")

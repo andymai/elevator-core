@@ -468,7 +468,7 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a Result-shaped object: `{ kind: "ok", value: bigint }`
+    /// Returns a Result-shaped object: `{ kind: "ok", value: number }`
     /// on success, or `{ kind: "err", error: "..." }` if either stop
     /// id is unknown, the rider is rejected by the sim, or the
     /// `(origin, destination)` route can't be auto-detected.
@@ -1461,24 +1461,25 @@ impl WasmSim {
 
     /// Best ETA (ticks) to `stop_ref` across every dispatch-eligible
     /// elevator, optionally filtered by indicator-lamp `direction`
-    /// (`"up"` / `"down"` / `"either"`). Returns a flat
+    /// (`"up"` / `"down"` / `"forward"` / `"either"`). Returns a flat
     /// `[elevator_ref, eta_ticks]` pair, or an empty array if no
     /// eligible car has the stop queued.
     ///
     /// # Errors
     ///
     /// Returns a JS error if `direction` is not `"up"` / `"down"` /
-    /// `"either"`.
+    /// `"forward"` / `"either"`.
     #[wasm_bindgen(js_name = bestEta)]
     pub fn best_eta(&self, stop_ref: u64, direction: &str) -> Result<Vec<u64>, JsError> {
         use elevator_core::components::Direction;
         let dir = match direction {
             "up" => Direction::Up,
             "down" => Direction::Down,
+            "forward" => Direction::Forward,
             "either" => Direction::Either,
             other => {
                 return Err(JsError::new(&format!(
-                    "direction must be 'up' / 'down' / 'either', got {other:?}"
+                    "direction must be 'up' / 'down' / 'forward' / 'either', got {other:?}"
                 )));
             }
         };
@@ -1497,7 +1498,7 @@ impl WasmSim {
     // surface as `T | undefined` in JS via wasm-bindgen's standard
     // mapping; missing/disabled entities return `undefined`. Direction
     // labels match the rest of the wasm contract (`"up"` / `"down"` /
-    // `"either"`).
+    // `"forward"` / `"either"`).
 
     /// Current velocity (distance/tick) of `elevator_ref`. Positive = up,
     /// negative = down. Returns `undefined` if the entity has no velocity
@@ -1508,10 +1509,10 @@ impl WasmSim {
         self.inner.velocity(u64_to_entity(elevator_ref))
     }
 
-    /// Sub-tick interpolated position of `entity_ref` for smooth render
-    /// frames. `alpha` is in `[0.0, 1.0]` — `0.0` = current tick,
-    /// `1.0` = next tick. Returns `undefined` if the entity has no
-    /// position component.
+    /// Position of `entity_ref` between the previous tick and the current
+    /// tick, for smooth render frames. `alpha` is clamped to `[0.0, 1.0]`:
+    /// `0.0` = previous tick, `1.0` = current tick. Returns `undefined` if
+    /// the entity has no position component.
     #[wasm_bindgen(js_name = positionAt)]
     #[must_use]
     pub fn position_at(&self, entity_ref: u64, alpha: f64) -> Option<f64> {
@@ -1573,9 +1574,9 @@ impl WasmSim {
         u32::try_from(self.inner.occupancy(u64_to_entity(elevator_ref).into())).unwrap_or(u32::MAX)
     }
 
-    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`, or
-    /// `"either"` (idle / no committed direction). Returns `undefined`
-    /// for missing entities.
+    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`,
+    /// `"forward"` (a car on a one-way Loop line) or `"either"` (idle / no
+    /// committed direction). Returns `undefined` for missing entities.
     #[wasm_bindgen(js_name = elevatorDirection)]
     #[must_use]
     pub fn elevator_direction(&self, elevator_ref: u64) -> Option<String> {
@@ -1700,6 +1701,8 @@ impl WasmSim {
     /// Insert `stop_ref` at the front of `elevator_ref`'s destination
     /// queue ("go here next"). On the next `AdvanceQueue` phase the car
     /// redirects to this new front if it differs from the current target.
+    /// Adjacent duplicates are suppressed (no-op if the queue's first
+    /// entry already equals `stop_ref`).
     ///
     /// # Errors
     ///
@@ -2002,14 +2005,18 @@ impl WasmSim {
     }
 
     /// Step the simulation forward up to `max_ticks` ticks, stopping
-    /// early if the world becomes "quiet" (no in-flight riders, no
-    /// pending hall calls, all cars idle). Returns the number of ticks
-    /// actually run.
+    /// when every rider is `Arrived`, `Abandoned` or `Resident`. Cars can
+    /// still move at that point. Returns the number of ticks actually run,
+    /// which is `0` if no rider is under way.
+    ///
+    /// A run of one tick or more discards its events, and also the events
+    /// that wait for `drainEvents`. Call `drainEvents` first if you need
+    /// those.
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the world fails to quiet within `max_ticks`
-    /// (infinite-loop guard).
+    /// The result has the kind `err` if a rider is still under way after
+    /// `max_ticks` (infinite-loop guard).
     #[wasm_bindgen(js_name = runUntilQuiet)]
     pub fn run_until_quiet(&mut self, max_ticks: u64) -> WasmU64Result {
         self.inner
@@ -2100,7 +2107,9 @@ impl WasmSim {
     }
 
     /// Stops reachable from `from_stop` via the line-graph (BFS through
-    /// shared elevators). Excludes `from_stop` itself.
+    /// shared elevators). Excludes `from_stop` itself. Returns an empty
+    /// array for an id that is not a stop; use `isStop` to tell the two
+    /// apart.
     #[wasm_bindgen(js_name = reachableStopsFrom)]
     #[must_use]
     pub fn reachable_stops_from(&self, from_stop_ref: u64) -> Vec<u64> {
@@ -2125,7 +2134,8 @@ impl WasmSim {
     }
 
     /// Compute the shortest multi-leg route between two stops using the
-    /// line-graph topology. Returns `undefined` if no path exists.
+    /// line-graph topology. Returns `undefined` if no path exists or if an
+    /// id is not a stop; use `isStop` to tell the two apart.
     ///
     /// The returned `RouteDto` is a flat list of stops (origin first,
     /// destination last) — adjacent pairs are individual legs.
@@ -2197,16 +2207,16 @@ impl WasmSim {
         .into()
     }
 
-    /// Give a `Resident` rider a new single-leg route via `group_id`,
-    /// transitioning them back to `Waiting`. The route's first leg origin
-    /// must match the rider's current stop, so callers must know which
-    /// stop the resident is at.
+    /// Give a `Waiting` or `Resident` rider a new single-leg route via
+    /// `group_id`. A `Resident` rider goes back to `Waiting`. The route's
+    /// first leg origin must match the rider's current stop, so callers must
+    /// know which stop the rider is at.
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider does not exist, is not in
-    /// `Resident` phase, or the route's origin does not match the
-    /// rider's current stop.
+    /// Returns a JS error if the rider does not exist, is not `Waiting` or
+    /// `Resident`, or the route's origin does not match the rider's
+    /// current stop.
     #[wasm_bindgen(js_name = rerouteRiderDirect)]
     pub fn reroute_rider_direct(
         &mut self,
@@ -2231,14 +2241,14 @@ impl WasmSim {
         .into()
     }
 
-    /// Give a `Resident` rider a multi-leg route to `to_stop` built from
-    /// `shortest_route(rider's current_stop -> to_stop)`, transitioning
-    /// them back to `Waiting`.
+    /// Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop`
+    /// built from `shortest_route(rider's current_stop -> to_stop)`. A
+    /// `Resident` rider goes back to `Waiting`.
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider does not exist, is not in
-    /// `Resident` phase, has no current stop, or no route exists.
+    /// Returns a JS error if the rider does not exist, is not `Waiting` or
+    /// `Resident`, has no current stop, or no route exists.
     #[wasm_bindgen(js_name = rerouteRiderShortest)]
     pub fn reroute_rider_shortest(&mut self, rider_ref: u64, to_stop_ref: u64) -> WasmVoidResult {
         (|| -> Result<(), String> {
@@ -2410,12 +2420,14 @@ impl WasmSim {
                 "stopped" => ElevatorPhase::Stopped,
                 other => {
                     return Err(format!(
-                        "phase must be one of idle / door-opening / loading / door-closing / stopped — got {other:?}"
+                        "phase must be one of idle / door-opening / loading / door-closing / \
+                         stopped — got {other:?}"
                     ));
                 }
             };
             Ok(u32::try_from(self.inner.elevators_in_phase(p)).unwrap_or(u32::MAX))
-        })().into()
+        })()
+        .into()
     }
 
     /// Resolve a config-time `StopId` (the small `u32` from the RON
@@ -2425,7 +2437,7 @@ impl WasmSim {
     #[must_use]
     pub fn stop_entity(&self, stop_id: u32) -> u64 {
         self.inner
-            .stop_entity(elevator_core::prelude::StopId(stop_id))
+            .stop_entity(StopId(stop_id))
             .map_or(0, entity_to_u64)
     }
 
@@ -2756,8 +2768,12 @@ impl WasmSim {
     }
 
     /// Swap every group's dispatcher to a DCS instance with the given
-    /// deferred-commitment window. `window_ticks = 0` is equivalent to
-    /// no window (immediate sticky).
+    /// deferred-commitment window: a rider can get another car until the
+    /// assigned car is within `window_ticks` of the rider's stop. This is
+    /// the direct travel time at maximum speed, without doors,
+    /// acceleration or earlier stops. With `window_ticks = 0`, a rider can
+    /// get another car until the assigned car is at the stop. To fix each
+    /// assignment at once, use `setStrategy("destination")`.
     #[wasm_bindgen(js_name = setDcsWithCommitmentWindow)]
     pub fn set_dcs_with_commitment_window(&mut self, window_ticks: u64) {
         let group_ids: Vec<_> = self.inner.dispatchers().keys().copied().collect();
