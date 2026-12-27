@@ -1,0 +1,164 @@
+crates/elevator-core/src/tests/traffic_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 636,641-642
+.github/scripts/criterion-to-bencher.py
+  s_16e4c3aefa66e5::t_7db99f87433b9b 22
+.github/scripts/test_detect_bench_regressions.py
+  s_16e4c3aefa66e5::t_7db99f87433b9b 2,14-15,396-412
+  s_16e4c3aefa66e5::t_4f02a22b8b42b5 413-414
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_7db99f87433b9b 330-333,854-855,1284-1286,1288-1294,1542,2028-2029,2043-2045,2574-2577
+  s_16e4c3aefa66e5::t_3cf23799eee8c4 329
+assets/contract-corpus/golden.txt
+  s_16e4c3aefa66e5::t_7db99f87433b9b 4-8
+crates/elevator-core/src/dispatch/reposition.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 17,162,215-223,286,290,294-302,378-386,415,495-503,535-537,576-579
+crates/elevator-core/src/tests/spawn_schedule_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1-3,8,216-240
+  s_16e4c3aefa66e5::t_a3d43212037110 241-242
+playground/src/__tests__/rider-walks.test.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1-243
+crates/elevator-core/src/tests/hall_call_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 180
+crates/elevator-core/src/tests/rider_tag_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 11,70,72-78,81
+crates/elevator-core/src/error.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 52-53
+playground/src/__tests__/shell-loop.test.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1-191
+playground/src/shell/loop.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 33-34,89,98-100
+docs/src/introduction.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 77
+crates/elevator-core/src/tests/phase_helpers_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 180-198
+docs/src/custom-dispatch.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 219-220
+playground/src/shell/listeners.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 107,115
+examples/gms2-extension/extension/elevator_ffi/elevator_ffi.gml
+  s_16e4c3aefa66e5::t_7db99f87433b9b 176
+playground/src/render/renderer.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 111-112,193,226-230,641,643-645,747-759,761
+docs/src/snapshots-determinism.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 110-115
+README.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 10,17,102,112-124,153,155,159-161,165
+playground/src/features/quest/stage-runner.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 22,117-122,124,212
+playground/src/shell/boot-quest.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 34,41
+crates/elevator-core/src/snapshot.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 180-186,456,582-583,585-592,597-605,1238-1241
+  s_16e4c3aefa66e5::t_c02411424c7b29 1242
+crates/elevator-core/src/tests/destination_dispatch_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 284,293-294,303-307,315,546,551-562
+crates/elevator-core/src/tests/snapshot_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 978-979,985-998,1001-1002,1004-1013,1017-1021,1028-1031
+examples/unity-demo/README.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 7
+.githooks/pre-commit
+  s_16e4c3aefa66e5::t_7db99f87433b9b 67
+crates/elevator-core/src/tests/canonical_benchmarks.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 141
+crates/elevator-core/src/tests/etd_compute_cost_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 3,8-13,15,109,149,159,184-218,360,401,419,429,443,577
+.github/workflows/ci.yml
+  s_16e4c3aefa66e5::t_7db99f87433b9b 305-313
+docs/src/host-binding-parity.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 3,13,18-35
+crates/elevator-core/src/tests/reposition_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 447-492
+crates/elevator-core/src/dispatch/mod.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1205-1236,1296-1297
+assets/config/loop_demo.ron
+  s_16e4c3aefa66e5::t_7db99f87433b9b 87-88,91
+crates/elevator-core/src/events.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 675-684,810-811,880,1019-1021,1138-1153,1214-1215
+crates/elevator-core/src/tests/etd_mutant_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 41-42
+crates/elevator-core/src/tests/movement_boundary_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 118-119,121-122,166-169
+docs/src/using-the-bindings.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 65,77,89,96,102,106-107,230-244
+  s_16e4c3aefa66e5::t_3671b43d34ffeb 122
+  s_16e4c3aefa66e5::t_fd333266a7a305 245
+crates/elevator-core/src/sim/accessors.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 240-242
+crates/elevator-core/src/tests/movement_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 161,182
+examples/godot-demo/README.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 7
+playground/src/shell/reset.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 15,130
+crates/elevator-core/src/tests/config_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 177-192
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1145-1147,1149-1155,1852-1853,2009-2010,2114-2115,2169,2430,3942-3943,3989-3991,5475-5478,8223-8230,8236-8240,8434-8436,8495-8496,8522,9138,9141,9148-9149,9151-9176
+crates/elevator-core/src/sim/construction.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1400-1404
+.github/workflows/release-please.yml
+  s_16e4c3aefa66e5::t_7db99f87433b9b 83,101
+crates/elevator-core/src/tests/move_count_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 328
+crates/elevator-core/src/tests/waiting_direction_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 69-80
+crates/elevator-ffi/src/events_encode.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 820-828
+docs/src/supporting-crates.md
+  s_16e4c3aefa66e5::t_7db99f87433b9b 12-13
+crates/elevator-wasm/src/lib.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1509-1512,2003-2009,2013-2014,2202-2205,2209-2211,2236-2238,2242-2243
+playground/src/features/quest/quest-pane.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 359,364-365,379,381-383
+crates/elevator-core/src/dispatch/etd.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 49-50
+crates/elevator-wasm/src/dto.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 1016-1026,1500-1506
+crates/elevator-wasm/tests/snapshot_bytes.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 15,128-160
+  s_16e4c3aefa66e5::t_0c0fec950f32e1 161
+scripts/lint-docs.sh
+  s_16e4c3aefa66e5::t_7db99f87433b9b 21-23,284-299
+crates/elevator-core/tests/scenarios/snapshot_roundtrip.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 3-8,11-12,16,208-382
+playground/src/sim/traffic-driver.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 36-37,58-59,62-63,87-89,100,102-119,131-132
+crates/elevator-core/src/tests/mutation_kills_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 264-265,268,273-275,280,282-288
+crates/elevator-core/src/tests/adaptive_parking_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 195-198
+crates/elevator-ffi/tests/ffi_roundtrip.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 41,66-67,80
+crates/elevator-ffi/tests/reroute.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 86
+deny.toml
+  s_16e4c3aefa66e5::t_7db99f87433b9b 51-54
+crates/elevator-core/src/tests/fp_tests.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 13-14,16-22
+crates/elevator-core/src/tests/helpers.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 140-142,144-147
+crates/elevator-core/src/sim/strategy_set.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 170-174
+crates/elevator-core/src/sim/runtime.rs
+  s_16e4c3aefa66e5::t_7db99f87433b9b 48,86,124,165,207,249,297,354-355,371-372
+.github/workflows/bench-nightly.yml
+  s_16e4c3aefa66e5::t_7db99f87433b9b 203-222,224-225
+playground/src/__tests__/traffic.test.ts
+  s_16e4c3aefa66e5::t_7db99f87433b9b 82-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebfef199fbf0c7568ab43d2234eb2968535d5fc8",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
