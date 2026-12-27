@@ -599,8 +599,11 @@ fn hold_on_each_tick_of_a_manual_trip(first_floor: f64) -> (Simulation, Elevator
     sim.set_service_mode(elev.entity(), ServiceMode::Manual)
         .unwrap();
     sim.set_target_velocity(elev, 1.0).unwrap();
-    let speed = |sim: &Simulation| sim.world().velocity(elev.entity()).unwrap().value();
-    while speed(&sim) < 1.0 {
+    let drives_at = |sim: &Simulation, speed: f64| {
+        let now = sim.world().velocity(elev.entity()).unwrap().value();
+        (now - speed).abs() < 1e-9
+    };
+    while !drives_at(&sim, 1.0) {
         sim.step();
     }
     sim.open_door(elev).unwrap();
@@ -609,7 +612,7 @@ fn hold_on_each_tick_of_a_manual_trip(first_floor: f64) -> (Simulation, Elevator
         sim.step();
     }
     sim.set_target_velocity(elev, 0.0).unwrap();
-    while speed(&sim) > 0.0 {
+    while !drives_at(&sim, 0.0) {
         sim.step();
     }
     (sim, elev)
