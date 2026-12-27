@@ -30,6 +30,8 @@ function stepPaneAndDrain(pane: Pane, ticks: number): Snapshot | null {
       if (line !== undefined) {
         pane.renderer.pushAssignment(ev.stop, ev.elevator, line);
       }
+    } else if (ev.kind === "rider-abandoned") {
+      pane.renderer.pushAbandon(ev.stop);
     }
   }
   return snap;
@@ -65,10 +67,6 @@ function updateScoreboard(state: State): void {
 export function loop(state: State, ui: UiHandles): void {
   let uiFrame = 0;
   const frame = (): void => {
-    const now = performance.now();
-    const elapsed = (now - state.lastFrameTime) / 1000;
-    state.lastFrameTime = now;
-
     // Only step when every pane required by the current mode is
     // ready — in compare mode that means both A and B must be
     // attached before either advances, so they always step on the
@@ -88,7 +86,7 @@ export function loop(state: State, ui: UiHandles): void {
 
       // Progressive pre-seed: drain the remaining quota in per-frame
       // batches. While seeding is active we suppress the normal
-      // wall-clock drain below so the driver's accumulator — which
+      // per-step drain below so the driver's accumulator — which
       // also advances here — stays dedicated to the initial crowd.
       // When the last rider lands we re-seat the driver so the
       // scenario's day cycle starts from t=0.
@@ -97,14 +95,9 @@ export function loop(state: State, ui: UiHandles): void {
         snapA = null;
       }
       // Fan-out spawns to both sims so the comparison is apples-to-apples.
-      // Clamp wall-clock first (to guard against tab-switch catch-up, which
-      // restores rAF with a multi-second delta), *then* scale by speed so
-      // the phase clock and spawn cadence track the sim's actual rate.
-      // At 8× the raw sim-time delta is ~0.128 s per 16 ms frame, which
-      // would exceed the driver's internal 4/60 sec clamp every frame
-      // and silently throttle phases to half speed. Skipped while seeding.
-      const clampedWall = Math.min(elapsed, 4 / 60);
-      const simElapsed = clampedWall * ticks;
+      // The driver advances by sim time: a frame is always `ticks` ticks,
+      // whatever the refresh rate of the display. Skipped while seeding.
+      const simElapsed = ticks * paneA.sim.dt;
       let specs: ReturnType<typeof state.traffic.drainSpawns> = [];
       if (!state.seeding) {
         const driverSnap = snapA ?? paneA.sim.snapshot();

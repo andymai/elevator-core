@@ -1165,12 +1165,17 @@ pub unsafe extern "C" fn ev_sim_reposition_id(
 
 /// Step the simulation forward up to `max_ticks` ticks.
 ///
-/// Stops early if the world becomes "quiet" (no in-flight riders, no
-/// pending hall calls, all cars idle). Writes the actual tick count
-/// to `*out_ticks_run` on both success and timeout.
+/// Stops when every rider is `Arrived`, `Abandoned` or `Resident`. Cars
+/// can still move at that point. Writes the actual tick count to
+/// `*out_ticks_run` on both success and timeout.
 ///
-/// Returns `EvStatus_Ok` if the world quieted within `max_ticks`,
-/// `EvStatus_InvalidArg` if it failed to quiet (loop guard).
+/// A run of one tick or more discards its events, and can also discard
+/// earlier events that you did not drain. Call [`ev_sim_drain_events`] until
+/// [`ev_sim_pending_event_count`] is 0 if you need those. The run sends no
+/// messages to the log callback or the log queue.
+///
+/// Returns `EvStatus_Ok` if this occurs within `max_ticks`,
+/// `EvStatus_InvalidArg` if a rider is still under way (loop guard).
 ///
 /// # Safety
 ///
@@ -1867,8 +1872,8 @@ pub struct EvAssignment {
 /// constants so the C ABI is stable across Rust enum-layout changes.
 ///
 /// The constants 1..=9 are the original v3 set kept stable for binary
-/// compatibility. v4 added 10..=49 mirroring every public core `Event`
-/// variant. Unknown / future variants surface as
+/// compatibility. v4 added 10..=49. Together the constants mirror every
+/// public core `Event` variant. Unknown / future variants surface as
 /// [`EvEvent::kind`] = `UNKNOWN`.
 #[allow(clippy::doc_markdown, clippy::too_long_first_doc_paragraph)]
 pub mod ev_event_kind {
@@ -2024,6 +2029,8 @@ pub mod ev_event_kind {
     /// list should query `ev_sim_residents_at` before the stop is
     /// removed.
     pub const RESIDENTS_AT_REMOVED_STOP: u8 = 49;
+    /// `Event::RepositionConfigNotRestored`. Fields: `group`, `tick`.
+    pub const REPOSITION_CONFIG_NOT_RESTORED: u8 = 50;
 
     /// Reserved sentinel for variants the FFI does not yet mirror.
     /// Consumers should ignore events with this kind to stay
@@ -2127,7 +2134,8 @@ pub struct EvEvent {
     pub code2: u8,
     /// Group id payload (for `LineAdded`, `LineRemoved`, `LineReassigned`,
     /// `StopAdded`, `ElevatorAdded`, `ElevatorRemoved`,
-    /// `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`).
+    /// `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`,
+    /// `RepositionConfigNotRestored`).
     /// `0` for kinds that don't carry a group.
     pub group: u32,
     /// Tick the event was emitted on.
@@ -2181,7 +2189,7 @@ pub struct EvEvent {
 /// `ev_sim_step` each tick to catch new events.
 ///
 /// As of ABI v4 the FFI surfaces every public core `Event` variant —
-/// 49 kinds in total. The per-kind field map (which `EvEvent` slots
+/// 50 kinds in total. The per-kind field map (which `EvEvent` slots
 /// carry meaningful data) lives on each constant in the
 /// [`ev_event_kind`] module. Variants the FFI hasn't enumerated yet
 /// surface as [`UNKNOWN`](ev_event_kind::UNKNOWN) so consumers stay
@@ -2442,6 +2450,7 @@ fn refill_pending_events(ev: &mut EvSim) {
                 enc::reposition_strategy_not_restored(e)
             }
             e @ Event::DispatchConfigNotRestored { .. } => enc::dispatch_config_not_restored(e),
+            e @ Event::RepositionConfigNotRestored { .. } => enc::reposition_config_not_restored(e),
             // Drop unknown / non-public variants — caller saw them as
             // UNKNOWN, but emitting an actual event keeps the order
             // stable.
@@ -3961,8 +3970,8 @@ pub unsafe extern "C" fn ev_sim_set_rider_route_shortest(
     })
 }
 
-/// Give a `Resident` rider a single-leg route via `group_id`,
-/// transitioning them back to `Waiting`. The route's first leg origin
+/// Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
+/// A `Resident` rider goes back to `Waiting`. The route's first leg origin
 /// must match the rider's current stop.
 ///
 /// # Safety
@@ -4008,9 +4017,9 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_direct(
     })
 }
 
-/// Give a `Resident` rider a multi-leg route to `to_stop` built from
-/// `shortest_route(rider's current_stop → to_stop)`, transitioning them
-/// back to `Waiting`.
+/// Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop` built
+/// from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
+/// goes back to `Waiting`.
 ///
 /// Returns `EvStatus_NotFound` if the rider does not exist or has no
 /// current stop, or if no route exists.
@@ -4741,6 +4750,7 @@ pub unsafe extern "C" fn ev_sim_line_for_elevator(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -4821,6 +4831,7 @@ pub unsafe extern "C" fn ev_sim_find_stop_at_position_on_line(
             return 0;
         }
         let Some(line) = entity_from_u64(line_entity_id) else {
+            set_last_error("line_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5151,9 +5162,9 @@ const fn mode_error_status(e: &elevator_core::error::SimError) -> EvStatus {
 
 // ── Per-elevator parameter setters ───────────────────────────────────────
 //
-// Runtime tuning of physics and door timings. All setters validate input
-// (positive-finite for f64 fields, non-zero for tick counts) and emit an
-// ElevatorUpgraded event per call. Mirrors the wasm crate's set*All
+// Runtime tuning of physics and door timings. The per-elevator setters
+// validate input (positive-finite for f64 fields, non-zero for tick counts)
+// and emit an ElevatorUpgraded event per call. Mirrors the wasm crate's set*All
 // helpers, but operates on a single elevator — wasm's "all" wrappers loop
 // these per car under the hood.
 
@@ -5381,6 +5392,9 @@ pub unsafe extern "C" fn ev_sim_set_door_open_ticks(
 /// Set how many ticks the per-rider arrival log retains. Global setting
 /// (not per-elevator). Higher = more memory but longer post-trip queries.
 ///
+/// Dispatch counts the arrivals of the same number of ticks, so with `0` it
+/// counts none.
+///
 /// # Safety
 ///
 /// `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -5489,6 +5503,7 @@ pub unsafe extern "C" fn ev_sim_velocity(handle: *mut EvSim, elevator_entity_id:
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5497,9 +5512,10 @@ pub unsafe extern "C" fn ev_sim_velocity(handle: *mut EvSim, elevator_entity_id:
     })
 }
 
-/// Sub-tick interpolated position of an entity. `alpha` in `[0.0, 1.0]`
-/// (`0.0` = current tick, `1.0` = next tick). Returns `NaN` for entities
-/// without a position component.
+/// Position of an entity between the previous tick and the current tick.
+///
+/// `alpha` is clamped to `[0.0, 1.0]` (`0.0` = previous tick, `1.0` =
+/// current tick). Returns `NaN` for entities without a position component.
 ///
 /// # Safety
 ///
@@ -5513,6 +5529,7 @@ pub unsafe extern "C" fn ev_sim_position_at(handle: *mut EvSim, entity_id: u64, 
             return f64::NAN;
         }
         let Some(entity) = entity_from_u64(entity_id) else {
+            set_last_error("entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5536,6 +5553,7 @@ pub unsafe extern "C" fn ev_sim_elevator_load(handle: *mut EvSim, elevator_entit
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5546,8 +5564,9 @@ pub unsafe extern "C" fn ev_sim_elevator_load(handle: *mut EvSim, elevator_entit
     })
 }
 
-/// Number of riders currently aboard. Returns `0` for empty cabs and
-/// for non-elevator entities (disambiguate via [`ev_sim_is_elevator`]).
+/// Number of riders currently aboard, at most `UINT32_MAX`. Returns `0`
+/// for empty cabs and for non-elevator entities (disambiguate via
+/// [`ev_sim_is_elevator`]).
 ///
 /// # Safety
 ///
@@ -5561,6 +5580,7 @@ pub unsafe extern "C" fn ev_sim_occupancy(handle: *mut EvSim, elevator_entity_id
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5570,8 +5590,8 @@ pub unsafe extern "C" fn ev_sim_occupancy(handle: *mut EvSim, elevator_entity_id
 }
 
 /// Indicator-lamp direction of an elevator: `1` = Up, `-1` = Down,
-/// `0` = Either / idle / missing entity. Encoding matches
-/// [`EvHallCall::direction`].
+/// `0` = Either / idle / missing entity, and also a car on a one-way Loop
+/// line. Encoding matches [`EvHallCall::direction`].
 ///
 /// # Safety
 ///
@@ -5588,6 +5608,7 @@ pub unsafe extern "C" fn ev_sim_elevator_direction(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5668,6 +5689,7 @@ pub unsafe extern "C" fn ev_sim_elevator_move_count(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5695,6 +5717,7 @@ pub unsafe extern "C" fn ev_sim_braking_distance(
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5721,6 +5744,7 @@ pub unsafe extern "C" fn ev_sim_future_stop_position(
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5731,7 +5755,8 @@ pub unsafe extern "C" fn ev_sim_future_stop_position(
     })
 }
 
-/// Total number of currently-idle elevators across the simulation.
+/// Total number of currently-idle elevators across the simulation, at most
+/// `UINT32_MAX`.
 ///
 /// # Safety
 ///
@@ -6208,7 +6233,8 @@ pub unsafe extern "C" fn ev_sim_waiting_at(
     })
 }
 
-/// Number of riders waiting at `stop_entity_id`.
+/// Number of riders waiting at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6222,6 +6248,7 @@ pub unsafe extern "C" fn ev_sim_waiting_count_at(handle: *mut EvSim, stop_entity
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -6267,7 +6294,8 @@ pub unsafe extern "C" fn ev_sim_residents_at(
     })
 }
 
-/// Number of resident riders at `stop_entity_id`.
+/// Number of resident riders at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6281,6 +6309,7 @@ pub unsafe extern "C" fn ev_sim_resident_count_at(handle: *mut EvSim, stop_entit
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -6326,7 +6355,8 @@ pub unsafe extern "C" fn ev_sim_abandoned_at(
     })
 }
 
-/// Number of abandoned riders at `stop_entity_id`.
+/// Number of abandoned riders at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6340,6 +6370,7 @@ pub unsafe extern "C" fn ev_sim_abandoned_count_at(handle: *mut EvSim, stop_enti
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -8245,10 +8276,23 @@ mod tests {
         // f64s straight from core, so any drift would be a copy-paste bug.
         assert_eq!(params.max_speed.to_bits(), core.max_speed.value().to_bits());
         assert_eq!(
+            params.acceleration.to_bits(),
+            core.acceleration.value().to_bits(),
+        );
+        assert_eq!(
+            params.deceleration.to_bits(),
+            core.deceleration.value().to_bits(),
+        );
+        assert_eq!(
             params.weight_capacity.to_bits(),
             core.weight_capacity.value().to_bits(),
         );
         assert_eq!(params.door_transition_ticks, core.door_transition_ticks);
+        assert_eq!(params.door_open_ticks, core.door_open_ticks);
+        assert_eq!(
+            params.inspection_speed_factor.to_bits(),
+            core.inspection_speed_factor.to_bits(),
+        );
         // Default bypass thresholds are None → encoded as NaN.
         assert!(params.bypass_load_up_pct.is_nan());
         assert!(params.bypass_load_down_pct.is_nan());
@@ -8442,7 +8486,9 @@ mod tests {
             )
         };
         assert_eq!(status, EvStatus::Ok);
-        assert_ne!(elevator, 0);
+        let car = entity_from_u64(elevator).expect("a new car has an id");
+        let world = unsafe { &*handle }.sim.world();
+        assert_eq!(world.elevator(car).unwrap().restricted_stops().len(), 1);
         unsafe { ev_sim_destroy(handle) };
     }
 
@@ -8501,9 +8547,8 @@ mod tests {
                 &raw mut needed,
             )
         };
-        // Either Ok (route empty / fits) or InvalidArg (route too big),
-        // never NotFound for two stops on the same default-config line.
-        assert_ne!(probe, EvStatus::NotFound);
+        // A route has at least two stops, so it never fits in zero slots.
+        assert_eq!(probe, EvStatus::InvalidArg);
         assert!(needed >= 2, "route should have >= 2 stops");
 
         // Round 2 with a real buffer.
@@ -8529,7 +8574,7 @@ mod tests {
     }
 
     #[test]
-    fn shortest_route_unknown_stops_reports_not_found_or_invalid() {
+    fn shortest_route_rejects_the_zero_id() {
         let handle = create_test_handle();
         // Sentinel `0` is invalid → InvalidArg.
         let mut written: u32 = 0;
@@ -9145,23 +9190,45 @@ mod tests {
     }
 
     #[test]
-    fn reroute_rider_shortest_rejects_waiting_phase() {
-        // reroute_rider requires Resident phase. A freshly-spawned rider
-        // is in Waiting, so the call must fail with InvalidArg (the
-        // wrong-phase error mapped through mode_error_status).
+    fn reroute_rider_shortest_accepts_only_a_waiting_or_resident_rider() {
         let handle = create_test_handle();
         let (origin, dest) = stop_entities(handle);
+        let middle = unsafe { ev_sim_stop_entity(handle, 1) };
 
         let mut rider: u64 = 0;
         assert_eq!(
             unsafe { ev_sim_spawn_rider(handle, origin, dest, 75.0, &raw mut rider) },
             EvStatus::Ok,
         );
-        let status = unsafe { ev_sim_reroute_rider_shortest(handle, rider, origin) };
-        assert_ne!(
-            status,
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_shortest(handle, rider, middle) },
             EvStatus::Ok,
-            "reroute on Waiting rider should fail; got Ok",
+            "a Waiting rider can change the destination",
+        );
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_shortest(handle, rider, origin) },
+            EvStatus::NotFound,
+            "no route leads from a stop to itself",
+        );
+
+        let id = entity_from_u64(rider).expect("a new rider has an id");
+        let is_boarding = || {
+            matches!(
+                unsafe { &*handle }.sim.world().rider(id).unwrap().phase(),
+                elevator_core::components::RiderPhase::Boarding(_)
+            )
+        };
+        for _ in 0..1_000 {
+            if is_boarding() {
+                break;
+            }
+            assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+        }
+        assert!(is_boarding(), "the rider must board");
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_direct(handle, rider, origin, dest, 0) },
+            EvStatus::InvalidArg,
+            "a rider in a car has the wrong phase",
         );
         unsafe { ev_sim_destroy(handle) };
     }

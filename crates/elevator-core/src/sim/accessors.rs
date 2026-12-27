@@ -251,9 +251,9 @@ impl super::Simulation {
     /// (`spawn_rider`, `disable`, …) would be visible to drain but not
     /// peek.
     ///
-    /// Takes `&mut self` because the flush mutates internal state. If
-    /// you only need a count or a quick check after `step()`, prefer
-    /// `pending_events().len()` or pattern-matching the slice directly.
+    /// Takes `&mut self` because the flush mutates internal state. Use
+    /// this instead of `drain_events` when you need only a count or a
+    /// look at the events, because the events stay in the buffer.
     pub fn pending_events(&mut self) -> &[Event] {
         self.pending_output.extend(self.events.drain());
         &self.pending_output

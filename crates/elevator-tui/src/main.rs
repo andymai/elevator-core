@@ -9,7 +9,7 @@ fn main() -> anyhow::Result<()> {
         Some(path) => path,
         None if cli.headless => {
             anyhow::bail!(
-                "headless mode requires --config <path> (no terminal available for picker)"
+                "headless mode needs a config file: elevator-tui <CONFIG> --headless (no terminal available for picker)"
             );
         }
         None => match picker::pick_scenario()? {

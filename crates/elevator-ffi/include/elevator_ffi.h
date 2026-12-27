@@ -327,6 +327,11 @@
 #define RESIDENTS_AT_REMOVED_STOP 49
 
 /**
+ * `Event::RepositionConfigNotRestored`. Fields: `group`, `tick`.
+ */
+#define REPOSITION_CONFIG_NOT_RESTORED 50
+
+/**
  * Reserved sentinel for variants the FFI does not yet mirror.
  * Consumers should ignore events with this kind to stay
  * forward-compatible.
@@ -846,7 +851,8 @@ typedef struct EvEvent {
     /**
      * Group id payload (for `LineAdded`, `LineRemoved`, `LineReassigned`,
      * `StopAdded`, `ElevatorAdded`, `ElevatorRemoved`,
-     * `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`).
+     * `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`,
+     * `RepositionConfigNotRestored`).
      * `0` for kinds that don't carry a group.
      */
     uint32_t group;
@@ -1275,12 +1281,17 @@ enum EvStatus ev_sim_reposition_id(struct EvSim *handle,
 /**
  * Step the simulation forward up to `max_ticks` ticks.
  *
- * Stops early if the world becomes "quiet" (no in-flight riders, no
- * pending hall calls, all cars idle). Writes the actual tick count
- * to `*out_ticks_run` on both success and timeout.
+ * Stops when every rider is `Arrived`, `Abandoned` or `Resident`. Cars
+ * can still move at that point. Writes the actual tick count to
+ * `*out_ticks_run` on both success and timeout.
  *
- * Returns `EvStatus_Ok` if the world quieted within `max_ticks`,
- * `EvStatus_InvalidArg` if it failed to quiet (loop guard).
+ * A run of one tick or more discards its events, and can also discard
+ * earlier events that you did not drain. Call [`ev_sim_drain_events`] until
+ * [`ev_sim_pending_event_count`] is 0 if you need those. The run sends no
+ * messages to the log callback or the log queue.
+ *
+ * Returns `EvStatus_Ok` if this occurs within `max_ticks`,
+ * `EvStatus_InvalidArg` if a rider is still under way (loop guard).
  *
  * # Safety
  *
@@ -1528,7 +1539,7 @@ enum EvStatus ev_sim_hall_calls_snapshot(struct EvSim *handle,
  * `ev_sim_step` each tick to catch new events.
  *
  * As of ABI v4 the FFI surfaces every public core `Event` variant —
- * 49 kinds in total. The per-kind field map (which `EvEvent` slots
+ * 50 kinds in total. The per-kind field map (which `EvEvent` slots
  * carry meaningful data) lives on each constant in the
  * [`ev_event_kind`] module. Variants the FFI hasn't enumerated yet
  * surface as [`UNKNOWN`](ev_event_kind::UNKNOWN) so consumers stay
@@ -2021,8 +2032,8 @@ enum EvStatus ev_sim_set_rider_route_shortest(struct EvSim *handle,
                                               uint64_t to_stop_entity_id);
 
 /**
- * Give a `Resident` rider a single-leg route via `group_id`,
- * transitioning them back to `Waiting`. The route's first leg origin
+ * Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
+ * A `Resident` rider goes back to `Waiting`. The route's first leg origin
  * must match the rider's current stop.
  *
  * # Safety
@@ -2036,9 +2047,9 @@ enum EvStatus ev_sim_reroute_rider_direct(struct EvSim *handle,
                                           uint32_t group_id);
 
 /**
- * Give a `Resident` rider a multi-leg route to `to_stop` built from
- * `shortest_route(rider's current_stop → to_stop)`, transitioning them
- * back to `Waiting`.
+ * Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop` built
+ * from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
+ * goes back to `Waiting`.
  *
  * Returns `EvStatus_NotFound` if the rider does not exist or has no
  * current stop, or if no route exists.
@@ -2532,6 +2543,9 @@ enum EvStatus ev_sim_set_door_open_ticks(struct EvSim *handle,
  * Set how many ticks the per-rider arrival log retains. Global setting
  * (not per-elevator). Higher = more memory but longer post-trip queries.
  *
+ * Dispatch counts the arrivals of the same number of ticks, so with `0` it
+ * counts none.
+ *
  * # Safety
  *
  * `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -2570,9 +2584,10 @@ enum EvStatus ev_sim_disable(struct EvSim *handle, uint64_t entity_id);
 double ev_sim_velocity(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
- * Sub-tick interpolated position of an entity. `alpha` in `[0.0, 1.0]`
- * (`0.0` = current tick, `1.0` = next tick). Returns `NaN` for entities
- * without a position component.
+ * Position of an entity between the previous tick and the current tick.
+ *
+ * `alpha` is clamped to `[0.0, 1.0]` (`0.0` = previous tick, `1.0` =
+ * current tick). Returns `NaN` for entities without a position component.
  *
  * # Safety
  *
@@ -2591,8 +2606,9 @@ double ev_sim_position_at(struct EvSim *handle, uint64_t entity_id, double alpha
 double ev_sim_elevator_load(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
- * Number of riders currently aboard. Returns `0` for empty cabs and
- * for non-elevator entities (disambiguate via [`ev_sim_is_elevator`]).
+ * Number of riders currently aboard, at most `UINT32_MAX`. Returns `0`
+ * for empty cabs and for non-elevator entities (disambiguate via
+ * [`ev_sim_is_elevator`]).
  *
  * # Safety
  *
@@ -2602,8 +2618,8 @@ uint32_t ev_sim_occupancy(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
  * Indicator-lamp direction of an elevator: `1` = Up, `-1` = Down,
- * `0` = Either / idle / missing entity. Encoding matches
- * [`EvHallCall::direction`].
+ * `0` = Either / idle / missing entity, and also a car on a one-way Loop
+ * line. Encoding matches [`EvHallCall::direction`].
  *
  * # Safety
  *
@@ -2663,7 +2679,8 @@ double ev_sim_braking_distance(struct EvSim *handle, uint64_t elevator_entity_id
 double ev_sim_future_stop_position(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
- * Total number of currently-idle elevators across the simulation.
+ * Total number of currently-idle elevators across the simulation, at most
+ * `UINT32_MAX`.
  *
  * # Safety
  *
@@ -2823,7 +2840,8 @@ enum EvStatus ev_sim_waiting_at(struct EvSim *handle,
                                 uint32_t *out_written);
 
 /**
- * Number of riders waiting at `stop_entity_id`.
+ * Number of riders waiting at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *
@@ -2845,7 +2863,8 @@ enum EvStatus ev_sim_residents_at(struct EvSim *handle,
                                   uint32_t *out_written);
 
 /**
- * Number of resident riders at `stop_entity_id`.
+ * Number of resident riders at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *
@@ -2867,7 +2886,8 @@ enum EvStatus ev_sim_abandoned_at(struct EvSim *handle,
                                   uint32_t *out_written);
 
 /**
- * Number of abandoned riders at `stop_entity_id`.
+ * Number of abandoned riders at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *

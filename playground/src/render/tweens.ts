@@ -25,11 +25,6 @@ export interface CarState {
   roster: RiderVariant[];
 }
 
-/** Per-stop frame-to-frame memory used to detect abandonment. */
-export interface StopState {
-  waiting: number;
-}
-
 const BOB_AMPLITUDE = 0.8;
 const BOB_CYCLES = 2;
 

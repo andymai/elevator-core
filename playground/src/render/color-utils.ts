@@ -60,7 +60,7 @@ export function withAlpha(hex: string, alpha: number): string {
 
 /** Cubic-bezier(0.2, 0.6, 0.2, 1) evaluated at x -> y, good-enough via Newton. */
 export function easeOutNorm(tx: number): number {
-  // Approximation: two-iteration Newton solver on the x curve, then evaluate y.
+  // Approximation: three-iteration Newton solver on the x curve, then evaluate y.
   // Accurate to ~1% for our purposes; much cheaper than a full lookup.
   const cx1 = 0.2;
   const cx2 = 0.2;

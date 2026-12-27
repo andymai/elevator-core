@@ -444,6 +444,52 @@ fn predictive_parking_spreads_across_hot_stops() {
     );
 }
 
+/// The moves that `PredictiveParking` makes for idle cars at `cars`, when
+/// `hot` lists the stops with arrivals, as (stop index, arrivals).
+fn predictive_moves(cars: &[f64], hot: &[(usize, u32)]) -> Vec<(usize, usize)> {
+    let (mut world, stops) = test_world_n(4);
+    let idle: Vec<(EntityId, f64)> = cars
+        .iter()
+        .map(|&pos| (spawn_elevator(&mut world, pos), pos))
+        .collect();
+    let group = test_group(&stops, idle.iter().map(|&(car, _)| car).collect());
+    let mut log = ArrivalLog::default();
+    for &(stop, arrivals) in hot {
+        for _ in 0..arrivals {
+            log.record(50, stops[stop]);
+        }
+    }
+    world.insert_resource(log);
+    world.insert_resource(CurrentTick(100));
+    let stop_pos: Vec<(EntityId, f64)> = stops
+        .iter()
+        .map(|&sid| (sid, world.stop_position(sid).unwrap()))
+        .collect();
+
+    let mut moves = Vec::new();
+    PredictiveParking::new().reposition(&idle, &stop_pos, &group, &world, &mut moves);
+    moves
+        .into_iter()
+        .map(|(car, stop)| {
+            (
+                idle.iter().position(|&(c, _)| c == car).unwrap(),
+                stops.iter().position(|&s| s == stop).unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn predictive_parking_keeps_a_lone_car_at_the_hottest_stop() {
+    assert_eq!(predictive_moves(&[20.0], &[(2, 10), (3, 5)]), []);
+}
+
+#[test]
+fn predictive_parking_sends_a_free_car_past_one_that_is_parked() {
+    // Car 1 is at the hottest stop (2) and is also the closest to stop 3.
+    assert_eq!(predictive_moves(&[0.0, 20.0], &[(2, 10), (3, 5)]), [(0, 3)]);
+}
+
 /// Asymmetric topology: 3 idle cars but only 2 hot stops — the third
 /// car must stay put rather than park on a cold stop or pile onto a
 /// hot one. Catches a regression where `assign_greedy_by_score` kept

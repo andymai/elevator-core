@@ -395,12 +395,7 @@ impl From<&elevator_core::components::HallCall> for HallCallDto {
     fn from(c: &elevator_core::components::HallCall) -> Self {
         Self {
             stop: entity_to_u32(c.stop),
-            direction: match c.direction {
-                elevator_core::components::CallDirection::Up => "up",
-                elevator_core::components::CallDirection::Down => "down",
-                _ => "either",
-            }
-            .to_string(),
+            direction: elevator_core::host_label::call_direction(c.direction).to_string(),
             press_tick: c.press_tick,
             acknowledged_at: c.acknowledged_at,
             ack_latency_ticks: c.ack_latency_ticks,
@@ -1013,6 +1008,17 @@ pub enum EventDto {
         /// [`DispatchStrategy::restore_config`](elevator_core::dispatch::DispatchStrategy::restore_config).
         reason: String,
     },
+    /// Snapshot restore could not apply the saved settings of the
+    /// reposition strategy; the strategy runs with its defaults.
+    RepositionConfigNotRestored {
+        /// `0` for this variant — the underlying core event carries no tick.
+        tick: u64,
+        /// Group id whose reposition strategy runs with defaults.
+        group: u32,
+        /// Error from
+        /// [`RepositionStrategy::restore_config`](elevator_core::dispatch::RepositionStrategy::restore_config).
+        reason: String,
+    },
 
     // ── Forward-compat fallback ─────────────────────────────────────
     /// Fallback for core `Event` variants that this binding does not
@@ -1253,7 +1259,7 @@ impl From<Event> for EventDto {
             } => Self::HallButtonPressed {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
             },
             Event::HallCallAcknowledged {
                 tick,
@@ -1262,7 +1268,7 @@ impl From<Event> for EventDto {
             } => Self::HallCallAcknowledged {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
             },
             Event::HallCallCleared {
                 tick,
@@ -1272,7 +1278,7 @@ impl From<Event> for EventDto {
             } => Self::HallCallCleared {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
                 car: entity_to_u32(car),
             },
             Event::CarButtonPressed {
@@ -1486,6 +1492,13 @@ impl From<Event> for EventDto {
                 group: group.0,
                 reason,
             },
+            Event::RepositionConfigNotRestored { group, reason } => {
+                Self::RepositionConfigNotRestored {
+                    tick: 0,
+                    group: group.0,
+                    reason,
+                }
+            }
 
             // ── Forward-compat fallback for new Event variants ──────
             // `Event` is `#[non_exhaustive]`; future variants land here
@@ -1501,16 +1514,6 @@ impl From<Event> for EventDto {
                     .to_string(),
             },
         }
-    }
-}
-
-/// Map [`CallDirection`] to its kebab-case wire label.
-fn call_direction_label(d: elevator_core::components::CallDirection) -> &'static str {
-    use elevator_core::components::CallDirection;
-    match d {
-        CallDirection::Up => "up",
-        CallDirection::Down => "down",
-        _ => "either",
     }
 }
 

@@ -1034,6 +1034,17 @@ mod tests {
     }
 
     #[test]
+    fn each_category_has_a_hotkey_and_a_label() {
+        let hotkeys: Vec<EventCategory> = ('1'..='9').filter_map(digit_to_category).collect();
+        assert_eq!(hotkeys, EventCategory::ALL);
+        let labelled: Vec<EventCategory> = ui::events::ALL_CATEGORIES_ORDERED
+            .iter()
+            .map(|(category, _)| *category)
+            .collect();
+        assert_eq!(labelled, EventCategory::ALL);
+    }
+
+    #[test]
     fn vim_keys_scroll_events_pane() {
         let mut state = AppState::new(1.0).without_welcome();
         let mut sim = demo_sim();

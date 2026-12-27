@@ -489,7 +489,10 @@ impl ElevatorSim {
     ///
     /// Each dict has at least: `kind` (String), `tick` (i64).
     /// Additional keys depend on the event kind: `rider`, `elevator`,
-    /// `stop`, `destination`.
+    /// `stop`, `destination`, `tag`.
+    ///
+    /// `tag` has the 64 bits of the Rust `u64` as a signed int, so a tag
+    /// above `i64::MAX` is negative.
     #[func]
     fn drain_events(&mut self) -> Array<Dictionary<Variant, Variant>> {
         let Some(sim) = self.sim.as_mut() else {

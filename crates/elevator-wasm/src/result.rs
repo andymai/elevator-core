@@ -20,6 +20,9 @@
 //!   | { kind: "err"; error: string }
 //! ```
 //!
+//! The value is a `number`, but the methods take a `bigint` id, so pass
+//! `BigInt(r.value)` to them.
+//!
 //! Usage on the JS side:
 //!
 //! ```ts
@@ -66,7 +69,7 @@ pub enum WasmVoidResult {
 
 /// Result shape for entity-id returns (rider/elevator/stop/line ids).
 /// On the TS side:
-/// `{ kind: "ok"; value: bigint } | { kind: "err"; error: string }`.
+/// `{ kind: "ok"; value: number } | { kind: "err"; error: string }`.
 #[derive(Serialize, Tsify)]
 #[tsify(into_wasm_abi)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -104,7 +107,7 @@ pub enum WasmU32Result {
 
 /// Result shape for `Vec<u8>`-typed returns (snapshot bytes, etc.).
 /// On the TS side:
-/// `{ kind: "ok"; value: Uint8Array } | { kind: "err"; error: string }`.
+/// `{ kind: "ok"; value: number[] } | { kind: "err"; error: string }`.
 #[derive(Serialize, Tsify)]
 #[tsify(into_wasm_abi)]
 #[serde(tag = "kind", rename_all = "lowercase")]

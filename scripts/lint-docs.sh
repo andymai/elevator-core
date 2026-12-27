@@ -18,6 +18,9 @@
 #      workspace, a stdlib/ecosystem allowlist entry, or a type defined
 #      inline elsewhere in the same chapter). Catches doc rot when a
 #      core type is renamed without sweeping the docs.
+#  10. README.md has no relative links. crates.io shows the README of
+#      elevator-core and resolves them below crates/elevator-core.
+#  11. The Rust version in the docs is the `rust-version` in Cargo.toml
 #
 # Usage:
 #   scripts/lint-docs.sh          # run all checks
@@ -278,7 +281,22 @@ for f in "$DOCS_SRC"/*.md; do
         grep -qFx "$type" "$LOCAL_TYPES_FILE" && continue
         err "$fname: unknown type in code fence: $ref (renamed? add to allowlist if intentional)"
     done < <(awk '/^```rust/{in_f=1; next} /^```/{in_f=0; next} in_f' "$f" \
-              | grep -oP '[A-Z][A-Za-z0-9]*::[a-zA-Z_][A-Za-z0-9_]*' | sort -u)
+              | grep -oP '[A-Z][A-Za-z0-9_]*::[a-zA-Z_][A-Za-z0-9_]*' | sort -u)
+done
+
+# ── 10. Relative links in README.md ──────────────────────────────
+echo "checking README links..."
+while IFS=: read -r line link; do
+    err "README.md:$line: relative link, crates.io cannot resolve it: $link"
+done < <(grep -noP '(\]\(|^\[[^]]+\]:\s*)(?!https?://|#)\K[^)\s]+' "$REPO_ROOT/README.md" || true)
+
+# ── 11. Rust version ─────────────────────────────────────────────
+echo "checking the documented Rust version..."
+msrv="$(grep -oP '^rust-version = "\K[^"]+' "$REPO_ROOT/Cargo.toml")"
+for f in docs/src/introduction.md examples/godot-demo/README.md examples/unity-demo/README.md; do
+    if ! grep -qP "(MSRV|Rust toolchain).*\b${msrv//./\\.}\b" "$REPO_ROOT/$f"; then
+        err "$f: does not name Rust $msrv, the rust-version in Cargo.toml"
+    fi
 done
 
 # ── Summary ──────────────────────────────────────────────────────

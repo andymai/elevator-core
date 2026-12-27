@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,16 +9,10 @@ import { describe, expect, it } from "vitest";
 // tests because vitest doesn't run the page DOM.
 //
 // Scans both `document.getElementById("…")` (legacy direct lookups)
-// and `requireElement("…", …)` (the dom-utils helper). New panel
-// modules go in `featureFiles`.
+// and `requireElement("…", …)` (the dom-utils helper).
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const featureFiles = [
-  "src/features/quest/quest-pane.ts",
-  "src/features/quest/api-panel.ts",
-  "src/features/quest/hints-drawer.ts",
-  "src/features/quest/results-modal.ts",
-  "src/features/quest/snippet-picker.ts",
-];
+const questDir = join(root, "src/features/quest");
+const featureFiles = readdirSync(questDir).filter((file) => file.endsWith(".ts"));
 const html = readFileSync(join(root, "index.html"), "utf8");
 
 const idRefRes = [
@@ -27,7 +21,7 @@ const idRefRes = [
 ];
 const referencedIds = new Set<string>();
 for (const file of featureFiles) {
-  const src = readFileSync(join(root, file), "utf8");
+  const src = readFileSync(join(questDir, file), "utf8");
   for (const re of idRefRes) {
     for (const m of src.matchAll(re)) {
       referencedIds.add(m[1]);

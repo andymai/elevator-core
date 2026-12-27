@@ -80,7 +80,7 @@ jobs:
         id: ship-check
         run: |
           any_shipping=false
-          for pkg_path in $(jq -r '.packages | keys[]' release-please-config.json); do
+          while IFS= read -r pkg_path; do
             pkg=$(basename "$pkg_path")
             version=$(jq -r --arg key "$pkg_path" '.[$key]' .release-please-manifest.json)
             tag="${pkg}-v${version}"
@@ -98,7 +98,7 @@ jobs:
               | wc -l)
             echo "$pkg: $shipping shipping file(s) since $tag"
             [ "$shipping" -gt 0 ] && any_shipping=true
-          done
+          done < <(jq -r '.packages | keys[]' release-please-config.json)
           echo "any_shipping=$any_shipping" >> "$GITHUB_OUTPUT"
           if [ "$any_shipping" = "false" ]; then
             echo "::notice::Skipping release-please: no shipping changes since last release across any tracked package."

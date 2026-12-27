@@ -28,13 +28,13 @@ use crate::query::storage::AnyExtMap;
 /// as not guaranteed stable across compilations and can drift in
 /// practice (renamed crates, generic monomorphization choices, future
 /// compiler releases). A snapshot saved on one build profile and
-/// restored on another whose `type_name<T>()` differs will silently
+/// restored on another whose `type_name::<T>()` differs will silently
 /// drop the extension data.
 ///
 /// `assert_ext_name_unique` (called by `register_ext` and
 /// `insert_ext`) panics on in-process collisions, so in-memory drift
-/// is loud; the silent failure mode is purely a snapshot-restore-on-a
-/// different-build issue.
+/// is loud. The silent failure occurs only when a different build
+/// restores the snapshot.
 #[derive(Debug)]
 pub struct ExtKey<T> {
     /// Human-readable storage name, used for serialization roundtrips.
@@ -1063,13 +1063,13 @@ impl World {
     /// to recover from.
     #[allow(clippy::panic)]
     fn assert_ext_name_unique(ext_names: &HashMap<TypeId, String>, type_id: TypeId, name: &str) {
-        if let Some((existing_tid, _)) = ext_names
+        if ext_names
             .iter()
-            .find(|(tid, n)| **tid != type_id && n.as_str() == name)
+            .any(|(tid, n)| *tid != type_id && n == name)
         {
             panic!(
-                "ExtKey name {name:?} is already registered to a different type \
-                 ({existing_tid:?}); each extension type needs a unique key name. \
+                "ExtKey name {name:?} is already registered to a different type; \
+                 each extension type needs a unique key name. \
                  If renaming is impractical, use ExtKey::from_type_name() so the \
                  name embeds the fully-qualified Rust type name."
             );

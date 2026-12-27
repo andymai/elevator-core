@@ -1,14 +1,19 @@
 //! Snapshot serialization roundtrip integration test.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::float_cmp
+)]
 
 use elevator_core::arrival_log::{ArrivalLog, DestinationLog};
-use elevator_core::dispatch::BuiltinReposition;
-use elevator_core::dispatch::reposition::{AdaptiveParking, ReturnToLobby};
+use elevator_core::dispatch::reposition::{AdaptiveParking, PredictiveParking, ReturnToLobby};
+use elevator_core::dispatch::{BuiltinReposition, RepositionStrategy};
 use elevator_core::ids::GroupId;
 use elevator_core::prelude::*;
 use elevator_core::snapshot::{RestoreOptions, WorldSnapshot};
-use elevator_core::traffic_detector::TrafficDetector;
+use elevator_core::traffic_detector::{TrafficDetector, TrafficMode};
 
 #[test]
 fn snapshot_roundtrip_preserves_state() {
@@ -198,5 +203,180 @@ fn snapshot_roundtrip_preserves_traffic_detector_state() {
         restored_detector.last_update_tick(),
         orig_last_update,
         "last_update_tick must carry across snapshot"
+    );
+}
+
+const TOP_POSITION: f64 = 10.0;
+
+/// A sim whose only riders arrived 20 000 ticks ago: outside the default
+/// parking window of 18 000 ticks, inside a window of 36 000.
+fn sim_with_old_arrivals(
+    strategy: impl RepositionStrategy + 'static,
+    id: BuiltinReposition,
+    origin: StopId,
+    destination: StopId,
+) -> Simulation {
+    let mut sim = SimulationBuilder::demo()
+        .reposition(strategy, id)
+        .build()
+        .unwrap();
+    sim.world_mut().insert_resource(
+        TrafficDetector::new()
+            .with_window_ticks(36_000)
+            .with_idle_rate_threshold(0.0),
+    );
+    for _ in 0..3 {
+        sim.spawn_rider(origin, destination, 70.0).unwrap();
+    }
+    for _ in 0..20_000 {
+        sim.step();
+    }
+    sim
+}
+
+fn restore_from_ron(ron_str: &str) -> Simulation {
+    ron::from_str::<WorldSnapshot>(ron_str)
+        .unwrap()
+        .restore(RestoreOptions::default())
+        .unwrap()
+}
+
+/// The same sim after a round trip through each save format.
+fn restored_copies(sim: &Simulation) -> [(&'static str, Simulation); 2] {
+    let ron_str = ron::to_string(&sim.snapshot()).unwrap();
+    let bytes = sim.snapshot_bytes().unwrap();
+    [
+        ("RON", restore_from_ron(&ron_str)),
+        (
+            "bytes",
+            Simulation::restore_bytes(&bytes, RestoreOptions::default()).unwrap(),
+        ),
+    ]
+}
+
+/// Send the car to the ground stop, then return the position where the
+/// reposition strategy parks it.
+fn parking_position(mut sim: Simulation) -> f64 {
+    let car = sim.world().elevator_ids()[0];
+    sim.push_destination(ElevatorId::from(car), StopId(0))
+        .unwrap();
+    for _ in 0..2_000 {
+        sim.step();
+    }
+    sim.world().position(car).unwrap().value()
+}
+
+fn assert_parks_at_top_after_restore(sim: Simulation) {
+    for (format, restored) in restored_copies(&sim) {
+        assert_eq!(
+            parking_position(restored),
+            TOP_POSITION,
+            "a sim restored from {format} must park its car where the original does"
+        );
+    }
+    assert_eq!(parking_position(sim), TOP_POSITION);
+}
+
+#[test]
+fn snapshot_roundtrip_preserves_predictive_parking_window() {
+    assert_parks_at_top_after_restore(sim_with_old_arrivals(
+        PredictiveParking::with_window_ticks(36_000),
+        BuiltinReposition::PredictiveParking,
+        StopId(1),
+        StopId(0),
+    ));
+}
+
+#[test]
+fn snapshot_roundtrip_preserves_return_to_lobby_home() {
+    assert_parks_at_top_after_restore(sim_with_old_arrivals(
+        ReturnToLobby::with_home(1),
+        BuiltinReposition::ReturnToLobby,
+        StopId(0),
+        StopId(1),
+    ));
+}
+
+#[test]
+fn snapshot_roundtrip_preserves_adaptive_parking_window() {
+    let sim = sim_with_old_arrivals(
+        AdaptiveParking::new().with_window_ticks(36_000),
+        BuiltinReposition::Adaptive,
+        StopId(1),
+        StopId(0),
+    );
+    let detector = sim.world().resource::<TrafficDetector>().unwrap();
+    assert_eq!(detector.current_mode(), TrafficMode::DownPeak);
+    assert_parks_at_top_after_restore(sim);
+}
+
+#[test]
+fn snapshot_roundtrip_preserves_adaptive_parking_home() {
+    let sim = sim_with_old_arrivals(
+        AdaptiveParking::new()
+            .with_home(1)
+            .with_window_ticks(36_000),
+        BuiltinReposition::Adaptive,
+        StopId(0),
+        StopId(1),
+    );
+    let detector = sim.world().resource::<TrafficDetector>().unwrap();
+    assert_eq!(detector.current_mode(), TrafficMode::UpPeak);
+    assert_parks_at_top_after_restore(sim);
+}
+
+/// Snapshots that do not have the `reposition_config` field load, and
+/// the strategy gets its default home stop.
+#[test]
+fn snapshot_without_reposition_config_restores_defaults() {
+    let sim = sim_with_old_arrivals(
+        ReturnToLobby::with_home(1),
+        BuiltinReposition::ReturnToLobby,
+        StopId(0),
+        StopId(1),
+    );
+    let ron_str = ron::to_string(&sim.snapshot()).unwrap();
+    let (before_field, _) = ron_str.split_once(",reposition_config:").unwrap();
+
+    let mut restored = restore_from_ron(&format!("{before_field})"));
+
+    assert!(restored.drain_events().is_empty());
+    assert_eq!(parking_position(restored), 0.0);
+}
+
+/// Settings that the strategy refuses, such as a window of zero, leave
+/// the defaults in place and tell the host.
+#[test]
+fn snapshot_with_invalid_reposition_config_reports_and_uses_defaults() {
+    let sim = SimulationBuilder::demo()
+        .reposition(
+            AdaptiveParking::new()
+                .with_home(1)
+                .with_window_ticks(36_000),
+            BuiltinReposition::Adaptive,
+        )
+        .build()
+        .unwrap();
+    let mut snap = sim.snapshot();
+    let config = snap.reposition_config.get_mut(&GroupId(0)).unwrap();
+    assert!(config.contains("36000"));
+    *config = config.replace("36000", "0");
+
+    let mut restored = snap.restore(RestoreOptions::default()).unwrap();
+
+    let events = restored.drain_events();
+    let [Event::RepositionConfigNotRestored { group, reason }] = events.as_slice() else {
+        panic!("expected one RepositionConfigNotRestored event, got {events:?}");
+    };
+    assert_eq!(*group, GroupId(0));
+    assert!(reason.contains("window_ticks must be positive"), "{reason}");
+
+    let defaults = SimulationBuilder::demo()
+        .reposition(AdaptiveParking::new(), BuiltinReposition::Adaptive)
+        .build()
+        .unwrap();
+    assert_eq!(
+        restored.snapshot().reposition_config,
+        defaults.snapshot().reposition_config
     );
 }

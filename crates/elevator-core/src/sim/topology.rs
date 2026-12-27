@@ -832,7 +832,6 @@ impl Simulation {
         }
 
         let old_group_id = self.groups[old_group_idx].id();
-        let new_group_id = self.groups[new_group_idx].id();
 
         self.groups[old_group_idx].lines_mut()[old_line_idx].remove_elevator(elevator);
         self.groups[new_group_idx].lines_mut()[new_line_idx].add_elevator(elevator);
@@ -857,7 +856,6 @@ impl Simulation {
 
         self.mark_topo_dirty();
 
-        let _ = new_group_id; // reserved for symmetric notify_added once the trait gains one
         self.events.emit(Event::ElevatorReassigned {
             elevator,
             old_line,
