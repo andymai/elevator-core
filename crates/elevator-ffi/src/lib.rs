@@ -3930,8 +3930,8 @@ pub unsafe extern "C" fn ev_sim_set_rider_route_shortest(
     })
 }
 
-/// Give a `Resident` rider a single-leg route via `group_id`,
-/// transitioning them back to `Waiting`. The route's first leg origin
+/// Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
+/// A `Resident` rider goes back to `Waiting`. The route's first leg origin
 /// must match the rider's current stop.
 ///
 /// # Safety
@@ -3977,9 +3977,9 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_direct(
     })
 }
 
-/// Give a `Resident` rider a multi-leg route to `to_stop` built from
-/// `shortest_route(rider's current_stop → to_stop)`, transitioning them
-/// back to `Waiting`.
+/// Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop` built
+/// from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
+/// goes back to `Waiting`.
 ///
 /// Returns `EvStatus_NotFound` if the rider has no current stop or
 /// no route exists.
@@ -8211,10 +8211,23 @@ mod tests {
         // f64s straight from core, so any drift would be a copy-paste bug.
         assert_eq!(params.max_speed.to_bits(), core.max_speed.value().to_bits());
         assert_eq!(
+            params.acceleration.to_bits(),
+            core.acceleration.value().to_bits(),
+        );
+        assert_eq!(
+            params.deceleration.to_bits(),
+            core.deceleration.value().to_bits(),
+        );
+        assert_eq!(
             params.weight_capacity.to_bits(),
             core.weight_capacity.value().to_bits(),
         );
         assert_eq!(params.door_transition_ticks, core.door_transition_ticks);
+        assert_eq!(params.door_open_ticks, core.door_open_ticks);
+        assert_eq!(
+            params.inspection_speed_factor.to_bits(),
+            core.inspection_speed_factor.to_bits(),
+        );
         // Default bypass thresholds are None → encoded as NaN.
         assert!(params.bypass_load_up_pct.is_nan());
         assert!(params.bypass_load_down_pct.is_nan());
@@ -8408,7 +8421,9 @@ mod tests {
             )
         };
         assert_eq!(status, EvStatus::Ok);
-        assert_ne!(elevator, 0);
+        let car = entity_from_u64(elevator).expect("a new car has an id");
+        let world = unsafe { &*handle }.sim.world();
+        assert_eq!(world.elevator(car).unwrap().restricted_stops().len(), 1);
         unsafe { ev_sim_destroy(handle) };
     }
 
@@ -8467,9 +8482,8 @@ mod tests {
                 &raw mut needed,
             )
         };
-        // Either Ok (route empty / fits) or InvalidArg (route too big),
-        // never NotFound for two stops on the same default-config line.
-        assert_ne!(probe, EvStatus::NotFound);
+        // A route has at least two stops, so it never fits in zero slots.
+        assert_eq!(probe, EvStatus::InvalidArg);
         assert!(needed >= 2, "route should have >= 2 stops");
 
         // Round 2 with a real buffer.
@@ -8495,7 +8509,7 @@ mod tests {
     }
 
     #[test]
-    fn shortest_route_unknown_stops_reports_not_found_or_invalid() {
+    fn shortest_route_rejects_the_zero_id() {
         let handle = create_test_handle();
         // Sentinel `0` is invalid → InvalidArg.
         let mut written: u32 = 0;
@@ -9111,23 +9125,45 @@ mod tests {
     }
 
     #[test]
-    fn reroute_rider_shortest_rejects_waiting_phase() {
-        // reroute_rider requires Resident phase. A freshly-spawned rider
-        // is in Waiting, so the call must fail with InvalidArg (the
-        // wrong-phase error mapped through mode_error_status).
+    fn reroute_rider_shortest_accepts_only_a_waiting_or_resident_rider() {
         let handle = create_test_handle();
         let (origin, dest) = stop_entities(handle);
+        let middle = unsafe { ev_sim_stop_entity(handle, 1) };
 
         let mut rider: u64 = 0;
         assert_eq!(
             unsafe { ev_sim_spawn_rider(handle, origin, dest, 75.0, &raw mut rider) },
             EvStatus::Ok,
         );
-        let status = unsafe { ev_sim_reroute_rider_shortest(handle, rider, origin) };
-        assert_ne!(
-            status,
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_shortest(handle, rider, middle) },
             EvStatus::Ok,
-            "reroute on Waiting rider should fail; got Ok",
+            "a Waiting rider can change the destination",
+        );
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_shortest(handle, rider, origin) },
+            EvStatus::NotFound,
+            "no route leads from a stop to itself",
+        );
+
+        let id = entity_from_u64(rider).expect("a new rider has an id");
+        let is_boarding = || {
+            matches!(
+                unsafe { &*handle }.sim.world().rider(id).unwrap().phase(),
+                elevator_core::components::RiderPhase::Boarding(_)
+            )
+        };
+        for _ in 0..1_000 {
+            if is_boarding() {
+                break;
+            }
+            assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+        }
+        assert!(is_boarding(), "the rider must board");
+        assert_eq!(
+            unsafe { ev_sim_reroute_rider_direct(handle, rider, origin, dest, 0) },
+            EvStatus::InvalidArg,
+            "a rider in a car has the wrong phase",
         );
         unsafe { ev_sim_destroy(handle) };
     }

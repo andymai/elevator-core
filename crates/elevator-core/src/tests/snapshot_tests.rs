@@ -792,32 +792,6 @@ fn snapshot_bytes_rejects_mid_tick() {
     assert!(matches!(result, Err(SimError::MidTickSnapshot)));
 }
 
-/// Snapshot bytes are stable within a process. The actual cross-process
-/// determinism guarantee comes from the `BTreeMap` key-sort invariant
-/// applied to `stop_lookup`, `extensions`, and `metric_tags` (#254) —
-/// `HashMap`'s `RandomState` seed is fixed per-process, so this in-process
-/// test would pass even with the old `HashMap` code. The cross-process
-/// property is enforced by the type choice rather than a runtime test.
-#[test]
-fn snapshot_bytes_are_stable_in_process() {
-    let config = helpers::default_config();
-    let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
-    let stop0 = sim.stop_entity(StopId(0)).unwrap();
-    sim.tag_entity(stop0, "zone:lobby").unwrap();
-    sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
-    sim.spawn_rider(StopId(1), StopId(0), 60.0).unwrap();
-    for _ in 0..10 {
-        sim.step();
-    }
-
-    let bytes1 = sim.snapshot_bytes().unwrap();
-    let bytes2 = sim.snapshot_bytes().unwrap();
-    assert_eq!(
-        bytes1, bytes2,
-        "two snapshots of the same sim must be byte-identical"
-    );
-}
-
 // ── Dispatch-config round-trip (regression for silent weight reset) ──
 
 /// Pre-fix, `BuiltinStrategy::instantiate()` always called `::new()`
@@ -1001,48 +975,60 @@ fn destination_tuned_config_survives_snapshot_round_trip() {
 // We exercise both the postcard binary path (`snapshot_bytes`) and the
 // RON text path (used by snapshot tests, debugging, and external tools).
 
-/// Build a fixture sim with riders in a mix of lifecycle phases.
+/// Build a fixture sim with a tagged stop and riders in a mix of lifecycle
+/// phases.
 ///
 /// The harder the snapshot is to round-trip, the more likely a future
 /// regression surfaces here rather than in production. Diversifying the
 /// rider phases exercises the most variant-rich field of the snapshot.
 fn diverse_phase_sim() -> crate::sim::Simulation {
+    fn step_until(
+        sim: &mut crate::sim::Simulation,
+        rider: crate::entity::RiderId,
+        reached: impl Fn(RiderPhase) -> bool,
+    ) {
+        for _ in 0..2_000 {
+            if reached(sim.world().rider(rider.entity()).unwrap().phase) {
+                return;
+            }
+            sim.step();
+        }
+        panic!("the rider did not reach the phase in 2 000 ticks");
+    }
+
     let config = helpers::default_config();
     let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
+    let lobby = sim.stop_entity(StopId(0)).unwrap();
+    sim.tag_entity(lobby, "zone:lobby").unwrap();
 
-    // r1 will run all the way to Arrived, then settle as Resident.
-    let r1 = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
-    // r2 will be aboard / mid-ride at snapshot time.
-    let _r2 = sim.spawn_rider(StopId(0), StopId(2), 80.0).unwrap();
-    // r3 spawns later so it's still Waiting.
-    for _ in 0..200 {
-        sim.step();
-        if matches!(
-            sim.world().rider(r1.entity()).map(|r| r.phase),
-            Some(RiderPhase::Arrived)
-        ) {
-            break;
-        }
-    }
-    if matches!(
-        sim.world().rider(r1.entity()).map(|r| r.phase),
-        Some(RiderPhase::Arrived)
-    ) {
-        sim.settle_rider(r1).unwrap();
-    }
-    let _r3 = sim.spawn_rider(StopId(1), StopId(2), 65.0).unwrap();
-    // Step a couple more ticks so r2/r3 land in interesting phases
-    // (Boarding/Riding/Waiting) and the metric counters have non-zero
-    // values.
+    let resident = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    step_until(&mut sim, resident, |phase| phase == RiderPhase::Arrived);
+    sim.settle_rider(resident).unwrap();
+
+    let riding = sim.spawn_rider(StopId(0), StopId(2), 80.0).unwrap();
+    step_until(&mut sim, riding, |phase| {
+        matches!(phase, RiderPhase::Riding(_))
+    });
+
+    let waiting = sim.spawn_rider(StopId(1), StopId(2), 65.0).unwrap();
     for _ in 0..3 {
         sim.step();
     }
+
+    let phase_of = |rider: crate::entity::RiderId| sim.world().rider(rider.entity()).unwrap().phase;
+    assert_eq!(phase_of(resident), RiderPhase::Resident);
+    assert!(matches!(phase_of(riding), RiderPhase::Riding(_)));
+    assert_eq!(phase_of(waiting), RiderPhase::Waiting);
     sim
 }
 
 /// Two consecutive `snapshot_bytes()` calls on the same simulation must
 /// produce identical bytes. If they don't, something in the snapshot
 /// pipeline is reading a non-deterministic source.
+///
+/// This does not show stability between processes, because each process
+/// hashes with its own seed. The `BTreeMap` key order of `stop_lookup`,
+/// `extensions`, and `metric_tags` gives that property.
 #[test]
 fn snapshot_bytes_serialization_is_deterministic() {
     let sim = diverse_phase_sim();

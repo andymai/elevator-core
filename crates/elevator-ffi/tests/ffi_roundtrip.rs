@@ -38,8 +38,7 @@ fn last_error_str() -> Option<String> {
 static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Write a minimal RON config to a temp file and return its path. The
-/// file lives on disk for the duration of the test process; the OS
-/// reclaims it on exit.
+/// caller removes the file.
 fn write_minimal_ron() -> std::path::PathBuf {
     let ron = r#"SimConfig(
         schema_version: 1,
@@ -64,10 +63,8 @@ fn write_minimal_ron() -> std::path::PathBuf {
         ),
     )"#;
     // Use a per-test tempfile so parallel-test runs don't race each
-    // other. CARGO_TARGET_TMPDIR is set by cargo for integration
-    // tests; fall back to /tmp if not present (shouldn't happen).
-    let dir = std::env::var("CARGO_TARGET_TMPDIR").unwrap_or_else(|_| "/tmp".into());
-    let path = std::path::PathBuf::from(dir).join(format!(
+    // other.
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
         "ffi_roundtrip_{}_{}.ron",
         std::process::id(),
         TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
@@ -80,6 +77,7 @@ fn build_sim() -> *mut EvSim {
     let path = write_minimal_ron();
     let cpath = CString::new(path.to_str().expect("utf-8 path")).unwrap();
     let sim = unsafe { ev_sim_create(cpath.as_ptr()) };
+    std::fs::remove_file(&path).expect("remove temp ron");
     assert!(
         !sim.is_null(),
         "failed to build sim: {:?}",

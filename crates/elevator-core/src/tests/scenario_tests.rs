@@ -451,9 +451,6 @@ fn scenario_runner_sorts_out_of_order_spawns() {
         2,
         "both spawns should have happened by tick 10"
     );
-
-    let _ = Weight::from(70.0); // suppress unused-import warning
-    let _: Option<Event> = None;
 }
 
 #[test]

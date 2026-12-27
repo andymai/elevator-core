@@ -281,11 +281,7 @@ fn loading_respects_assignment_other_car_skips() {
 }
 
 #[test]
-fn unassigned_manual_board_riders_still_work() {
-    // A rider without a Route has no destination known at hall-call time,
-    // so DCS must not assign them. The existing manual-board behaviour
-    // (attach rider via `build_rider` with no destination) must
-    // be preserved.
+fn rider_without_a_route_gets_no_assigned_car() {
     let mut sim = Simulation::new(&single_car_config(), DestinationDispatch::new()).unwrap();
     for g in sim.groups_mut() {
         g.set_hall_call_mode(crate::dispatch::HallCallMode::Destination);
@@ -293,22 +289,22 @@ fn unassigned_manual_board_riders_still_work() {
     sim.world_mut()
         .register_ext::<AssignedCar>(ASSIGNED_CAR_KEY);
 
-    // Standard spawn: has a Route → DCS should assign.
     let routed = sim.spawn_rider(StopId(0), StopId(2), 75.0).unwrap();
+    let routeless = sim.spawn_rider(StopId(1), StopId(2), 75.0).unwrap();
+    sim.world_mut().routes.remove(routeless.entity());
 
-    // Manual rider: set up a rider at stop 0 without a Route. We do this by
-    // spawning and then removing the Route component via world mutation
-    // below — easiest here is just to check that a routed rider gets an
-    // assignment while we reuse the sim.
     sim.step();
     assert!(
         sim.world().ext::<AssignedCar>(routed.entity()).is_some(),
         "routed rider should be assigned"
     );
 
-    // Run to completion.
     for _ in 0..2000 {
-        sim.step();
+        assert_eq!(
+            sim.world().ext::<AssignedCar>(routeless.entity()),
+            None,
+            "a rider without a route has no destination to assign"
+        );
         if sim
             .world()
             .rider(routed.entity())
@@ -316,6 +312,7 @@ fn unassigned_manual_board_riders_still_work() {
         {
             break;
         }
+        sim.step();
     }
     assert!(
         sim.world()
@@ -546,15 +543,23 @@ fn remove_assigned_car_clears_sticky_and_lets_other_car_deliver() {
 }
 
 #[test]
-fn loading_ignores_dangling_assignment_to_dead_car() {
-    // Defense-in-depth: even if cleanup misses an assignment, loading
-    // must not strand the rider behind a dead reference. Forge a sticky
-    // assignment pointing at a despawned EntityId and verify the live
-    // car still picks the rider up.
+fn dispatch_replaces_a_dangling_assignment_to_a_dead_car() {
     let mut sim = Simulation::new(&single_car_config(), DestinationDispatch::new()).unwrap();
     for g in sim.groups_mut() {
         g.set_hall_call_mode(crate::dispatch::HallCallMode::Destination);
     }
+    deliver_despite_an_assignment_to_a_dead_car(sim);
+}
+
+#[test]
+fn loading_ignores_a_dangling_assignment_to_a_dead_car() {
+    // Scan never removes an `AssignedCar`, so only the check in the loading
+    // phase can let the live car take the rider.
+    let sim = Simulation::new(&single_car_config(), ScanDispatch::new()).unwrap();
+    deliver_despite_an_assignment_to_a_dead_car(sim);
+}
+
+fn deliver_despite_an_assignment_to_a_dead_car(mut sim: Simulation) {
     sim.world_mut()
         .register_ext::<AssignedCar>(ASSIGNED_CAR_KEY);
 
@@ -567,10 +572,6 @@ fn loading_ignores_dangling_assignment_to_dead_car() {
     sim.world_mut()
         .insert_ext(rid.entity(), AssignedCar(dead_id), ASSIGNED_CAR_KEY);
 
-    // Step. The dangling AssignedCar exercises BOTH defense layers:
-    // DCS pre_dispatch (layer 2) detects target is dead, drops the
-    // extension, and re-assigns to the live car. Loading's liveness
-    // check (layer 3) is the fallback if cleanup is missed entirely.
     for _ in 0..10_000 {
         sim.step();
         if sim

@@ -66,3 +66,15 @@ fn sum_does_not_exceed_total_waiting() {
     assert_eq!(up, 8);
     assert_eq!(down, 0);
 }
+
+#[test]
+fn a_rider_without_a_route_counts_for_no_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let ground = sim.stop_entity(StopId(0)).unwrap();
+    sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    let routeless = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.world_mut().routes.remove(routeless.entity());
+
+    assert_eq!(sim.waiting_count_at(ground), 2);
+    assert_eq!(sim.waiting_direction_counts_at(ground), (1, 0));
+}
