@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -275,7 +275,7 @@ sim.unpin_assignment(er, CallDirection::Up);
 <tr><td><code>sim.assigned_car(stop, direction)</code></td><td>DCS-style “your elevator will be car B” indicator (first entry at multi-line stops)</td></tr>
 <tr><td><code>sim.assigned_cars_by_line(stop, direction)</code></td><td>Full <code>(line, car)</code> list at a stop; one entry per line with a committed car</td></tr>
 <tr><td><code>sim.waiting_counts_by_line_at(stop)</code></td><td>Waiting-rider count per line; splits the queue for multi-line rendering</td></tr>
-<tr><td><code>sim.eta_for_call(stop, direction)</code></td><td>Countdown timer for hall displays</td></tr>
+<tr><td><code>sim.eta_for_call(stop, direction)</code></td><td>Ticks until the assigned car arrives – use for hall-display countdowns</td></tr>
 </tbody>
 </table>
 </div>

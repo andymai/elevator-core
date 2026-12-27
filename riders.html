@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -293,7 +293,7 @@ let abandoned: Vec&lt;EntityId&gt; = sim.abandoned_at(stop_entity).collect();
 </span><span class="boring">}</span></code></pre>
 <p>These are more readable than querying <code>sim.world().elevator(id).is_some()</code> and are the preferred pattern in game code.</p>
 <h2 id="lifecycle-methods"><a class="header" href="#lifecycle-methods">Lifecycle methods</a></h2>
-<p>Three methods manage rider state transitions after arrival or abandonment:</p>
+<p>These methods manage rider state transitions after arrival or abandonment:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -302,6 +302,7 @@ let abandoned: Vec&lt;EntityId&gt; = sim.abandoned_at(stop_entity).collect();
 <tbody>
 <tr><td><code>sim.settle_rider(id)</code></td><td>Transitions an <code>Arrived</code> or <code>Abandoned</code> rider to <code>Resident</code> at their current stop</td></tr>
 <tr><td><code>sim.reroute(id, route)</code></td><td>Replaces a <code>Waiting</code> or <code>Resident</code> rider’s route (Resident -&gt; Waiting transition included)</td></tr>
+<tr><td><code>sim.reroute_to(id, stop)</code></td><td>Same as <code>reroute</code>, but the simulation picks the route to <code>stop</code></td></tr>
 <tr><td><code>sim.despawn_rider(id)</code></td><td>Removes the rider entity and updates all indexes</td></tr>
 </tbody>
 </table>

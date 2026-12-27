@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -200,6 +200,9 @@ shape than they wrote.</p>
 <li><code>Simulation::new</code> rejects <code>schema_version: 0</code> with an <code>InvalidConfig</code>
 error pointing at this page, so the operator audits the field
 defaults rather than running a silent migration.</li>
+<li><code>Simulation::new</code> also rejects every other version below
+<code>CURRENT_CONFIG_SCHEMA_VERSION</code>. The operator applies the
+<a href="#migrations">migrations</a> and updates <code>schema_version</code>.</li>
 <li>A config with <code>schema_version &gt; CURRENT_CONFIG_SCHEMA_VERSION</code> is
 rejected as forward-incompatible; the operator must upgrade
 <code>elevator-core</code> or downgrade the config.</li>

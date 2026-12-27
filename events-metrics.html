@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -336,7 +336,7 @@ println!("Total distance:    {:.1} units", m.total_distance());
 <tr><td><code>throughput()</code></td><td>Riders delivered in the current throughput window (default: 3600 ticks)</td></tr>
 <tr><td><code>total_delivered()</code></td><td>Cumulative riders successfully delivered</td></tr>
 <tr><td><code>total_spawned()</code></td><td>Cumulative riders spawned</td></tr>
-<tr><td><code>total_abandoned()</code></td><td>Cumulative riders who gave up waiting</td></tr>
+<tr><td><code>total_abandoned()</code></td><td>Cumulative riders who gave up waiting. A resident whose stop closes is not counted, because its trip already ended</td></tr>
 <tr><td><code>abandonment_rate()</code></td><td><code>total_abandoned / total_spawned</code> (0.0 to 1.0)</td></tr>
 <tr><td><code>total_settled()</code></td><td>Cumulative riders settled as residents</td></tr>
 <tr><td><code>total_rerouted()</code></td><td>Cumulative riders rerouted from resident phase</td></tr>

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -474,7 +474,7 @@ fn custom_strategy_assigns_nearest_car() {
 <li>Avoid iterating <code>HashMap&lt;EntityId, _&gt;</code> in the hot path – order is nondeterministic. Use <code>BTreeMap</code> or sort keys before iteration.</li>
 </ul>
 <h2 id="putting-it-together-a-runnable-example"><a class="header" href="#putting-it-together-a-runnable-example">Putting it together: a runnable example</a></h2>
-<p>See <a href="https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs"><code>examples/custom_dispatch.rs</code></a> in the repository – a complete file implementing a round-robin strategy with all three trait methods, ready to <code>cargo run --example custom_dispatch</code>.</p>
+<p>See <a href="https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs"><code>examples/custom_dispatch.rs</code></a> in the repository – a complete file that you can run with <code>cargo run --example custom_dispatch</code>. Its strategy ranks stops by distance and keeps state for each car. It implements <code>pre_dispatch</code>, <code>prepare_car</code>, <code>rank</code>, and <code>notify_removed</code>. The example also presses a hall button from code and pins a car to that call.</p>
 <h2 id="next-steps"><a class="header" href="#next-steps">Next steps</a></h2>
 <ul>
 <li><a href="extensions.html">Extensions</a> – attach per-rider / per-elevator data (VIP tags, priority, preferences) that your strategy can consult via <code>world.get_ext::&lt;T&gt;(id)</code>.</li>

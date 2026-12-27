@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -235,13 +235,13 @@
 <tr><th>Variant</th><th>When it occurs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>NoRoute { origin, destination, .. }</code></td><td>No group serves both origin and destination stops</td></tr>
-<tr><td><code>AmbiguousRoute { origin, destination, groups }</code></td><td>Multiple groups serve both stops – caller must specify which</td></tr>
+<tr><td><code>NoRoute { origin, destination, .. }</code></td><td>No line serves both origin and destination stops, or one of the stops is disabled</td></tr>
+<tr><td><code>AmbiguousRoute { origin, destination, groups }</code></td><td>Multiple groups have a line that serves both stops – caller must specify which</td></tr>
 <tr><td><code>RouteOriginMismatch { expected_origin, route_origin }</code></td><td>A route’s origin does not match the rider’s current position</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>NoRoute</code> and <code>AmbiguousRoute</code> are returned by <code>spawn_rider()</code> and <code>build_rider()</code>. In multi-group buildings, use <code>build_rider()</code> with an explicit group to resolve ambiguity.</p>
+<p><code>spawn_rider()</code> returns <code>NoRoute</code> and <code>AmbiguousRoute</code>. <code>build_rider()</code> and <code>reroute_to()</code> look for a route with transfers first, and return these errors only when no such route exists. In multi-group buildings, use <code>build_rider()</code> with an explicit group to resolve ambiguity.</p>
 <h3 id="topology-errors"><a class="header" href="#topology-errors">Topology errors</a></h3>
 <div class="table-wrapper">
 <table>

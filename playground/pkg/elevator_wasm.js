@@ -1327,12 +1327,18 @@ export class WasmSim {
         return ret;
     }
     /**
-     * Replace a rider's destination with `new_destination`. Re-routes
-     * in-flight riders to head to the new stop after their current leg.
+     * Send a waiting or resident rider to `new_destination`.
+     *
+     * The rider keeps its current dispatch group when a line of that
+     * group serves both the rider's stop and the new destination.
+     * Otherwise the route is picked as for a new rider, and it can have
+     * more than one leg.
      *
      * # Errors
      *
-     * Returns a JS error if the rider or destination does not exist.
+     * Returns a JS error if the rider does not exist, is not waiting or
+     * resident, is already at the destination, or no route to the
+     * destination exists. A route uses no disabled stop.
      * @param {bigint} rider_ref
      * @param {bigint} new_destination_ref
      * @returns {WasmVoidResult}
@@ -1967,7 +1973,7 @@ export class WasmSim {
      * # Errors
      *
      * Returns a JS error if either stop does not exist, the origin
-     * equals the destination, or no group serves both stops.
+     * equals the destination, or no route over enabled stops exists.
      * @param {bigint} origin_ref
      * @param {bigint} destination_ref
      * @param {number} weight

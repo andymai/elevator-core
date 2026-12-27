@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -197,7 +197,7 @@
 <p><strong>Read state out, inject input in.</strong></p>
 <ul>
 <li><strong>Read state:</strong> <code>sim.world()</code> returns a <code>World</code> you can query via <code>query::&lt;(EntityId, &amp;Rider, &amp;Position)&gt;()</code> for rendering, or via typed accessors (<code>world.elevator(id)</code>, <code>world.stop_position(id)</code>).</li>
-<li><strong>Inject input:</strong> <code>sim.spawn_rider(origin, dest, weight)</code>, <code>sim.push_destination(elev, stop)</code>, <code>sim.abort_movement(elev)</code>, <code>sim.reroute(rider, new_dest)</code>, <code>sim.set_service_mode(elev, mode)</code>.</li>
+<li><strong>Inject input:</strong> <code>sim.spawn_rider(origin, dest, weight)</code>, <code>sim.push_destination(elev, stop)</code>, <code>sim.abort_movement(elev)</code>, <code>sim.reroute_to(rider, new_dest)</code>, <code>sim.set_service_mode(elev, mode)</code>.</li>
 <li><strong>Change-event hook:</strong> <code>sim.drain_events()</code> returns every event emitted during the last tick. Route them into toasts, particles, SFX, analytics.</li>
 </ul>
 </li>

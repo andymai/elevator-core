@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -1011,7 +1011,7 @@ let abandoned: Vec&lt;EntityId&gt; = sim.abandoned_at(stop_entity).collect();
 </span><span class="boring">}</span></code></pre>
 <p>These are more readable than querying <code>sim.world().elevator(id).is_some()</code> and are the preferred pattern in game code.</p>
 <h2 id="lifecycle-methods"><a class="header" href="#lifecycle-methods">Lifecycle methods</a></h2>
-<p>Three methods manage rider state transitions after arrival or abandonment:</p>
+<p>These methods manage rider state transitions after arrival or abandonment:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -1020,6 +1020,7 @@ let abandoned: Vec&lt;EntityId&gt; = sim.abandoned_at(stop_entity).collect();
 <tbody>
 <tr><td><code>sim.settle_rider(id)</code></td><td>Transitions an <code>Arrived</code> or <code>Abandoned</code> rider to <code>Resident</code> at their current stop</td></tr>
 <tr><td><code>sim.reroute(id, route)</code></td><td>Replaces a <code>Waiting</code> or <code>Resident</code> rider’s route (Resident -&gt; Waiting transition included)</td></tr>
+<tr><td><code>sim.reroute_to(id, stop)</code></td><td>Same as <code>reroute</code>, but the simulation picks the route to <code>stop</code></td></tr>
 <tr><td><code>sim.despawn_rider(id)</code></td><td>Removes the rider entity and updates all indexes</td></tr>
 </tbody>
 </table>
@@ -1144,7 +1145,7 @@ sim.unpin_assignment(er, CallDirection::Up);
 <tr><td><code>sim.assigned_car(stop, direction)</code></td><td>DCS-style “your elevator will be car B” indicator (first entry at multi-line stops)</td></tr>
 <tr><td><code>sim.assigned_cars_by_line(stop, direction)</code></td><td>Full <code>(line, car)</code> list at a stop; one entry per line with a committed car</td></tr>
 <tr><td><code>sim.waiting_counts_by_line_at(stop)</code></td><td>Waiting-rider count per line; splits the queue for multi-line rendering</td></tr>
-<tr><td><code>sim.eta_for_call(stop, direction)</code></td><td>Countdown timer for hall displays</td></tr>
+<tr><td><code>sim.eta_for_call(stop, direction)</code></td><td>Ticks until the assigned car arrives – use for hall-display countdowns</td></tr>
 </tbody>
 </table>
 </div>
@@ -1616,9 +1617,11 @@ let rider = sim.build_rider(StopId(0), StopId(1))
     .unwrap();
 <span class="boring">}</span></code></pre>
 <h2 id="managing-arrived-riders"><a class="header" href="#managing-arrived-riders">Managing arrived riders</a></h2>
-<p>Once a rider reaches <code>Arrived</code> or <code>Abandoned</code>, the simulation stops managing them. Caller code decides what happens next using three methods:</p>
+<p>Once a rider reaches <code>Arrived</code> or <code>Abandoned</code>, the simulation stops managing them. Caller code decides what happens next using these methods:</p>
 <p><strong><code>sim.settle_rider(id)</code></strong> – transitions an <code>Arrived</code> or <code>Abandoned</code> rider to <code>Resident</code>. Residents are parked at a stop, tracked by the population index, and invisible to dispatch. Use this for occupants who live or work on a floor between elevator trips: a tenant in their office, a hotel guest in their room, a patient on a ward.</p>
 <p><strong><code>sim.reroute(id, route)</code></strong> – replaces the rider’s route. Dispatches on phase: a <code>Waiting</code> rider gets the new route in place; a <code>Resident</code> rider is transitioned back to <code>Waiting</code> and the route is set. Use this for mid-wait plan changes (Waiting riders) or for settled occupants who have a new destination – a tenant heading to lunch, a guest checking out (Resident riders).</p>
+<p><strong><code>sim.reroute_to(id, stop)</code></strong> – the same as <code>reroute</code>, but the simulation picks the route. The rider keeps its dispatch group when a line of that group serves both stops. Otherwise the route is picked as for a new rider. The call fails, and the rider keeps its route, when the rider is already at the stop or when no route over enabled stops exists.</p>
+<p>After a reroute, the rider waits on the hall call of the new trip. Under <code>DestinationDispatch</code> it also leaves the car of the old trip and gets a new one.</p>
 <p><strong><code>sim.despawn_rider(id)</code></strong> – removes the rider from the simulation entirely. Always use this instead of <code>world.despawn()</code> directly – it keeps the stop index consistent.</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -2047,7 +2050,7 @@ println!("Total distance:    {:.1} units", m.total_distance());
 <tr><td><code>throughput()</code></td><td>Riders delivered in the current throughput window (default: 3600 ticks)</td></tr>
 <tr><td><code>total_delivered()</code></td><td>Cumulative riders successfully delivered</td></tr>
 <tr><td><code>total_spawned()</code></td><td>Cumulative riders spawned</td></tr>
-<tr><td><code>total_abandoned()</code></td><td>Cumulative riders who gave up waiting</td></tr>
+<tr><td><code>total_abandoned()</code></td><td>Cumulative riders who gave up waiting. A resident whose stop closes is not counted, because its trip already ended</td></tr>
 <tr><td><code>abandonment_rate()</code></td><td><code>total_abandoned / total_spawned</code> (0.0 to 1.0)</td></tr>
 <tr><td><code>total_settled()</code></td><td>Cumulative riders settled as residents</td></tr>
 <tr><td><code>total_rerouted()</code></td><td>Cumulative riders rerouted from resident phase</td></tr>
@@ -2207,13 +2210,13 @@ println!("Avg wait: {avg_wait_seconds:.1}s");
 <tr><th>Variant</th><th>When it occurs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>NoRoute { origin, destination, .. }</code></td><td>No group serves both origin and destination stops</td></tr>
-<tr><td><code>AmbiguousRoute { origin, destination, groups }</code></td><td>Multiple groups serve both stops – caller must specify which</td></tr>
+<tr><td><code>NoRoute { origin, destination, .. }</code></td><td>No line serves both origin and destination stops, or one of the stops is disabled</td></tr>
+<tr><td><code>AmbiguousRoute { origin, destination, groups }</code></td><td>Multiple groups have a line that serves both stops – caller must specify which</td></tr>
 <tr><td><code>RouteOriginMismatch { expected_origin, route_origin }</code></td><td>A route’s origin does not match the rider’s current position</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>NoRoute</code> and <code>AmbiguousRoute</code> are returned by <code>spawn_rider()</code> and <code>build_rider()</code>. In multi-group buildings, use <code>build_rider()</code> with an explicit group to resolve ambiguity.</p>
+<p><code>spawn_rider()</code> returns <code>NoRoute</code> and <code>AmbiguousRoute</code>. <code>build_rider()</code> and <code>reroute_to()</code> look for a route with transfers first, and return these errors only when no such route exists. In multi-group buildings, use <code>build_rider()</code> with an explicit group to resolve ambiguity.</p>
 <h3 id="topology-errors"><a class="header" href="#topology-errors">Topology errors</a></h3>
 <div class="table-wrapper">
 <table>
@@ -2668,7 +2671,7 @@ fn custom_strategy_assigns_nearest_car() {
 <li>Avoid iterating <code>HashMap&lt;EntityId, _&gt;</code> in the hot path – order is nondeterministic. Use <code>BTreeMap</code> or sort keys before iteration.</li>
 </ul>
 <h2 id="putting-it-together-a-runnable-example"><a class="header" href="#putting-it-together-a-runnable-example">Putting it together: a runnable example</a></h2>
-<p>See <a href="https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs"><code>examples/custom_dispatch.rs</code></a> in the repository – a complete file implementing a round-robin strategy with all three trait methods, ready to <code>cargo run --example custom_dispatch</code>.</p>
+<p>See <a href="https://github.com/andymai/elevator-core/blob/main/crates/elevator-core/examples/custom_dispatch.rs"><code>examples/custom_dispatch.rs</code></a> in the repository – a complete file that you can run with <code>cargo run --example custom_dispatch</code>. Its strategy ranks stops by distance and keeps state for each car. It implements <code>pre_dispatch</code>, <code>prepare_car</code>, <code>rank</code>, and <code>notify_removed</code>. The example also presses a hall button from code and pins a car to that call.</p>
 <h2 id="next-steps-14"><a class="header" href="#next-steps-14">Next steps</a></h2>
 <ul>
 <li><a href="#extensions">Extensions</a> – attach per-rider / per-elevator data (VIP tags, priority, preferences) that your strategy can consult via <code>world.get_ext::&lt;T&gt;(id)</code>.</li>
@@ -3873,6 +3876,9 @@ shape than they wrote.</p>
 <li><code>Simulation::new</code> rejects <code>schema_version: 0</code> with an <code>InvalidConfig</code>
 error pointing at this page, so the operator audits the field
 defaults rather than running a silent migration.</li>
+<li><code>Simulation::new</code> also rejects every other version below
+<code>CURRENT_CONFIG_SCHEMA_VERSION</code>. The operator applies the
+<a href="#migrations">migrations</a> and updates <code>schema_version</code>.</li>
 <li>A config with <code>schema_version &gt; CURRENT_CONFIG_SCHEMA_VERSION</code> is
 rejected as forward-incompatible; the operator must upgrade
 <code>elevator-core</code> or downgrade the config.</li>
@@ -4123,7 +4129,7 @@ fn run(my_sim_config: SimConfig) {
 <tr><td><code>AvgWaitBelow(f64)</code></td><td>Average wait time is below the threshold (ticks)</td></tr>
 <tr><td><code>MaxWaitBelow(u64)</code></td><td>Maximum wait time is below the threshold (ticks)</td></tr>
 <tr><td><code>ThroughputAbove(u64)</code></td><td>Throughput exceeds the threshold (riders per window)</td></tr>
-<tr><td><code>AllDeliveredByTick(u64)</code></td><td>All spawned riders reach a terminal state by this tick</td></tr>
+<tr><td><code>AllDeliveredByTick(u64)</code></td><td>All spawned riders, and all residents that you reroute, reach a terminal state by this tick</td></tr>
 <tr><td><code>AbandonmentRateBelow(f64)</code></td><td>Abandonment rate is below the threshold (0.0 - 1.0)</td></tr>
 </tbody>
 </table>
@@ -4450,7 +4456,7 @@ fn print_metrics(sim: Res&lt;SimulationRes&gt;) {
 <p><strong>Read state out, inject input in.</strong></p>
 <ul>
 <li><strong>Read state:</strong> <code>sim.world()</code> returns a <code>World</code> you can query via <code>query::&lt;(EntityId, &amp;Rider, &amp;Position)&gt;()</code> for rendering, or via typed accessors (<code>world.elevator(id)</code>, <code>world.stop_position(id)</code>).</li>
-<li><strong>Inject input:</strong> <code>sim.spawn_rider(origin, dest, weight)</code>, <code>sim.push_destination(elev, stop)</code>, <code>sim.abort_movement(elev)</code>, <code>sim.reroute(rider, new_dest)</code>, <code>sim.set_service_mode(elev, mode)</code>.</li>
+<li><strong>Inject input:</strong> <code>sim.spawn_rider(origin, dest, weight)</code>, <code>sim.push_destination(elev, stop)</code>, <code>sim.abort_movement(elev)</code>, <code>sim.reroute_to(rider, new_dest)</code>, <code>sim.set_service_mode(elev, mode)</code>.</li>
 <li><strong>Change-event hook:</strong> <code>sim.drain_events()</code> returns every event emitted during the last tick. Route them into toasts, particles, SFX, analytics.</li>
 </ul>
 </li>
@@ -4982,29 +4988,30 @@ if (ev_abi_version() != EV_ABI_VERSION) {
 <tr><th>Code</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>EvStatusOk</code></td><td>Success</td></tr>
-<tr><td><code>EvStatusNullArg</code></td><td>A required pointer argument was null</td></tr>
-<tr><td><code>EvStatusInvalidUtf8</code></td><td>A C string argument was not valid UTF-8</td></tr>
-<tr><td><code>EvStatusConfigLoad</code> / <code>EvStatusConfigParse</code></td><td>Config file I/O / parse failure</td></tr>
-<tr><td><code>EvStatusBuildFailed</code></td><td><code>SimulationBuilder::build</code> returned an error</td></tr>
-<tr><td><code>EvStatusNotFound</code></td><td>Entity, group, or resource not found</td></tr>
-<tr><td><code>EvStatusInvalidArg</code></td><td>Argument structurally valid but semantically rejected</td></tr>
-<tr><td><code>EvStatusPanic</code></td><td>A Rust panic was caught at the FFI boundary</td></tr>
+<tr><td><code>EvStatus_Ok</code></td><td>Success</td></tr>
+<tr><td><code>EvStatus_NullArg</code></td><td>A required pointer argument was null</td></tr>
+<tr><td><code>EvStatus_InvalidUtf8</code></td><td>A C string argument was not valid UTF-8</td></tr>
+<tr><td><code>EvStatus_ConfigLoad</code> / <code>EvStatus_ConfigParse</code></td><td>Config file I/O / parse failure</td></tr>
+<tr><td><code>EvStatus_BuildFailed</code></td><td><code>SimulationBuilder::build</code> returned an error</td></tr>
+<tr><td><code>EvStatus_NotFound</code></td><td>Entity, group, or resource not found</td></tr>
+<tr><td><code>EvStatus_InvalidArg</code></td><td>Argument structurally valid but semantically rejected</td></tr>
+<tr><td><code>EvStatus_Panic</code></td><td>A Rust panic was caught at the FFI boundary</td></tr>
 </tbody>
 </table>
 </div>
 <p>On any non-<code>Ok</code> status, <code>ev_last_error()</code> returns a thread-local null-terminated description. The pointer is valid until the next FFI call on the same thread:</p>
 <pre><code class="language-c">EvStatus s = ev_sim_step(sim);
-if (s != EvStatusOk) {
+if (s != EvStatus_Ok) {
     fprintf(stderr, "step failed: %s\n", ev_last_error());
 }
 </code></pre>
 <h3 id="the-buffer-pattern-for-variable-length-output"><a class="header" href="#the-buffer-pattern-for-variable-length-output">The buffer pattern for variable-length output</a></h3>
 <p>C has no native dynamic arrays, so any FFI export that returns a list takes a caller-owned buffer with explicit capacity. Two-step usage: probe to size, then allocate and read:</p>
-<pre><code class="language-c">// Step 1 — probe with capacity 0 to learn the required size.
+<pre><code class="language-c">// Step 1 — probe with capacity 0 to learn the required size. The probe
+// of an existing route returns EvStatus_InvalidArg, which is expected.
 uint32_t needed = 0;
 EvStatus s = ev_sim_shortest_route(sim, from, to, NULL, 0, &amp;needed);
-if (s == EvStatusNotFound) {
+if (s == EvStatus_NotFound) {
     // No route exists.
     return;
 }
@@ -5014,14 +5021,27 @@ if (s == EvStatusNotFound) {
 uint64_t* stops = malloc(needed * sizeof(uint64_t));
 uint32_t written = 0;
 s = ev_sim_shortest_route(sim, from, to, stops, needed, &amp;written);
-assert(s == EvStatusOk &amp;&amp; written == needed);
+assert(s == EvStatus_Ok &amp;&amp; written == needed);
 
 for (uint32_t i = 0; i &lt; written; i++) {
     /* ... handle stops[i] ... */
 }
 free(stops);
 </code></pre>
-<p>The same pattern applies to <code>ev_sim_hall_calls_snapshot</code>, <code>ev_sim_car_calls_snapshot</code>, <code>ev_sim_drain_events</code>, <code>ev_sim_destination_queue</code>, the population queries (<code>ev_sim_waiting_at</code>, <code>ev_sim_residents_at</code>, <code>ev_sim_abandoned_at</code>), and <code>ev_sim_all_tags</code>.</p>
+<p>Other functions use the same two steps, but they do not all treat a small buffer in the same way:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Functions</th><th>Probe with capacity 0</th><th>Buffer too small</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ev_sim_shortest_route</code>, <code>ev_sim_hall_calls_snapshot</code>, <code>ev_sim_car_calls_snapshot</code>, <code>ev_sim_all_tags</code></td><td>Returns <code>EvStatus_InvalidArg</code> and the required size. Returns <code>EvStatus_Ok</code> if the list is empty.</td><td>Returns <code>EvStatus_InvalidArg</code> and the required size. Writes no items.</td></tr>
+<tr><td><code>ev_sim_destination_queue</code>, <code>ev_sim_waiting_at</code>, <code>ev_sim_residents_at</code>, <code>ev_sim_abandoned_at</code></td><td>Returns <code>EvStatus_Ok</code> and the total count.</td><td>Returns <code>EvStatus_Ok</code>. Writes the first <code>capacity</code> items and returns that number.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>ev_sim_all_tags</code> has two buffers, one for the tag pointers and one for the text. Probe with both capacities set to 0.</p>
+<p><code>ev_sim_drain_events</code> does not use this pattern. <a href="#evevent-and-the-event-mirror">EvEvent and the event mirror</a> shows how to read events.</p>
 <h3 id="sentinel-encoding-for-optional-values"><a class="header" href="#sentinel-encoding-for-optional-values">Sentinel encoding for optional values</a></h3>
 <p>Where the Rust API returns <code>Option&lt;T&gt;</code>, the FFI flat layout uses sentinels chosen to round-trip safely:</p>
 <div class="table-wrapper">
@@ -5038,26 +5058,34 @@ free(stops);
 </div>
 <p>These are the same sentinels used inside the engine’s own <code>repr(C)</code> stuctures (e.g. <code>EvElevatorParams.bypass_load_up_pct</code>), so the encoding is uniform across input parameters and output buffers.</p>
 <h3 id="evevent-and-the-event-mirror"><a class="header" href="#evevent-and-the-event-mirror">EvEvent and the event mirror</a></h3>
-<p><code>ev_sim_drain_events</code> writes a sequence of <code>EvEvent</code> records into a caller-owned buffer. Each record has a <code>kind</code> discriminator and 13 payload fields shared by every event kind; <code>ev_event_kind</code> provides named constants for every variant the Rust core emits.</p>
+<p><code>ev_sim_drain_events</code> writes a sequence of <code>EvEvent</code> records into a caller-owned buffer. Each record has a <code>kind</code> discriminator and 14 payload fields shared by every event kind; the header defines a named constant for every variant the Rust core emits.</p>
+<p>You do not need to know the number of events before you call it. Use a buffer of any size, and call the function until <code>ev_sim_pending_event_count</code> returns 0. Events that do not fit in the buffer stay queued for the next call. A null buffer gives <code>EvStatus_NullArg</code>, and a capacity of 0 reads no events.</p>
 <p>The struct is wide on purpose — the wasm side hands consumers a discriminated union with variant-specific fields, while the FFI side keeps every event the same shape so a C consumer can iterate over a single typed array. Field semantics depend on <code>kind</code>; for example:</p>
-<pre><code class="language-c">EvEvent buf[256];
-uint32_t written = 0;
-ev_sim_drain_events(sim, buf, 256, &amp;written);
+<pre><code class="language-c">#include &lt;inttypes.h&gt;
 
-for (uint32_t i = 0; i &lt; written; i++) {
-    EvEvent* e = &amp;buf[i];
-    switch (e-&gt;kind) {
-    case ev_event_kind_RIDER_SPAWNED:
-        printf("rider %llu at stop %llu, dest %llu\n", e-&gt;rider, e-&gt;stop, e-&gt;floor);
+EvEvent buf[256];
+while (ev_sim_pending_event_count(sim) &gt; 0) {
+    uint32_t written = 0;
+    if (ev_sim_drain_events(sim, buf, 256, &amp;written) != EvStatus_Ok) {
         break;
-    case ev_event_kind_DOOR_COMMAND_QUEUED:
-        // code1 = command (Open / Close / HoldOpen / CancelHold)
-        // count = hold ticks for HoldOpen, 0 otherwise
-        printf("door cmd %u on car %llu, hold %llu\n", e-&gt;code1, e-&gt;car, e-&gt;count);
-        break;
-    case ev_event_kind_UNKNOWN:
-        // Forward-compat: future variants surface here.
-        break;
+    }
+    for (uint32_t i = 0; i &lt; written; i++) {
+        const EvEvent* e = &amp;buf[i];
+        switch (e-&gt;kind) {
+        case RIDER_SPAWNED:
+            printf("rider %" PRIu64 " at stop %" PRIu64 ", dest %" PRIu64 "\n",
+                   e-&gt;rider, e-&gt;stop, e-&gt;floor);
+            break;
+        case DOOR_COMMAND_QUEUED:
+            // code1 = command (Open / Close / HoldOpen / CancelHold)
+            // count = hold ticks for HoldOpen, 0 otherwise
+            printf("door cmd %u on car %" PRIu64 ", hold %" PRIu64 "\n",
+                   e-&gt;code1, e-&gt;car, e-&gt;count);
+            break;
+        case UNKNOWN:
+            // Forward-compat: future variants surface here.
+            break;
+        }
     }
 }
 </code></pre>

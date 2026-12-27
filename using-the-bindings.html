@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -334,29 +334,30 @@ if (ev_abi_version() != EV_ABI_VERSION) {
 <tr><th>Code</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>EvStatusOk</code></td><td>Success</td></tr>
-<tr><td><code>EvStatusNullArg</code></td><td>A required pointer argument was null</td></tr>
-<tr><td><code>EvStatusInvalidUtf8</code></td><td>A C string argument was not valid UTF-8</td></tr>
-<tr><td><code>EvStatusConfigLoad</code> / <code>EvStatusConfigParse</code></td><td>Config file I/O / parse failure</td></tr>
-<tr><td><code>EvStatusBuildFailed</code></td><td><code>SimulationBuilder::build</code> returned an error</td></tr>
-<tr><td><code>EvStatusNotFound</code></td><td>Entity, group, or resource not found</td></tr>
-<tr><td><code>EvStatusInvalidArg</code></td><td>Argument structurally valid but semantically rejected</td></tr>
-<tr><td><code>EvStatusPanic</code></td><td>A Rust panic was caught at the FFI boundary</td></tr>
+<tr><td><code>EvStatus_Ok</code></td><td>Success</td></tr>
+<tr><td><code>EvStatus_NullArg</code></td><td>A required pointer argument was null</td></tr>
+<tr><td><code>EvStatus_InvalidUtf8</code></td><td>A C string argument was not valid UTF-8</td></tr>
+<tr><td><code>EvStatus_ConfigLoad</code> / <code>EvStatus_ConfigParse</code></td><td>Config file I/O / parse failure</td></tr>
+<tr><td><code>EvStatus_BuildFailed</code></td><td><code>SimulationBuilder::build</code> returned an error</td></tr>
+<tr><td><code>EvStatus_NotFound</code></td><td>Entity, group, or resource not found</td></tr>
+<tr><td><code>EvStatus_InvalidArg</code></td><td>Argument structurally valid but semantically rejected</td></tr>
+<tr><td><code>EvStatus_Panic</code></td><td>A Rust panic was caught at the FFI boundary</td></tr>
 </tbody>
 </table>
 </div>
 <p>On any non-<code>Ok</code> status, <code>ev_last_error()</code> returns a thread-local null-terminated description. The pointer is valid until the next FFI call on the same thread:</p>
 <pre><code class="language-c">EvStatus s = ev_sim_step(sim);
-if (s != EvStatusOk) {
+if (s != EvStatus_Ok) {
     fprintf(stderr, "step failed: %s\n", ev_last_error());
 }
 </code></pre>
 <h3 id="the-buffer-pattern-for-variable-length-output"><a class="header" href="#the-buffer-pattern-for-variable-length-output">The buffer pattern for variable-length output</a></h3>
 <p>C has no native dynamic arrays, so any FFI export that returns a list takes a caller-owned buffer with explicit capacity. Two-step usage: probe to size, then allocate and read:</p>
-<pre><code class="language-c">// Step 1 — probe with capacity 0 to learn the required size.
+<pre><code class="language-c">// Step 1 — probe with capacity 0 to learn the required size. The probe
+// of an existing route returns EvStatus_InvalidArg, which is expected.
 uint32_t needed = 0;
 EvStatus s = ev_sim_shortest_route(sim, from, to, NULL, 0, &amp;needed);
-if (s == EvStatusNotFound) {
+if (s == EvStatus_NotFound) {
     // No route exists.
     return;
 }
@@ -366,14 +367,27 @@ if (s == EvStatusNotFound) {
 uint64_t* stops = malloc(needed * sizeof(uint64_t));
 uint32_t written = 0;
 s = ev_sim_shortest_route(sim, from, to, stops, needed, &amp;written);
-assert(s == EvStatusOk &amp;&amp; written == needed);
+assert(s == EvStatus_Ok &amp;&amp; written == needed);
 
 for (uint32_t i = 0; i &lt; written; i++) {
     /* ... handle stops[i] ... */
 }
 free(stops);
 </code></pre>
-<p>The same pattern applies to <code>ev_sim_hall_calls_snapshot</code>, <code>ev_sim_car_calls_snapshot</code>, <code>ev_sim_drain_events</code>, <code>ev_sim_destination_queue</code>, the population queries (<code>ev_sim_waiting_at</code>, <code>ev_sim_residents_at</code>, <code>ev_sim_abandoned_at</code>), and <code>ev_sim_all_tags</code>.</p>
+<p>Other functions use the same two steps, but they do not all treat a small buffer in the same way:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Functions</th><th>Probe with capacity 0</th><th>Buffer too small</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ev_sim_shortest_route</code>, <code>ev_sim_hall_calls_snapshot</code>, <code>ev_sim_car_calls_snapshot</code>, <code>ev_sim_all_tags</code></td><td>Returns <code>EvStatus_InvalidArg</code> and the required size. Returns <code>EvStatus_Ok</code> if the list is empty.</td><td>Returns <code>EvStatus_InvalidArg</code> and the required size. Writes no items.</td></tr>
+<tr><td><code>ev_sim_destination_queue</code>, <code>ev_sim_waiting_at</code>, <code>ev_sim_residents_at</code>, <code>ev_sim_abandoned_at</code></td><td>Returns <code>EvStatus_Ok</code> and the total count.</td><td>Returns <code>EvStatus_Ok</code>. Writes the first <code>capacity</code> items and returns that number.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>ev_sim_all_tags</code> has two buffers, one for the tag pointers and one for the text. Probe with both capacities set to 0.</p>
+<p><code>ev_sim_drain_events</code> does not use this pattern. <a href="#evevent-and-the-event-mirror">EvEvent and the event mirror</a> shows how to read events.</p>
 <h3 id="sentinel-encoding-for-optional-values"><a class="header" href="#sentinel-encoding-for-optional-values">Sentinel encoding for optional values</a></h3>
 <p>Where the Rust API returns <code>Option&lt;T&gt;</code>, the FFI flat layout uses sentinels chosen to round-trip safely:</p>
 <div class="table-wrapper">
@@ -390,26 +404,34 @@ free(stops);
 </div>
 <p>These are the same sentinels used inside the engine’s own <code>repr(C)</code> stuctures (e.g. <code>EvElevatorParams.bypass_load_up_pct</code>), so the encoding is uniform across input parameters and output buffers.</p>
 <h3 id="evevent-and-the-event-mirror"><a class="header" href="#evevent-and-the-event-mirror">EvEvent and the event mirror</a></h3>
-<p><code>ev_sim_drain_events</code> writes a sequence of <code>EvEvent</code> records into a caller-owned buffer. Each record has a <code>kind</code> discriminator and 13 payload fields shared by every event kind; <code>ev_event_kind</code> provides named constants for every variant the Rust core emits.</p>
+<p><code>ev_sim_drain_events</code> writes a sequence of <code>EvEvent</code> records into a caller-owned buffer. Each record has a <code>kind</code> discriminator and 14 payload fields shared by every event kind; the header defines a named constant for every variant the Rust core emits.</p>
+<p>You do not need to know the number of events before you call it. Use a buffer of any size, and call the function until <code>ev_sim_pending_event_count</code> returns 0. Events that do not fit in the buffer stay queued for the next call. A null buffer gives <code>EvStatus_NullArg</code>, and a capacity of 0 reads no events.</p>
 <p>The struct is wide on purpose — the wasm side hands consumers a discriminated union with variant-specific fields, while the FFI side keeps every event the same shape so a C consumer can iterate over a single typed array. Field semantics depend on <code>kind</code>; for example:</p>
-<pre><code class="language-c">EvEvent buf[256];
-uint32_t written = 0;
-ev_sim_drain_events(sim, buf, 256, &amp;written);
+<pre><code class="language-c">#include &lt;inttypes.h&gt;
 
-for (uint32_t i = 0; i &lt; written; i++) {
-    EvEvent* e = &amp;buf[i];
-    switch (e-&gt;kind) {
-    case ev_event_kind_RIDER_SPAWNED:
-        printf("rider %llu at stop %llu, dest %llu\n", e-&gt;rider, e-&gt;stop, e-&gt;floor);
+EvEvent buf[256];
+while (ev_sim_pending_event_count(sim) &gt; 0) {
+    uint32_t written = 0;
+    if (ev_sim_drain_events(sim, buf, 256, &amp;written) != EvStatus_Ok) {
         break;
-    case ev_event_kind_DOOR_COMMAND_QUEUED:
-        // code1 = command (Open / Close / HoldOpen / CancelHold)
-        // count = hold ticks for HoldOpen, 0 otherwise
-        printf("door cmd %u on car %llu, hold %llu\n", e-&gt;code1, e-&gt;car, e-&gt;count);
-        break;
-    case ev_event_kind_UNKNOWN:
-        // Forward-compat: future variants surface here.
-        break;
+    }
+    for (uint32_t i = 0; i &lt; written; i++) {
+        const EvEvent* e = &amp;buf[i];
+        switch (e-&gt;kind) {
+        case RIDER_SPAWNED:
+            printf("rider %" PRIu64 " at stop %" PRIu64 ", dest %" PRIu64 "\n",
+                   e-&gt;rider, e-&gt;stop, e-&gt;floor);
+            break;
+        case DOOR_COMMAND_QUEUED:
+            // code1 = command (Open / Close / HoldOpen / CancelHold)
+            // count = hold ticks for HoldOpen, 0 otherwise
+            printf("door cmd %u on car %" PRIu64 ", hold %" PRIu64 "\n",
+                   e-&gt;code1, e-&gt;car, e-&gt;count);
+            break;
+        case UNKNOWN:
+            // Forward-compat: future variants surface here.
+            break;
+        }
     }
 }
 </code></pre>

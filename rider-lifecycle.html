@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e05a8685.js";
+            window.path_to_searchindex_js = "searchindex-9dda361b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -298,9 +298,11 @@ let rider = sim.build_rider(StopId(0), StopId(1))
     .unwrap();
 <span class="boring">}</span></code></pre>
 <h2 id="managing-arrived-riders"><a class="header" href="#managing-arrived-riders">Managing arrived riders</a></h2>
-<p>Once a rider reaches <code>Arrived</code> or <code>Abandoned</code>, the simulation stops managing them. Caller code decides what happens next using three methods:</p>
+<p>Once a rider reaches <code>Arrived</code> or <code>Abandoned</code>, the simulation stops managing them. Caller code decides what happens next using these methods:</p>
 <p><strong><code>sim.settle_rider(id)</code></strong> – transitions an <code>Arrived</code> or <code>Abandoned</code> rider to <code>Resident</code>. Residents are parked at a stop, tracked by the population index, and invisible to dispatch. Use this for occupants who live or work on a floor between elevator trips: a tenant in their office, a hotel guest in their room, a patient on a ward.</p>
 <p><strong><code>sim.reroute(id, route)</code></strong> – replaces the rider’s route. Dispatches on phase: a <code>Waiting</code> rider gets the new route in place; a <code>Resident</code> rider is transitioned back to <code>Waiting</code> and the route is set. Use this for mid-wait plan changes (Waiting riders) or for settled occupants who have a new destination – a tenant heading to lunch, a guest checking out (Resident riders).</p>
+<p><strong><code>sim.reroute_to(id, stop)</code></strong> – the same as <code>reroute</code>, but the simulation picks the route. The rider keeps its dispatch group when a line of that group serves both stops. Otherwise the route is picked as for a new rider. The call fails, and the rider keeps its route, when the rider is already at the stop or when no route over enabled stops exists.</p>
+<p>After a reroute, the rider waits on the hall call of the new trip. Under <code>DestinationDispatch</code> it also leaves the car of the old trip and gets a new one.</p>
 <p><strong><code>sim.despawn_rider(id)</code></strong> – removes the rider from the simulation entirely. Always use this instead of <code>world.despawn()</code> directly – it keeps the stop index consistent.</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
