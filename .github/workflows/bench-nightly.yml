@@ -203,7 +203,7 @@ jobs:
             // A regression stays above the median for many nights, so the
             // oldest open issue collects the later reports.
             const titleStart = 'Bench regression on ';
-            const { data: open } = await github.rest.issues.listForRepo({
+            const open = await github.paginate(github.rest.issues.listForRepo, {
               ...context.repo,
               state: 'open',
               creator: 'github-actions[bot]',
