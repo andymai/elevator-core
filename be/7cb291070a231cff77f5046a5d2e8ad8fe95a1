@@ -1,0 +1,23 @@
+.github/scripts/criterion-to-bencher.py
+  s_16e4c3aefa66e5::t_5e7ca0c013e3fd 22
+.github/scripts/test_detect_bench_regressions.py
+  s_16e4c3aefa66e5::t_650b49c88ce58c 2,14-15,396-414
+.github/workflows/ci.yml
+  s_16e4c3aefa66e5::t_19d695d9a6b599 305-313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be7cb291070a231cff77f5046a5d2e8ad8fe95a1",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
