@@ -41,11 +41,13 @@ let controllerLineOffset = 0;
 /** Empty when the runtime leaves the `sourceURL` name out of its stacks. */
 let controllerFrameName = CONTROLLER_SOURCE_NAME;
 {
-  // Same `Function` access pattern `handleLoadController` uses below.
-  const ProbeCtor = Function;
   try {
     // Two empty body lines so we don't share line 1 with the wrapper.
-    new ProbeCtor(`\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`)();
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the body is a constant
+    const throwProbe = new Function(
+      `\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`,
+    ) as () => void;
+    throwProbe();
   } catch (probe) {
     const { stack } = probe as Error;
     if (!stack?.includes(CONTROLLER_SOURCE_NAME)) controllerFrameName = "";
@@ -199,14 +201,14 @@ function handleSetStrategy(id: number, strategy: string): void {
 }
 
 /**
- * Strip network-capable globals before running untrusted code.
+ * Remove the globals that reach the network, other scripts, or the data
+ * that this origin stores, before the player's code runs. wasm is
+ * already loaded by the time we get here — none of these are needed for
+ * sim operations afterwards.
  *
- * The worker context is *less* isolated than the comment originally
- * claimed: workers retain `fetch`, `WebSocket`, `BroadcastChannel`,
- * the `Worker` constructor, and `importScripts`, any of which would
- * let player code exfiltrate data or pull in arbitrary external
- * script. wasm is already loaded by the time we get here — none of
- * these are needed for sim operations afterwards.
+ * This is not a sandbox. `import(url)` is syntax, so no override can stop
+ * it, and it reaches the network. The code always comes from the player's
+ * own browser: a permalink does not carry code.
  *
  * We override on `self` *and on every prototype up the chain*. The
  * banned globals (`fetch`, `WebSocket`, etc.) live on
@@ -229,6 +231,9 @@ function lockdownWorkerGlobals(): void {
     "SharedWorker",
     "importScripts",
     "XMLHttpRequest",
+    "WebTransport",
+    "caches",
+    "indexedDB",
   ];
   // Always shadow on the instance so direct `self.fetch` resolves to
   // `undefined`. Then walk the prototype chain and clear at every
@@ -279,16 +284,14 @@ function handleLoadController(
   lockdownWorkerGlobals();
   try {
     // Compile the player's source as a function body and run it once
-    // against a gated sim handle. Combined with the worker thread's
-    // global lockdown, the controller is now bounded both by the
-    // worker boundary (no DOM, no network) and by the per-stage
-    // unlockedApi list (only the methods the curriculum has
-    // introduced so far).
+    // against a gated sim handle. The worker has no DOM, and the
+    // per-stage unlockedApi list limits the sim to the methods the
+    // curriculum has introduced so far.
     //
     // `Function`-compiled code can't be interrupted from inside the
     // worker. The host-side `WorkerSim` adds a race-against-timeout.
-    const FunctionCtor = Function;
-    const factory = FunctionCtor("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the player writes this code
+    const factory = new Function("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
       simArg: ReturnType<PlayerApi["simFor"]>,
     ) => void;
     factory(session.player.simFor(unlockedApi));
