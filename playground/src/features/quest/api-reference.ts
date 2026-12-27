@@ -81,7 +81,8 @@ export const API_REFERENCE: readonly ApiEntry[] = [
   {
     name: "cancelDoorHold",
     signature: "cancelDoorHold(carRef): void",
-    description: "Release a holdDoor; doors close on the next loading-complete tick.",
+    description:
+      "Cancel the holds that were made before this call. Open doors then close after at most their normal open time.",
   },
   {
     name: "emergencyStop",
