@@ -492,9 +492,9 @@ impl RepositionStrategy for NearestIdle {
 ///
 /// `scored` is the list of `(stop_id, stop_pos, _score)` in descending
 /// priority order (strategies sort/filter upstream). For each stop in
-/// that order, pick the closest still-unassigned idle elevator and
-/// send it there — unless the stop is already covered by a non-idle
-/// car or the closest idle car is already parked on it.
+/// that order, assign the closest still-unassigned idle elevator to it —
+/// unless the stop is already covered by a non-idle car. A car that is
+/// already parked on its stop stays there and gets no move.
 ///
 /// The tuple's third element is ignored here; it exists only to keep
 /// the caller's scoring type visible at the call site.
@@ -533,10 +533,10 @@ fn assign_greedy_by_score<S>(
             .filter(|(eid, _)| !assigned.contains(eid))
             .min_by(|a, b| (a.1 - stop_pos).abs().total_cmp(&(b.1 - stop_pos).abs()));
 
-        if let Some(&(elev_eid, elev_pos)) = closest
-            && (elev_pos - stop_pos).abs() > 1e-6
-        {
-            out.push((elev_eid, *stop_eid));
+        if let Some(&(elev_eid, elev_pos)) = closest {
+            if (elev_pos - stop_pos).abs() > 1e-6 {
+                out.push((elev_eid, *stop_eid));
+            }
             assigned.push(elev_eid);
             occupied.push(*stop_pos);
         }
