@@ -1,0 +1,14 @@
+crates/elevator-core/src/tests/phase_helpers_tests.rs
+  h_b755e1950659f4 184,197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3330329d4856a50107f83271f14ecbebe34b2b4b",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
