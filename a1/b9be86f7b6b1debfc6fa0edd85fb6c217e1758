@@ -1,0 +1,21 @@
+README.md
+  s_16e4c3aefa66e5::t_87f6449d9e1499 10,17,102,112-124,153,155,159-161,165
+scripts/lint-docs.sh
+  s_16e4c3aefa66e5::t_f039bec8762b61 21-22,286-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a1b9be86f7b6b1debfc6fa0edd85fb6c217e1758",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
