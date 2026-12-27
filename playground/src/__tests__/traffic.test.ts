@@ -79,6 +79,17 @@ describe("TrafficDriver — phase schedule", () => {
     expect(d.currentPhaseIndex()).toBe(0);
   });
 
+  it("counts all of a step that is longer than one second", () => {
+    const d = new TrafficDriver(1);
+    d.setPhases([FLAT(100, 60)]);
+    const snap = snapshotWithStops(2);
+    let spawns = 0;
+    for (let i = 0; i < 60; i += 1) spawns += d.drainSpawns(snap, 64 / 60).length;
+    expect(d.phaseProgress()).toBeCloseTo(0.64, 6);
+    expect(spawns).toBeGreaterThanOrEqual(63);
+    expect(spawns).toBeLessThanOrEqual(64);
+  });
+
   it("honours originWeights — zero weights are excluded", () => {
     const d = new TrafficDriver(7);
     d.setPhases([

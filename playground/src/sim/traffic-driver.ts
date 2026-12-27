@@ -79,9 +79,9 @@ export class TrafficDriver {
   }
 
   /**
-   * Advance the spawn schedule by `elapsedSeconds` and return any rider
-   * specs whose accumulated time has come due. Caller is responsible for
-   * dispatching the specs to one or more sims.
+   * Advance the spawn schedule by `elapsedSeconds` of simulated time and
+   * return any rider specs whose accumulated time has come due. Caller is
+   * responsible for dispatching the specs to one or more sims.
    */
   drainSpawns(snapshot: Snapshot, elapsedSeconds: number): RiderSpec[] {
     if (this.#phases.length === 0) return [];
@@ -92,13 +92,7 @@ export class TrafficDriver {
     // snapshot with &lt;2 addressable stops produces no specs at all.
     const addressable = snapshot.stops.filter((s) => s.stop_id !== 0xffffffff);
     if (addressable.length < 2) return [];
-    // Defensive safety net: even if a caller forgets to clamp wall-clock
-    // before passing sim-time in, cap a single drain to ~1 sim-second of
-    // spawns so a tab-hidden restore can't dump an entire minute of
-    // traffic into one frame. Callers are expected to apply a tighter
-    // wall-clock clamp (the playground uses 4 frames at 60 Hz) before
-    // scaling by the sim-speed multiplier.
-    const dt = Math.min(Math.max(0, elapsedSeconds), 1);
+    const dt = Math.max(0, elapsedSeconds);
     const phase = this.#phases[this.currentPhaseIndex()];
     if (!phase) return [];
     this.#accumulator += ((phase.ridersPerMin * this.#intensity) / 60) * dt;
