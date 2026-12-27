@@ -1,0 +1,21 @@
+.githooks/pre-commit
+  s_16e4c3aefa66e5::t_23398dd9fa1633 67
+.github/workflows/bench-nightly.yml
+  s_16e4c3aefa66e5::t_e5d27e454e10cc 203-222,224-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cde02352ae41381d868d1b6c8e5138da4018182f",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
