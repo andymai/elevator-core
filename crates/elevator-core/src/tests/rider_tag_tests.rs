@@ -8,6 +8,7 @@
 //! never escapes the rider it was set on, and missing-rider errors
 //! cleanly.
 
+use crate::components::RiderPhase;
 use crate::dispatch::scan::ScanDispatch;
 use crate::error::SimError;
 use crate::sim::Simulation;
@@ -66,19 +67,18 @@ fn survives_phase_transitions_during_a_full_trip() {
     let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
     sim.set_rider_tag(rider, 0xABCD_1234).unwrap();
 
-    // 200 ticks is comfortably long enough for the demo config to
-    // dispatch and complete a 2-stop trip; the assertion is on the
-    // tag, not on the trip outcome.
-    for _ in 0..200 {
+    for _ in 0..2_000 {
         sim.step();
-        // Tag must remain intact every tick the rider exists.
-        if let Ok(t) = sim.rider_tag(rider) {
-            assert_eq!(t, 0xABCD_1234, "tag must survive every phase transition");
-        } else {
-            // Rider arrived/despawned — done.
-            break;
+        assert_eq!(
+            sim.rider_tag(rider).unwrap(),
+            0xABCD_1234,
+            "tag must survive every phase transition"
+        );
+        if sim.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Arrived {
+            return;
         }
     }
+    panic!("the rider did not complete the trip in 2 000 ticks");
 }
 
 #[test]
