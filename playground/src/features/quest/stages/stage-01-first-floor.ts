@@ -11,6 +11,7 @@ import type { Stage } from "./types";
  * Unlocks: `pushDestination`. Everything else throws "method locked".
  */
 const STAGE_01_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 1",
         stops: [
@@ -53,14 +54,15 @@ export const STAGE_01_FIRST_FLOOR: Stage = {
     { origin: 0, destination: 2, weight: 75 },
     { origin: 0, destination: 2, weight: 75 },
   ],
+  maxTicks: 1500,
   baseline: "none",
   // Pass: at least 5 riders delivered, no abandons.
   passFn: ({ delivered, abandoned }) => delivered >= 5 && abandoned === 0,
   starFns: [
-    // 2★ — finish before tick 600.
-    ({ delivered, abandoned, endTick }) => delivered >= 5 && abandoned === 0 && endTick < 600,
-    // 3★ — finish before tick 400 (tighter dispatch).
-    ({ delivered, abandoned, endTick }) => delivered >= 5 && abandoned === 0 && endTick < 400,
+    // 2★: one pass over both floors, in any order.
+    ({ delivered, abandoned, endTick }) => delivered >= 5 && abandoned === 0 && endTick < 720,
+    // 3★: serve Floor 2 on the way up to Floor 3.
+    ({ delivered, abandoned, endTick }) => delivered >= 5 && abandoned === 0 && endTick < 660,
   ],
   starterCode: `// Stage 1 — First Floor
 //
@@ -75,7 +77,7 @@ sim.pushDestination(0n, 2n);
   hints: [
     "`sim.pushDestination(carId, stopId)` queues a destination. Both ids are bigints — pass them with the `n` suffix.",
     "There's only one car (id 0n). Queue it to visit each floor riders are waiting for.",
-    "Pass: deliver all five riders. 3★: do it before tick 400 — back-to-back destinations beat one-at-a-time.",
+    "Pass: deliver all five riders. 3★: do it before tick 660. Stop at Floor 2 on the way up to Floor 3.",
   ],
   failHint: ({ delivered, abandoned }) => {
     const issues: string[] = [];

@@ -11,8 +11,13 @@
  */
 declare const self: DedicatedWorkerGlobalScope;
 
-import type { EventDto, MetricsDto, Snapshot } from "../../types";
-import { extractTopFrameLineCol, type ControllerErrorLocation } from "./controller-error";
+import type { EventDto, WasmSim } from "../../types";
+import {
+  CONTROLLER_SOURCE_NAME,
+  extractTopFrameLineCol,
+  type ControllerErrorLocation,
+} from "./controller-error";
+import { createPlayerApi, type PlayerApi, type PlayerEvent } from "./player-api";
 import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from "./protocol";
 
 /**
@@ -31,15 +36,20 @@ import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from 
  * sit a line or two off; the inline message still tells the truth.
  */
 const PROBE_KNOWN_LINE = 3;
+const SOURCE_URL_SUFFIX = `\n//# sourceURL=${CONTROLLER_SOURCE_NAME}`;
 let controllerLineOffset = 0;
+/** Empty when the runtime leaves the `sourceURL` name out of its stacks. */
+let controllerFrameName = CONTROLLER_SOURCE_NAME;
 {
   // Same `Function` access pattern `handleLoadController` uses below.
   const ProbeCtor = Function;
   try {
     // Two empty body lines so we don't share line 1 with the wrapper.
-    new ProbeCtor('\n\nthrow new Error("__quest_probe__")')();
+    new ProbeCtor(`\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`)();
   } catch (probe) {
-    const reported = extractTopFrameLineCol((probe as Error).stack);
+    const { stack } = probe as Error;
+    if (!stack?.includes(CONTROLLER_SOURCE_NAME)) controllerFrameName = "";
+    const reported = extractTopFrameLineCol(stack, controllerFrameName);
     if (reported && reported.line >= PROBE_KNOWN_LINE) {
       controllerLineOffset = reported.line - PROBE_KNOWN_LINE;
     }
@@ -51,39 +61,34 @@ const SOURCE_PREFIX_LINES = 1;
 
 function controllerErrorLocation(err: unknown): ControllerErrorLocation | null {
   if (!(err instanceof Error)) return null;
-  const reported = extractTopFrameLineCol(err.stack);
+  const reported = extractTopFrameLineCol(err.stack, controllerFrameName);
   if (!reported) return null;
   const sourceLine = reported.line - SOURCE_PREFIX_LINES - controllerLineOffset;
   if (sourceLine < 1) return null;
   return { line: sourceLine, column: reported.column };
 }
 
+/**
+ * Report an error from a request that runs the player's code. The
+ * location lets the host paint a Monaco marker at the offending line.
+ * It is absent when the player's code is not on the stack.
+ */
+function postControllerError(id: number, err: unknown): void {
+  const loc = controllerErrorLocation(err);
+  post({
+    kind: "error",
+    id,
+    message: errorMessage(err),
+    ...(loc !== null ? { line: loc.line, column: loc.column } : {}),
+  });
+}
+
 interface WasmModule {
   default: (input: string) => Promise<unknown>;
-  WasmSim: WasmSimCtor;
+  WasmSim: new (configRon: string, strategy: string, reposition?: string) => WasmSim;
 }
 
-interface WasmSimCtor {
-  new (configRon: string, strategy: string, reposition?: string): WasmSimInstance;
-}
-
-interface WasmSimInstance {
-  stepMany(n: number): void;
-  currentTick(): bigint;
-  setStrategy(name: string): boolean;
-  spawnRider(
-    origin: number,
-    destination: number,
-    weight: number,
-    patienceTicks?: number,
-  ): { kind: "ok"; value: bigint } | { kind: "err"; error: string };
-  snapshot(): Snapshot;
-  drainEvents(): EventDto[];
-  metrics(): MetricsDto;
-  free(): void;
-}
-
-let sim: WasmSimInstance | null = null;
+let session: { readonly sim: WasmSim; readonly player: PlayerApi } | null = null;
 
 function post(msg: WorkerToHost): void {
   self.postMessage(msg);
@@ -99,7 +104,7 @@ function errorMessage(err: unknown): string {
   }
 }
 
-async function loadAndConstruct(payload: InitPayload): Promise<WasmSimInstance> {
+async function loadAndConstruct(payload: InitPayload): Promise<WasmSim> {
   // `@vite-ignore` keeps Vite from trying to bundle the URL — at
   // runtime it's whatever path the host resolved against
   // `document.baseURI`, and that path doesn't exist relative to the
@@ -111,30 +116,29 @@ async function loadAndConstruct(payload: InitPayload): Promise<WasmSimInstance> 
 
 async function handleInit(id: number, payload: InitPayload): Promise<void> {
   try {
-    sim?.free();
-    sim = await loadAndConstruct(payload);
+    session?.sim.free();
+    session = null;
+    const sim = await loadAndConstruct(payload);
+    session = { sim, player: createPlayerApi(sim) };
     post({ kind: "ok", id });
   } catch (err) {
-    sim = null;
     post({ kind: "error", id, message: errorMessage(err) });
   }
 }
 
 function handleTick(id: number, ticks: number, wantVisuals: boolean): void {
-  if (!sim) {
+  if (!session) {
     post({ kind: "error", id, message: "tick before init" });
     return;
   }
+  const { sim, player } = session;
   try {
-    sim.stepMany(ticks);
+    // Each step drains the wasm `EventBus`, an unbounded `Vec<Event>`
+    // that would otherwise grow for the lifetime of the worker.
+    const events: EventDto[] = [];
+    for (let i = 0; i < ticks; i += 1) events.push(...player.step());
     const tick = Number(sim.currentTick());
     const metrics = sim.metrics();
-    // Always drain so the wasm `EventBus` (an unbounded `Vec<Event>`)
-    // doesn't grow for the lifetime of the worker. The per-batch
-    // serialization cost stays, but the saved postMessage bandwidth
-    // (and the snapshot serialization, which is the bigger win)
-    // still come back when wantVisuals is false.
-    const events = sim.drainEvents();
     // exactOptionalPropertyTypes rejects an explicit `undefined` on
     // optional fields, so build the result with two literal shapes.
     const result: TickResultPayload = wantVisuals
@@ -142,7 +146,7 @@ function handleTick(id: number, ticks: number, wantVisuals: boolean): void {
       : { tick, metrics };
     post({ kind: "tick-result", id, result });
   } catch (err) {
-    post({ kind: "error", id, message: errorMessage(err) });
+    postControllerError(id, err);
   }
 }
 
@@ -153,14 +157,22 @@ function handleSpawnRider(
   weight: number,
   patienceTicks: number | undefined,
 ): void {
-  if (!sim) {
+  if (!session) {
     post({ kind: "error", id, message: "spawn-rider before init" });
     return;
   }
+  const { sim, player } = session;
   try {
-    const r = sim.spawnRider(origin, destination, weight, patienceTicks);
+    // A stop that the controller adds has no config-time `StopId`, so
+    // spawn by entity ref.
+    const r = sim.spawnRiderByRef(
+      player.stopRef(origin),
+      player.stopRef(destination),
+      weight,
+      patienceTicks,
+    );
     if (r.kind === "ok") {
-      post({ kind: "spawn-result", id, riderId: r.value, error: null });
+      post({ kind: "spawn-result", id, riderId: BigInt(r.value), error: null });
     } else {
       post({ kind: "spawn-result", id, riderId: null, error: r.error });
     }
@@ -170,12 +182,12 @@ function handleSpawnRider(
 }
 
 function handleSetStrategy(id: number, strategy: string): void {
-  if (!sim) {
+  if (!session) {
     post({ kind: "error", id, message: "set-strategy before init" });
     return;
   }
   try {
-    const ok = sim.setStrategy(strategy);
+    const ok = session.sim.setStrategy(strategy);
     if (ok) {
       post({ kind: "ok", id });
     } else {
@@ -255,48 +267,12 @@ function silence(bag: Record<string, unknown>, names: readonly string[], ownOnly
   }
 }
 
-/**
- * Wrap the wasm sim in a Proxy that gates method access by the
- * stage's `unlockedApi`. A locked method throws a stage-aware error
- * pointing the player at what their stage actually unlocks; a name
- * that doesn't exist on the underlying sim falls through unchanged
- * (typo'd properties read as `undefined`, matching the bare wasm
- * surface). `null` skips gating entirely — the controller sees the
- * full sim.
- */
-function gatedSim(
-  realSim: WasmSimInstance,
-  unlockedApi: readonly string[] | null,
-): WasmSimInstance {
-  if (unlockedApi === null) return realSim;
-  const allowed = new Set(unlockedApi);
-  const proxy = new Proxy(realSim as unknown as Record<string, unknown>, {
-    get(target, prop, receiver) {
-      if (typeof prop !== "string") return Reflect.get(target, prop, receiver);
-      const raw = Reflect.get(target, prop, receiver);
-      // Non-functions (snapshots, fields) and unlocked methods both
-      // pass through. Unknown properties also pass through —
-      // returning `undefined` matches what plain wasm would do and
-      // surfaces typos as `not a function` from the call site.
-      if (typeof raw !== "function" || allowed.has(prop)) {
-        return typeof raw === "function" ? raw.bind(target) : raw;
-      }
-      return () => {
-        throw new Error(
-          `sim.${prop} is locked at this stage. Unlocked methods: ${[...allowed].sort().join(", ") || "(none)"}.`,
-        );
-      };
-    },
-  });
-  return proxy as unknown as WasmSimInstance;
-}
-
 function handleLoadController(
   id: number,
   source: string,
   unlockedApi: readonly string[] | null,
 ): void {
-  if (!sim) {
+  if (!session) {
     post({ kind: "error", id, message: "load-controller before init" });
     return;
   }
@@ -309,26 +285,29 @@ function handleLoadController(
     // unlockedApi list (only the methods the curriculum has
     // introduced so far).
     //
-    // No timeout in this PR — `Function`-compiled code can't be
-    // interrupted from inside the worker. The host-side
-    // `loadController` adds a race-against-timeout.
+    // `Function`-compiled code can't be interrupted from inside the
+    // worker. The host-side `WorkerSim` adds a race-against-timeout.
     const FunctionCtor = Function;
-    const factory = FunctionCtor("sim", `"use strict";\n${source}`) as (
-      simArg: WasmSimInstance,
+    const factory = FunctionCtor("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
+      simArg: ReturnType<PlayerApi["simFor"]>,
     ) => void;
-    factory(gatedSim(sim, unlockedApi));
+    factory(session.player.simFor(unlockedApi));
     post({ kind: "ok", id });
   } catch (err) {
-    // Player-source errors land here — pin the location so the host
-    // can paint a Monaco marker at the offending line. Other error
-    // sources in this worker (init / tick / spawn / set-strategy)
-    // leave line/column unset since their throws aren't user-source.
-    const loc = controllerErrorLocation(err);
-    const response: WorkerToHost =
-      loc !== null
-        ? { kind: "error", id, message: errorMessage(err), line: loc.line, column: loc.column }
-        : { kind: "error", id, message: errorMessage(err) };
-    post(response);
+    postControllerError(id, err);
+  }
+}
+
+function handleStageEvent(id: number, event: PlayerEvent): void {
+  if (!session) {
+    post({ kind: "error", id, message: "stage-event before init" });
+    return;
+  }
+  try {
+    session.player.notify(event);
+    post({ kind: "ok", id });
+  } catch (err) {
+    postControllerError(id, err);
   }
 }
 
@@ -352,6 +331,9 @@ self.addEventListener("message", (event: MessageEvent<HostToWorker>) => {
       return;
     case "load-controller":
       handleLoadController(msg.id, msg.source, msg.unlockedApi);
+      return;
+    case "stage-event":
+      handleStageEvent(msg.id, msg.event);
       return;
     default: {
       // Reply with an error on the request id so the host's pending

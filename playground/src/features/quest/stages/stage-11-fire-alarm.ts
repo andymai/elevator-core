@@ -4,17 +4,18 @@ import type { Stage } from "./types";
 /**
  * Stage 11 — Fire Alarm.
  *
- * Mid-run a fire-alarm scenario fires. The controller has to call
- * emergencyStop on every car within a tight tick budget. Standard
- * dispatch otherwise — but a controller that ignores the alarm
- * fails the stage outright (riders abandon as the sim fills with
- * stuck cars).
+ * Mid-run the stage sends a fire-alarm event, and later an
+ * alarm-cleared event. The controller halts every car with
+ * emergencyStop and returns the cars to service when the alarm is
+ * over. The grade counts riders only: it does not see if the cars
+ * stopped.
  *
  * In the real building, fire-service mode is mandatory. In the
  * curriculum it teaches you that emergencyStop exists and how to
- * react quickly to a sim event.
+ * react quickly to an event.
  */
 const STAGE_11_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 11",
         stops: [
@@ -51,15 +52,19 @@ const STAGE_11_RON = `SimConfig(
 
 const STAGE_11_STARTER = `// Stage 11 — Fire Alarm
 //
-// emergencyStop(carRef) brings a car to a halt regardless of
-// dispatch state. Combined with setServiceMode(carRef,
-// "out-of-service"), it takes the car off the dispatcher's
-// hands so it doesn't try to resume a queued destination.
+// During the run you get two events:
+//   - fire-alarm (stop every car)
+//   - alarm-cleared (return every car to service)
 //
-// For the simplest reliable response, just route normally and
-// trust the sim's emergency-stop primitive when needed.
+// emergencyStop(carRef) brings a car to a halt. It works only on a
+// car in manual mode, so call setServiceMode(carRef, "manual") first.
+// The cars are 0n and 1n.
 
 sim.setStrategy("nearest");
+
+sim.onEvent("fire-alarm", () => {
+  // Stop every car here.
+});
 `;
 
 export const STAGE_11_FIRE_ALARM: Stage = {
@@ -68,13 +73,11 @@ export const STAGE_11_FIRE_ALARM: Stage = {
   brief: "Halt every car cleanly when an alarm fires. Standard dispatch otherwise.",
   section: "events-manual",
   configRon: STAGE_11_RON,
-  unlockedApi: ["setStrategy", "drainEvents", "emergencyStop", "setServiceMode"],
-  // Pre-alarm steady traffic + post-alarm tail so the controller
-  // gets graded on both halves of the scenario. 22 riders for the
-  // 12-pass threshold gives margin for an abandon or two during the
-  // emergency window. (The actual fire-alarm event is dispatched
-  // by stage-runner machinery in a follow-up; for now this just
-  // delivers riders against the standard dispatch path.)
+  unlockedApi: ["setStrategy", "onEvent", "drainEvents", "emergencyStop", "setServiceMode"],
+  // Steady traffic before the alarm and a tail after it, so the
+  // controller gets graded on both halves of the scenario. A
+  // controller that never returns its cars to service cannot reach
+  // the 18 deliveries.
   seedRiders: [
     ...arrivals(12, {
       origin: 0,
@@ -88,23 +91,47 @@ export const STAGE_11_FIRE_ALARM: Stage = {
       intervalTicks: 50,
     }),
   ],
+  maxTicks: 4500,
+  scheduledEvents: [
+    { atTick: 600, event: { kind: "fire-alarm" } },
+    { atTick: 900, event: { kind: "alarm-cleared" } },
+  ],
   baseline: "scan",
-  passFn: ({ delivered, abandoned }) => delivered >= 12 && abandoned <= 2,
+  passFn: ({ delivered, abandoned }) => delivered >= 18 && abandoned <= 2,
   starFns: [
-    ({ delivered, abandoned }) => delivered >= 15 && abandoned <= 1,
-    ({ delivered, abandoned, metrics }) =>
-      delivered >= 18 && abandoned === 0 && metrics.avg_wait_s < 28,
+    ({ abandoned, metrics }) => abandoned === 0 && metrics.avg_wait_s < 16,
+    ({ abandoned, metrics }) => abandoned === 0 && metrics.avg_wait_s < 8,
   ],
   starterCode: STAGE_11_STARTER,
   hints: [
-    "`emergencyStop(carRef)` halts a car immediately — no door-cycle phase, no queue drain.",
-    'Pair it with `setServiceMode(carRef, "out-of-service")` so dispatch doesn\'t immediately re-queue work for the stopped car.',
-    "3★ requires sub-28s average wait and zero abandons — meaning you reset the cars cleanly to service after the alarm clears.",
+    "`emergencyStop(carRef)` brakes a car at once, also between two floors. It throws if the car is not in manual mode.",
+    'In the `fire-alarm` handler, call `setServiceMode(carRef, "manual")` and then `emergencyStop(carRef)` for each car. Dispatch gives no work to a car in manual mode.',
+    '3★ requires an average wait under 8 s and zero abandons. Set each car back to `"normal"` in an `alarm-cleared` handler, and try a stronger strategy than `nearest`.',
   ],
   failHint: ({ delivered, abandoned }) => {
     const issues: string[] = [];
-    if (delivered < 12) issues.push(`delivered ${delivered} of 12`);
+    if (delivered < 18) issues.push(`delivered ${delivered} of 18`);
     if (abandoned > 2) issues.push(`${abandoned} abandoned (max 2)`);
-    return `Run short — ${issues.join(", ")}. Watch \`drainEvents()\` for the fire-alarm event, then call \`emergencyStop\` + \`setServiceMode("out-of-service")\` on every car.`;
+    return `Run short — ${issues.join(", ")}. Stop the cars on \`fire-alarm\`, then set each car to \`"normal"\` on \`alarm-cleared\` so that it serves riders again.`;
   },
+  referenceSolution: `// Canonical stage-11 solution.
+// Halt both cars on the alarm. Return them to service when it clears.
+
+const cars = [0n, 1n];
+
+sim.setStrategy("etd");
+
+sim.onEvent("fire-alarm", () => {
+  for (const car of cars) {
+    sim.setServiceMode(car, "manual");
+    sim.emergencyStop(car);
+  }
+});
+
+sim.onEvent("alarm-cleared", () => {
+  for (const car of cars) {
+    sim.setServiceMode(car, "normal");
+  }
+});
+`,
 };

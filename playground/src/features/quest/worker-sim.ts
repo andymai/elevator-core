@@ -8,12 +8,19 @@
 
 import type { RepositionStrategyName, StrategyName } from "../../types";
 import { ControllerError, type ControllerErrorLocation } from "./controller-error";
+import type { PlayerEvent } from "./player-api";
 import type { HostToWorker, InitPayload, TickResultPayload, WorkerToHost } from "./protocol";
 
 interface PendingResolver {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
 }
+
+/** The worker did not answer in time, so it is blocked and has to be disposed. */
+export class WorkerTimeoutError extends Error {}
+
+/** Time limit for a request that runs the player's code. */
+const DEFAULT_TIMEOUT_MS = 1000;
 
 export interface WorkerSimOptions {
   readonly configRon: string;
@@ -29,7 +36,12 @@ export async function createWorkerSim(opts: WorkerSimOptions): Promise<WorkerSim
   const QuestWorker = (await import("./worker.ts?worker")).default;
   const worker = new QuestWorker();
   const handle = new WorkerSim(worker);
-  await handle.init(opts);
+  try {
+    await handle.init(opts);
+  } catch (err) {
+    handle.dispose();
+    throw err;
+  }
   return handle;
 }
 
@@ -66,34 +78,59 @@ export class WorkerSim {
    * `snapshot()` and `drainEvents()` calls when nobody on the host
    * will read them. Visualizers / replay UIs pass `true` to receive
    * the full bundle.
+   *
+   * A tick runs the controller's rank function and event handlers, so
+   * `timeoutMs` applies as in {@link loadController}.
    */
-  async tick(ticks: number, options?: { wantVisuals?: boolean }): Promise<TickResultPayload> {
+  async tick(
+    ticks: number,
+    options?: { wantVisuals?: boolean; timeoutMs?: number },
+  ): Promise<TickResultPayload> {
     const wantVisuals = options?.wantVisuals ?? false;
-    return this.#request<TickResultPayload>({
-      kind: "tick",
-      id: this.#takeId(),
-      ticks,
-      ...(wantVisuals ? { wantVisuals: true } : {}),
-    });
+    return this.#requestWithTimeout<TickResultPayload>(
+      {
+        kind: "tick",
+        id: this.#takeId(),
+        ticks,
+        ...(wantVisuals ? { wantVisuals: true } : {}),
+      },
+      options?.timeoutMs,
+    );
   }
 
+  /**
+   * Add a rider. `timeoutMs` applies as in {@link loadController}: a promise
+   * callback of the controller can block the worker before this request.
+   */
   async spawnRider(
     origin: number,
     destination: number,
     weight: number,
     patienceTicks?: number,
+    options?: { timeoutMs?: number },
   ): Promise<bigint> {
-    return this.#request<bigint>({
-      kind: "spawn-rider",
-      id: this.#takeId(),
-      origin,
-      destination,
-      weight,
-      // `exactOptionalPropertyTypes` rejects an explicit `undefined` on
-      // an optional field — spread when present so the request shape
-      // matches the protocol type literally.
-      ...(patienceTicks !== undefined ? { patienceTicks } : {}),
-    });
+    return this.#requestWithTimeout<bigint>(
+      {
+        kind: "spawn-rider",
+        id: this.#takeId(),
+        origin,
+        destination,
+        weight,
+        // `exactOptionalPropertyTypes` rejects an explicit `undefined` on
+        // an optional field — spread when present so the request shape
+        // matches the protocol type literally.
+        ...(patienceTicks !== undefined ? { patienceTicks } : {}),
+      },
+      options?.timeoutMs,
+    );
+  }
+
+  /** Run the controller's `onEvent` handlers for `event`. */
+  async stageEvent(event: PlayerEvent, options?: { timeoutMs?: number }): Promise<void> {
+    await this.#requestWithTimeout<undefined>(
+      { kind: "stage-event", id: this.#takeId(), event },
+      options?.timeoutMs,
+    );
   }
 
   async setStrategy(strategy: StrategyName): Promise<void> {
@@ -114,27 +151,24 @@ export class WorkerSim {
    * on subsequent ticks. Throws if the source fails to compile or
    * the controller throws during execution.
    *
-   * Pass `timeoutMs` to bound how long the controller's initial run
-   * may take. On timeout the host promise rejects; the worker thread
-   * itself is still alive but blocked, so the stage runner that wraps
-   * this call should `dispose()` and re-spawn the handle.
+   * `timeoutMs` bounds how long the controller's initial run may take.
+   * On timeout the host promise rejects; the worker thread itself is
+   * still alive but blocked, so the stage runner that wraps this call
+   * should `dispose()` and re-spawn the handle.
    */
   async loadController(
     source: string,
     options?: { timeoutMs?: number; unlockedApi?: readonly string[] | null },
   ): Promise<void> {
     const unlockedApi = options?.unlockedApi ?? null;
-    const timeoutMs = options?.timeoutMs;
-    const request = this.#request<undefined>({
-      kind: "load-controller",
-      id: this.#takeId(),
-      source,
-      unlockedApi,
-    });
-    if (timeoutMs === undefined) {
-      await request;
-      return;
-    }
+    await this.#requestWithTimeout<undefined>(
+      { kind: "load-controller", id: this.#takeId(), source, unlockedApi },
+      options?.timeoutMs,
+    );
+  }
+
+  async #requestWithTimeout<T>(msg: HostToWorker, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+    const request = this.#request<T>(msg);
     // Attach a `.catch` so the underlying request promise has a
     // handler regardless of which side of the race wins. Otherwise:
     // when the timeout fires first, `Promise.race` rejects and we
@@ -146,11 +180,15 @@ export class WorkerSim {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`controller did not return within ${timeoutMs}ms`));
+        reject(
+          new WorkerTimeoutError(
+            `Your code did not finish within ${timeoutMs / 1000} s. Look for a loop that never ends.`,
+          ),
+        );
       }, timeoutMs);
     });
     try {
-      await Promise.race([request, timeout]);
+      return await Promise.race([request, timeout]);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
@@ -256,8 +294,7 @@ export class WorkerSim {
         // Worker-side controller throws come back with line/column
         // populated; surface those as a `ControllerError` so the host
         // can pin a Monaco marker at the source location. Other
-        // error sources (init / spawn / tick) leave both unset and
-        // bubble as plain Errors.
+        // errors leave both unset and bubble as plain Errors.
         const loc: ControllerErrorLocation | null =
           msg.line !== undefined && msg.column !== undefined
             ? { line: msg.line, column: msg.column }

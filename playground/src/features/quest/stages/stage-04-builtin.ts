@@ -9,6 +9,7 @@ import type { Stage } from "./types";
  * curriculum's first taste of "let the engine do the work."
  */
 const STAGE_04_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 4",
         stops: [
@@ -88,13 +89,13 @@ export const STAGE_04_BUILTIN: Stage = {
     { origin: 0, destination: 7, atTick: 840 },
     { origin: 0, destination: 5, atTick: 870 },
   ],
+  maxTicks: 5000,
   baseline: "scan",
   passFn: ({ delivered }) => delivered >= 25,
   starFns: [
     // 2★ — beat the SCAN baseline on average wait.
     ({ delivered, metrics }) => delivered >= 25 && metrics.avg_wait_s < 25,
-    // 3★ — sub-18s average; LOOK or NearestCar usually edges this
-    // out under steady traffic.
+    // 3★ — sub-18s average; ETD, RSR and NearestCar reach this.
     ({ delivered, metrics }) => delivered >= 25 && metrics.avg_wait_s < 18,
   ],
   starterCode: `// Stage 4 — Stand on Shoulders
@@ -112,15 +113,14 @@ sim.setStrategy("look");
   hints: [
     "`scan` sweeps end-to-end; `look` stops at the last request and reverses; `nearest` picks the closest idle car; `etd` minimises estimated time-to-destination.",
     "Look at `metrics.avg_wait_s` to judge: lower is better. Try each strategy in turn — the deltas are small but visible.",
-    "3★ requires sub-18s average wait. ETD typically wins on heavy traffic; LOOK is competitive at lower spawn rates.",
+    "3★ requires sub-18s average wait. ETD typically wins on heavy traffic; LOOK does little better than SCAN here.",
   ],
   failHint: ({ delivered }) =>
     `Delivered ${delivered} of 25. Try a different built-in via \`sim.setStrategy("look" | "nearest" | "etd")\` — heavy traffic favours stronger heuristics.`,
   referenceSolution: `// Canonical stage-4 solution.
-// LOOK sweeps to the last request and reverses — strong on
-// steady moderate traffic and competitive with the nearest-car
-// pick under this stage's spawn rate.
+// ETD gives each call to the car that adds the least delay for all
+// riders. That keeps both cars busy when traffic goes both ways.
 
-sim.setStrategy("look");
+sim.setStrategy("etd");
 `,
 };

@@ -6,12 +6,14 @@ import type { Stage } from "./types";
  *
  * Three cars, ten stops, mixed traffic. The baseline is the built-in
  * ETD strategy — the strongest classical dispatcher elevator-core
- * ships with. The player has to write a `rank()` that meets it on
- * its own ground.
+ * ships with. The player has to write a `rank()` that comes close to
+ * it with less information.
  *
- * Pass: deliver under heavy load. 2★/3★: beat ETD by 5%/15%.
+ * Pass: deliver under heavy load. 2★/3★: use the traffic pattern to
+ * cut the average wait below what distance alone gives.
  */
 const STAGE_07_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 7",
         stops: [
@@ -82,35 +84,45 @@ export const STAGE_07_BEAT_ETD: Stage = {
       intervalTicks: 30,
     }),
   ],
+  maxTicks: 7500,
   baseline: "etd",
   passFn: ({ delivered }) => delivered >= 40,
   starFns: [
-    // 2★ — match ETD within 5%.
-    ({ delivered, metrics }) => delivered >= 40 && metrics.avg_wait_s < 24,
-    // 3★ — beat ETD by ~15%. Requires factoring in car load and
-    // direction, not just distance.
-    ({ delivered, metrics }) => delivered >= 40 && metrics.avg_wait_s < 20,
+    // 2★: better than distance alone.
+    ({ delivered, metrics }) => delivered >= 40 && metrics.avg_wait_s < 30,
+    // 3★: also serve the busy lobby first.
+    ({ delivered, metrics }) => delivered >= 40 && metrics.avg_wait_s < 26,
   ],
   starterCode: `// Stage 7 — Beat ETD
 //
-// ETD minimises estimated time-to-destination. To match or beat
-// it, your rank() needs to factor in:
+// ETD minimises estimated time-to-destination. It also knows where
+// each rider wants to go. Your rank() knows:
 //   - distance between car and stop (Stage 6)
-//   - car direction (penalise reversals)
-//   - car load (avoid sending a full car to a hall call)
+//   - car direction (ctx.carDirection: 1 up, -1 down, 0 idle)
+//   - which stop it is (ctx.stop and ctx.stopPosition)
 //
 // Start with distance, layer the rest in.
 
 sim.setStrategyJs("rival-etd", (ctx) => {
-  const dist = Math.abs(ctx.carPosition - ctx.stopPosition);
-  return dist;
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return 1000;
+  return distance;
 });
 `,
   hints: [
-    "Direction penalty: if the car is heading up but the stop is below it, add a constant cost — preferring to keep the sweep going.",
-    "Load awareness needs more context than this surface exposes today. Distance + direction is enough to land 2★; future curriculum stages add load and pending-call context.",
-    "ETD is not invincible — its weakness is uniform-cost ties on lightly-loaded cars. Find that and you'll edge it.",
+    "Look at the traffic: 36 of the 48 riders wait at the lobby, and 12 wait at the top floor. Distance treats all floors the same.",
+    "`rank()` does not see how full a car is. Use what it has: distance, direction and the stop.",
+    "3★ needs an average wait under 26 s. Let the cost go up with `ctx.stopPosition`, so that the cars come back to the lobby first.",
   ],
   failHint: ({ delivered }) =>
-    `Delivered ${delivered} of 40. Heavy traffic over three cars — distance alone isn't enough. Layer in a direction penalty so cars don't reverse mid-sweep.`,
+    `Delivered ${delivered} of 40. If a car does not leave a stop, give the stop where it stands a high cost. Then change the cost of the other stops to match the traffic.`,
+  referenceSolution: `// Canonical stage-7 solution.
+// Most riders wait at the lobby, so low stops cost less than high ones.
+
+sim.setStrategyJs("lobby-first", (ctx) => {
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return 1000;
+  return distance + ctx.stopPosition;
+});
+`,
 };

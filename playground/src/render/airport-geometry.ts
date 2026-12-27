@@ -79,3 +79,34 @@ export function rectIntersects(
 ): boolean {
   return !(ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay);
 }
+
+const SLIDE_ATTEMPTS = 12;
+
+/**
+ * Slide `start` along `tangent` until `isBlocked` accepts the position:
+ * one step forward, one step back, two steps forward, and so on. Each
+ * position stays 4 px inside the canvas. Returns the start position when
+ * no attempt is free.
+ */
+export function slideAlongTangent(
+  start: AABB,
+  tangent: number,
+  step: number,
+  canvas: { readonly w: number; readonly h: number },
+  isBlocked: (box: AABB) => boolean,
+): { x: number; y: number } {
+  if (!isBlocked(start)) return { x: start.x, y: start.y };
+  for (let attempt = 0; attempt < SLIDE_ATTEMPTS; attempt++) {
+    const sign = attempt % 2 === 0 ? 1 : -1;
+    const distance = sign * step * (Math.floor(attempt / 2) + 1);
+    const x = start.x + Math.cos(tangent) * distance;
+    const y = start.y + Math.sin(tangent) * distance;
+    const box = {
+      ...start,
+      x: Math.max(4, Math.min(canvas.w - start.w - 4, x)),
+      y: Math.max(4, Math.min(canvas.h - start.h - 4, y)),
+    };
+    if (!isBlocked(box)) return { x: box.x, y: box.y };
+  }
+  return { x: start.x, y: start.y };
+}

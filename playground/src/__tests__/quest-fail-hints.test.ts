@@ -109,8 +109,8 @@ describe("quest: every stage ships a failHint", () => {
     ["first-floor", 5, 0],
     ["listen-up", 10, 0],
     ["car-buttons", 15, 0],
-    ["hold-doors", 6, 1],
-    ["fire-alarm", 12, 2],
+    ["hold-doors", 12, 0],
+    ["fire-alarm", 18, 2],
   ] as const)(
     "%s reports both shortfalls when the run misses both",
     (id, deliveredTarget, abandonedMax) => {

@@ -4,17 +4,12 @@ import type { Stage } from "./types";
 /**
  * Stage 8 — Event-Driven.
  *
- * Past stages polled state. This one reacts: sim.drainEvents() yields
- * the typed Event union (rider-spawned, hall-button-pressed,
- * elevator-arrived, …). The controller subscribes to events and
- * dispatches in response — no per-tick polling.
- *
- * Practically, since the controller only runs once at load, the
- * "subscription" pattern here is: register a custom rank() via
- * setStrategyJs that reads ctx and any global state the controller
- * established at load time. The hint nudges toward this idiom.
+ * The controller runs once at load, so state that changes during the
+ * run has to come from events. onEvent handlers keep a Map of call
+ * ages, and a custom rank() registered via setStrategyJs reads it.
  */
 const STAGE_08_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 8",
         stops: [
@@ -53,18 +48,27 @@ const STAGE_08_RON = `SimConfig(
 
 const STAGE_08_STARTER = `// Stage 8 — Event-Driven
 //
-// sim.drainEvents() returns events that fired since the last drain.
-// Useful for reacting to specific moments:
+// sim.onEvent(kind, handler) runs your handler for each event of
+// that kind. Useful for reacting to specific moments:
 //   - rider-spawned (a new wait begins)
 //   - hall-button-pressed (a call lands)
+//   - hall-call-cleared (a car answers the call)
 //   - elevator-arrived (a stop completes)
 //
-// Build a rank() that incorporates pending hall-call ages.
+// Each event has a \`tick\`. Build a rank() that incorporates
+// pending hall-call ages.
 
-let pendingSince = new Map();
+const pressedAt = new Map();
+
+sim.onEvent("hall-button-pressed", (event) => {
+  pressedAt.set(event.stop, event.tick);
+});
 
 sim.setStrategyJs("event-aware", (ctx) => {
-  return Math.abs(ctx.carPosition - ctx.stopPosition);
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return 1000;
+  // pressedAt.get(Number(ctx.stop)) is the tick of the call.
+  return distance;
 });
 `;
 
@@ -74,7 +78,7 @@ export const STAGE_08_EVENTS: Stage = {
   brief: "React to events. Use call age to break ties when distance is equal.",
   section: "strategies",
   configRon: STAGE_08_RON,
-  unlockedApi: ["setStrategyJs", "drainEvents"],
+  unlockedApi: ["setStrategyJs", "onEvent", "drainEvents"],
   // Two waves: an early up-peak burst, then a late top-floor wave
   // that lingers — exactly the case where age-aware ranks (the
   // lesson) outperform pure-distance dispatch. 30 riders across
@@ -92,6 +96,7 @@ export const STAGE_08_EVENTS: Stage = {
       intervalTicks: 35,
     }),
   ],
+  maxTicks: 6000,
   baseline: "scan",
   passFn: ({ delivered }) => delivered >= 25,
   starFns: [
@@ -100,10 +105,37 @@ export const STAGE_08_EVENTS: Stage = {
   ],
   starterCode: STAGE_08_STARTER,
   hints: [
-    "`sim.drainEvents()` returns a typed array of the kinds the playground exposes — `rider-spawned`, `hall-button-pressed`, `elevator-arrived`, etc.",
-    "The rank function runs many times per tick. Storing per-stop age in an outer Map and reading it inside `rank()` lets you penalise stale calls.",
-    "3★ requires sub-18s average. The trick: at equal distances, prefer the stop that's been waiting longer.",
+    "`sim.onEvent(kind, handler)` gives you events such as `rider-spawned`, `hall-button-pressed`, `hall-call-cleared` and `elevator-departed`. Each one has a `kind` and a `tick`.",
+    "The rank function runs many times per tick. Store the tick of each call in an outer Map, keep the latest tick in a variable, and subtract the two inside `rank()` to get the age of the call.",
+    "3★ requires sub-18s average. Lower the cost of a stop a little for each tick that it waits. A small weight, such as 0.02 per tick, is enough.",
   ],
   failHint: ({ delivered }) =>
-    `Delivered ${delivered} of 25. Capture a closure-local Map at load time; \`rank()\` reads it on each call to penalise older pending hall calls.`,
+    `Delivered ${delivered} of 25. Create a Map at load time and fill it in an \`onEvent\` handler. \`rank()\` reads it on each call to prefer older pending hall calls.`,
+  referenceSolution: `// Canonical stage-8 solution.
+// Nearest car, but a call gets cheaper while it waits.
+
+const pressedAt = new Map();
+let now = 0;
+
+sim.onEvent("hall-button-pressed", (event) => {
+  now = event.tick;
+  if (!pressedAt.has(event.stop)) pressedAt.set(event.stop, now);
+});
+
+sim.onEvent("hall-call-cleared", (event) => {
+  now = event.tick;
+  pressedAt.delete(event.stop);
+});
+
+sim.onEvent("elevator-departed", (event) => {
+  now = event.tick;
+});
+
+sim.setStrategyJs("call-age", (ctx) => {
+  const distance = Math.abs(ctx.carPosition - ctx.stopPosition);
+  if (distance < 0.1) return 1000;
+  const age = now - (pressedAt.get(Number(ctx.stop)) ?? now);
+  return Math.max(0, 100 + distance - 0.02 * age);
+});
+`,
 };

@@ -12,6 +12,7 @@
  */
 
 import type { EventDto, MetricsDto, Snapshot, StrategyName } from "../../types";
+import type { PlayerEvent } from "./player-api";
 
 /** Init payload sent by the host before any tick request. */
 export interface InitPayload {
@@ -94,14 +95,14 @@ export interface ResetRequest {
  *
  * The worker compiles `source` as a function body that receives `sim`
  * as its only argument and executes it once. The `sim` handed to the
- * controller is a Proxy that gates calls by `unlockedApi`: methods in
- * the list pass through to the underlying wasm sim, methods not in
- * the list throw a stage-aware error. Untrusted code is isolated in
+ * controller is the API from `player-api.ts`, gated by `unlockedApi`:
+ * methods in the list work, methods not in the list throw a
+ * stage-aware error. Untrusted code is isolated in
  * the worker thread (no DOM, no parent globals).
  *
  * Pass an empty `unlockedApi` to lock everything (mostly useful for
  * tests). Pass `null` to disable gating entirely — the controller
- * sees the full sim surface.
+ * sees the full player API.
  */
 export interface LoadControllerRequest {
   readonly kind: "load-controller";
@@ -110,13 +111,21 @@ export interface LoadControllerRequest {
   readonly unlockedApi: readonly string[] | null;
 }
 
+/** Run the controller's `onEvent` handlers for an event that the stage makes. */
+export interface StageEventRequest {
+  readonly kind: "stage-event";
+  readonly id: number;
+  readonly event: PlayerEvent;
+}
+
 export type HostToWorker =
   | InitRequest
   | TickRequest
   | SpawnRiderRequest
   | SetStrategyRequest
   | ResetRequest
-  | LoadControllerRequest;
+  | LoadControllerRequest
+  | StageEventRequest;
 
 // ─── Worker → Host ──────────────────────────────────────────────────
 

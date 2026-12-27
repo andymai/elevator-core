@@ -14,7 +14,7 @@ import {
 // — the live host↔worker round-trip is exercised in browser only.
 
 describe("quest: protocol shape", () => {
-  it("HostToWorker covers all six command kinds", () => {
+  it("HostToWorker covers all seven command kinds", () => {
     const initPayload: InitPayload = {
       configRon: "",
       strategy: "scan",
@@ -28,6 +28,7 @@ describe("quest: protocol shape", () => {
       { kind: "set-strategy", id: 4, strategy: "etd" },
       { kind: "reset", id: 5, payload: initPayload },
       { kind: "load-controller", id: 6, source: "sim.setStrategy('scan');", unlockedApi: null },
+      { kind: "stage-event", id: 7, event: { kind: "fire-alarm" } },
     ];
     expect(messages.map((m) => m.kind)).toEqual([
       "init",
@@ -36,6 +37,7 @@ describe("quest: protocol shape", () => {
       "set-strategy",
       "reset",
       "load-controller",
+      "stage-event",
     ]);
   });
 

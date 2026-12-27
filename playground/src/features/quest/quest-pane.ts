@@ -36,6 +36,7 @@ import { runStage } from "./stage-runner";
 import { nextStage, STAGES, stageById } from "./stages";
 import type { Stage } from "./stages";
 import { clearCode, loadBestStars, loadCode, saveBestStars, saveCode } from "./storage";
+import { toast } from "../../platform";
 import { CanvasRenderer } from "../../render";
 import type { Snapshot } from "../../types";
 
@@ -43,6 +44,9 @@ export type { QuestView } from "./quest-state";
 
 /** Accent for car bodies in the Quest shaft visualization. */
 const QUEST_SHAFT_ACCENT = "#f59e0b";
+
+const EDITOR_LOADING = "Loading editor…";
+const EDITOR_FAILED = "The code editor did not load. Press Run to try again, or reload the page.";
 
 /** Star slots per stage — used to render the "★★☆" / "★☆☆" displays. */
 const MAX_STARS_PER_STAGE = 3;
@@ -136,13 +140,17 @@ function setViewDom(handles: QuestPaneHandles, view: QuestView): void {
  * without `?qs=` opens to the curriculum overview. `boot.ts` passes
  * "stage" when a `?qs=` was explicitly set, taking the player
  * straight to the stage they shared.
+ *
+ * The grid and the stage view work while the editor loads, and also
+ * when it does not load. In that case Run mounts the editor again.
  */
 export async function bootQuestPane(opts: {
   initialStageId: string;
   landOn?: QuestView;
   onStageChange?: (stageId: string) => void;
   onBackToGrid?: () => void;
-}): Promise<{ handles: QuestPaneHandles; editor: QuestEditor }> {
+  toastEl: HTMLElement;
+}): Promise<void> {
   const handles = wireQuestPane();
 
   const resolveStage = (id: string): Stage => {
@@ -184,19 +192,9 @@ export async function bootQuestPane(opts: {
   // remount path that would benefit.
   const shaftRenderer = new CanvasRenderer(handles.shaft, QUEST_SHAFT_ACCENT);
 
-  // Disable Run while the Monaco bundle loads so a click before
-  // mount completes doesn't run against an undefined editor.
-  handles.runBtn.disabled = true;
-  handles.resetBtn.disabled = true;
-  handles.result.textContent = "Loading editor…";
-  const editor = await mountQuestEditor({
-    container: handles.editorHost,
-    initialValue: loadCode(state.activeStage.id) ?? state.activeStage.starterCode,
-    language: "typescript",
-  });
-  handles.runBtn.disabled = false;
-  handles.resetBtn.disabled = false;
-  handles.result.textContent = "";
+  let editor: QuestEditor | null = null;
+  // Result line of a stage that has no run to report.
+  let idleMessage = EDITOR_LOADING;
 
   const modal = wireResultsModal();
 
@@ -211,13 +209,10 @@ export async function bootQuestPane(opts: {
   const scheduleSave = (): void => {
     if (suppressSave) return;
     if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveCode(state.activeStage.id, editor.getValue());
-      saveTimer = null;
-    }, SAVE_DEBOUNCE_MS);
+    saveTimer = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
   };
   const flushSave = (): void => {
-    if (saveTimer === null) return;
+    if (saveTimer === null || editor === null) return;
     clearTimeout(saveTimer);
     saveTimer = null;
     saveCode(state.activeStage.id, editor.getValue());
@@ -225,18 +220,54 @@ export async function bootQuestPane(opts: {
   const setEditorSilently = (text: string): void => {
     suppressSave = true;
     try {
-      editor.setValue(text);
+      editor?.setValue(text);
     } finally {
       suppressSave = false;
     }
   };
-  editor.onDidChange(() => {
-    scheduleSave();
+  // The debounce timer does not fire in a page that closes, and it can
+  // be late in a background tab.
+  window.addEventListener("pagehide", flushSave);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushSave();
   });
 
   // Snippet chips are rendered per-stage and re-rendered on swap.
   const snippets: SnippetPickerHandles = wireSnippetPicker();
-  renderSnippets(snippets, state.activeStage, editor);
+
+  const savedOrStarterCode = (stage: Stage): string => loadCode(stage.id) ?? stage.starterCode;
+
+  const mountEditor = async (): Promise<void> => {
+    // Disable Run while the Monaco bundle loads so a click before
+    // mount completes doesn't run against an undefined editor.
+    handles.runBtn.disabled = true;
+    handles.resetBtn.disabled = true;
+    idleMessage = EDITOR_LOADING;
+    handles.result.textContent = idleMessage;
+    const mountedStage = state.activeStage;
+    try {
+      editor = await mountQuestEditor({
+        container: handles.editorHost,
+        initialValue: savedOrStarterCode(mountedStage),
+        language: "typescript",
+      });
+      editor.onDidChange(() => {
+        scheduleSave();
+      });
+      if (state.activeStage !== mountedStage) {
+        setEditorSilently(savedOrStarterCode(state.activeStage));
+      }
+      renderSnippets(snippets, state.activeStage, editor);
+      handles.resetBtn.disabled = false;
+      idleMessage = "";
+    } catch (err) {
+      console.error(err);
+      idleMessage = EDITOR_FAILED;
+      toast(opts.toastEl, EDITOR_FAILED);
+    }
+    handles.runBtn.disabled = false;
+    handles.result.textContent = idleMessage;
+  };
 
   /** Snap any in-flight run's rAF loop and reset the canvas to idle. */
   const stopLoopAndResetCanvas = (): void => {
@@ -254,13 +285,13 @@ export async function bootQuestPane(opts: {
     renderApiPanel(apiPanel, next);
     renderHints(hints, next);
     renderReferencePanel(reference, next);
-    renderSnippets(snippets, next, editor);
-    setEditorSilently(loadCode(next.id) ?? next.starterCode);
+    if (editor !== null) renderSnippets(snippets, next, editor);
+    setEditorSilently(savedOrStarterCode(next));
     // Drop any runtime marker carried over from the outgoing stage's
     // last failure — the line numbers wouldn't match the new code,
     // and a stale red squiggle on freshly-loaded code is misleading.
-    editor.clearRuntimeMarker();
-    handles.result.textContent = "";
+    editor?.clearRuntimeMarker();
+    handles.result.textContent = idleMessage;
     handles.progress.textContent = "";
     stopLoopAndResetCanvas();
     setViewDom(handles, "stage");
@@ -305,6 +336,11 @@ export async function bootQuestPane(opts: {
   // Run button — reads `state.activeStage` at click time so a
   // navigation between presses pulls the new stage cleanly.
   const runOnce = async (): Promise<void> => {
+    if (editor === null) {
+      await mountEditor();
+      return;
+    }
+    const activeEditor = editor;
     const stage = state.activeStage;
     handles.runBtn.disabled = true;
     handles.result.textContent = "Running…";
@@ -312,7 +348,7 @@ export async function bootQuestPane(opts: {
     // Drop any squiggle from a previous failing run before starting
     // afresh — keeping the old marker around would tell the player
     // the line they're about to re-execute is already broken.
-    editor.clearRuntimeMarker();
+    activeEditor.clearRuntimeMarker();
 
     // Live shaft loop. Snapshots arrive from the worker every batch
     // (~3-5 Hz). Cache the latest one and let an rAF loop redraw
@@ -332,11 +368,7 @@ export async function bootQuestPane(opts: {
     requestAnimationFrame(renderTick);
 
     try {
-      // Cap the controller's initial run at one second — long enough
-      // for honest setup work, short enough that an infinite loop
-      // bubbles up as a timeout.
-      const result = await runStage(stage, editor.getValue(), {
-        timeoutMs: 1000,
+      const result = await runStage(stage, activeEditor.getValue(), {
         onProgress: (grade) => {
           if (!isRunStillBound(state, stage)) return;
           handles.progress.textContent = formatProgress(grade);
@@ -387,7 +419,7 @@ export async function bootQuestPane(opts: {
         // the inline message is the only signal — that's fine; we'd
         // be guessing if we forced a marker.
         if (err instanceof ControllerError && err.location !== null) {
-          editor.setRuntimeMarker({
+          activeEditor.setRuntimeMarker({
             line: err.location.line,
             column: err.location.column,
             message: msg,
@@ -423,7 +455,7 @@ export async function bootQuestPane(opts: {
     setEditorSilently(state.activeStage.starterCode);
     // Drop any squiggle the previous code had — the new starter is
     // the canonical fresh state.
-    editor.clearRuntimeMarker();
+    editor?.clearRuntimeMarker();
     handles.result.textContent = "";
   });
 
@@ -432,5 +464,5 @@ export async function bootQuestPane(opts: {
     enterGrid();
   });
 
-  return { handles, editor };
+  await mountEditor();
 }

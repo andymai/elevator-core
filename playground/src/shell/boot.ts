@@ -1,6 +1,5 @@
 import { reconcileStrategyWithScenario } from "../features/scenario-picker";
 import { applyPlaygroundMode, wireModeToggle } from "../features/mode-toggle";
-import { bootQuestPane } from "../features/quest";
 import { wireScenarioConfig } from "../features/scenario-config";
 import {
   DEFAULT_STATE,
@@ -9,12 +8,12 @@ import {
   hashSeedWord,
   onPermalinkSync,
   scenarioById,
-  syncPermalinkUrl,
 } from "../domain";
 import { removeStaticSeoBlock } from "../platform";
 import { loadWasm, TrafficDriver } from "../sim";
 import type { State } from "./state";
 import { wireUi } from "./wire-ui";
+import { bootQuest } from "./boot-quest";
 import { applyPermalinkToUi, applyScenarioGating, randomSeedWord } from "./apply-permalink";
 import { attachListeners } from "./listeners";
 import { updateRuntimeMeta } from "./document-meta";
@@ -129,37 +128,5 @@ export async function boot(): Promise<void> {
   applyScenarioGating(ui, scenario);
   state.ready = true;
   loop(state, ui);
-  // Quest mode swaps the compare layout for the curriculum banner.
-  // `bootQuestPane` lazy-loads Monaco, so the await is genuine —
-  // the controls bar stays interactive in the meantime because boot
-  // already completed the synchronous wiring above.
-  if (state.permalink.mode === "quest") {
-    // Land on the curriculum grid by default. Only short-circuit
-    // straight to the stage view when the URL explicitly carries a
-    // `?qs=` — that's the recipient-of-shared-link case where the
-    // sender meant "look at this exact stage".
-    const hadStageInUrl = new URLSearchParams(window.location.search).has("qs");
-    await bootQuestPane({
-      initialStageId: state.permalink.questStage,
-      landOn: hadStageInUrl ? "stage" : "grid",
-      // Both navigation paths funnel through `syncPermalinkUrl` so
-      // the canonical query-string encoding lives in the permalink
-      // domain module, not in ad-hoc `URL` construction here. This
-      // is the seam that previously diverged: `onBackToGrid` cleared
-      // `qs` directly via `URLSearchParams` while the encoder owns
-      // its own "default → omit" rule. Routing both through the
-      // domain function keeps them in lock-step.
-      onStageChange: (stageId) => {
-        state.permalink.questStage = stageId;
-        syncPermalinkUrl(state.permalink);
-      },
-      onBackToGrid: () => {
-        // Grid is the default cold-boot view, so reset to the
-        // default stage id and let `encodePermalink` drop `qs`
-        // because of the default-omit rule.
-        state.permalink.questStage = DEFAULT_STATE.questStage;
-        syncPermalinkUrl(state.permalink);
-      },
-    });
-  }
+  if (state.permalink.mode === "quest") await bootQuest(state, ui.toast);
 }

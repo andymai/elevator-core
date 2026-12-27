@@ -15,6 +15,7 @@ import type { Stage } from "./types";
  * natural.
  */
 const STAGE_13_RON = `SimConfig(
+    schema_version: 1,
     building: BuildingConfig(
         name: "Quest 13",
         stops: [
@@ -26,23 +27,39 @@ const STAGE_13_RON = `SimConfig(
             StopConfig(id: StopId(5), name: "H2", position: 20.0),
             StopConfig(id: StopId(6), name: "H3", position: 24.0),
         ],
+        lines: Some([
+            LineConfig(
+                id: 0, name: "Low",
+                serves: [StopId(0), StopId(1), StopId(2), StopId(3)],
+                elevators: [
+                    ElevatorConfig(
+                        id: 0, name: "Low",
+                        max_speed: 2.5, acceleration: 1.5, deceleration: 2.0,
+                        weight_capacity: 800.0,
+                        starting_stop: StopId(0),
+                        door_open_ticks: 55, door_transition_ticks: 14,
+                    ),
+                ],
+            ),
+            LineConfig(
+                id: 1, name: "High",
+                serves: [StopId(3), StopId(4), StopId(5), StopId(6)],
+                elevators: [
+                    ElevatorConfig(
+                        id: 1, name: "High",
+                        max_speed: 3.0, acceleration: 1.5, deceleration: 2.0,
+                        weight_capacity: 800.0,
+                        starting_stop: StopId(3),
+                        door_open_ticks: 55, door_transition_ticks: 14,
+                    ),
+                ],
+            ),
+        ]),
+        groups: Some([
+            GroupConfig(id: 0, name: "Low", lines: [0], dispatch: Scan),
+            GroupConfig(id: 1, name: "High", lines: [1], dispatch: Scan),
+        ]),
     ),
-    elevators: [
-        ElevatorConfig(
-            id: 0, name: "Low",
-            max_speed: 2.5, acceleration: 1.5, deceleration: 2.0,
-            weight_capacity: 800.0,
-            starting_stop: StopId(0),
-            door_open_ticks: 55, door_transition_ticks: 14,
-        ),
-        ElevatorConfig(
-            id: 1, name: "High",
-            max_speed: 3.0, acceleration: 1.5, deceleration: 2.0,
-            weight_capacity: 800.0,
-            starting_stop: StopId(3),
-            door_open_ticks: 55, door_transition_ticks: 14,
-        ),
-    ],
     simulation: SimulationParams(ticks_per_second: 60.0),
     passenger_spawning: PassengerSpawnConfig(
         mean_interval_ticks: 50,
@@ -58,8 +75,9 @@ const STAGE_13_STARTER = `// Stage 13 — Transfer Points
 // automatically when riders carry routes — your job here is just
 // to keep dispatch healthy on both lines.
 //
-// transferPoints() and reachableStopsFrom(stop) tell you the
-// topology, but you don't need them for the pass condition.
+// transferPoints(), reachableStopsFrom(stop) and shortestRoute(a, b)
+// tell you the topology, but you don't need them for the pass
+// condition.
 
 sim.setStrategy("etd");
 `;
@@ -95,18 +113,30 @@ export const STAGE_13_TRANSFERS: Stage = {
       intervalTicks: 60,
     }),
   ],
+  maxTicks: 4500,
   baseline: "scan",
   passFn: ({ delivered }) => delivered >= 18,
   starFns: [
-    ({ delivered, metrics }) => delivered >= 18 && metrics.avg_wait_s < 30,
-    ({ delivered, metrics }) => delivered >= 18 && metrics.avg_wait_s < 22,
+    ({ delivered, metrics }) => delivered >= 18 && metrics.avg_wait_s < 14,
+    ({ delivered, metrics }) => delivered >= 18 && metrics.avg_wait_s < 8,
   ],
   starterCode: STAGE_13_STARTER,
   hints: [
-    "`sim.transferPoints()` returns the stops that bridge two lines. Useful when you're building a custom rank() that wants to penalise crossings.",
-    "`sim.reachableStopsFrom(stop)` returns every stop reachable without a transfer. Multi-line ranks use it to prefer same-line trips.",
-    "3★ requires sub-22s average wait. ETD or RSR plus a custom rank() that biases toward whichever car can finish the trip without a transfer wins it.",
+    "`sim.transferPoints()` returns the stops that bridge two lines. In this building that is only stop 3, the Transfer floor.",
+    "`sim.shortestRoute(0n, 5n)` returns each stop where the rider gets on or off, so you can see the transfer. `sim.reachableStopsFrom(stop)` includes the stops that need a transfer.",
+    "3★ needs an average wait under 8 s. Both lines use the strategy that you set. Compare ETD with the others.",
   ],
   failHint: ({ delivered }) =>
     `Delivered ${delivered} of 18. Two lines share the Transfer floor — keep ETD running on both halves so transfers don't pile up at the bridge.`,
+  referenceSolution: `// Canonical stage-13 solution.
+// Lobby (0) to H2 (5) goes through the one transfer floor. ETD keeps
+// the wait at that floor short on both lines.
+
+const [transfer] = sim.transferPoints();
+const route = sim.shortestRoute(0n, 5n);
+
+if (route.includes(transfer)) {
+  sim.setStrategy("etd");
+}
+`,
 };
