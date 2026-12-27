@@ -64,7 +64,7 @@ fn a_missing_target_comes_before_a_bad_stop_list() {
         sim.set_rider_access(rider, vec![car]),
     ] {
         let error = error(result);
-        assert!(!error.is_empty());
+        assert_ne!(error, "");
         assert!(!error.contains("is not a stop"), "got {error:?}");
     }
 }
