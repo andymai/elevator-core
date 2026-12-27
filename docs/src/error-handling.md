@@ -33,7 +33,7 @@ These are the most common runtime errors. They typically indicate a stale `Entit
 |---|---|
 | `WrongRiderPhase { rider, expected, actual }` | A lifecycle operation was called on a rider in the wrong phase |
 | `RiderHasNoStop(EntityId)` | A rider has no `current_stop` when one is required |
-| `EmptyRoute` | A route with no legs was provided |
+| `EmptyRoute` | The route has no legs, or all its legs are complete |
 
 For example, calling `sim.settle_rider(id)` on a rider in `Waiting` phase returns `WrongRiderPhase` -- settle requires `Arrived` or `Abandoned`.
 

@@ -139,7 +139,8 @@ impl Simulation {
     /// - [`SimError::WrongRiderPhase`] if the rider is not `Waiting` or
     ///   `Resident`.
     /// - [`SimError::RiderHasNoStop`] if the rider has no current stop.
-    /// - [`SimError::EmptyRoute`] if `route` has no legs.
+    /// - [`SimError::EmptyRoute`] if `route` has no legs, or if all its legs
+    ///   are complete.
     /// - [`SimError::RouteOriginMismatch`] if the route's first leg origin
     ///   does not match the rider's current stop.
     /// - [`SimError::NotAStop`] if a leg starts or ends at an entity that is
@@ -148,18 +149,19 @@ impl Simulation {
         let id = rider.entity();
         let (stop, was_resident) = self.reroutable_stop(id)?;
 
-        let new_destination = route.final_destination().ok_or(SimError::EmptyRoute)?;
+        let (Some(first_leg), Some(new_destination)) = (route.current(), route.final_destination())
+        else {
+            return Err(SimError::EmptyRoute);
+        };
 
         // Validate that the route departs from the rider's current stop.
-        if let Some(leg) = route.current()
-            && leg.from != stop
-        {
+        if first_leg.from != stop {
             return Err(SimError::RouteOriginMismatch {
                 expected_origin: stop,
-                route_origin: leg.from,
+                route_origin: first_leg.from,
             });
         }
-        self.require_stops(route.remaining_stops().chain([new_destination]))?;
+        self.require_stops(route.remaining_stops())?;
 
         if was_resident {
             // Gateway moves Resident -> Waiting and re-buckets the index

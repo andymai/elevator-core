@@ -70,7 +70,7 @@ pub enum SimError {
     },
     /// A rider has no current stop when one is required.
     RiderHasNoStop(EntityId),
-    /// A route has no legs.
+    /// A route has no legs left: it is empty, or all its legs are complete.
     EmptyRoute,
     /// The entity is not an elevator.
     NotAnElevator(EntityId),
@@ -173,7 +173,7 @@ impl fmt::Display for SimError {
                 )
             }
             Self::RiderHasNoStop(id) => write!(f, "rider {id:?} has no current stop"),
-            Self::EmptyRoute => write!(f, "route has no legs"),
+            Self::EmptyRoute => write!(f, "route has no legs left"),
             Self::NotAnElevator(id) => write!(f, "entity {id:?} is not an elevator"),
             Self::ElevatorDisabled(id) => write!(f, "elevator {id:?} is disabled"),
             Self::WrongServiceMode {
