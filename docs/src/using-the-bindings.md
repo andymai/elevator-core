@@ -99,9 +99,11 @@ Each materializes on the TS side as:
 
 ```ts
 type WasmU64Result =
-  | { kind: "ok"; value: bigint }
+  | { kind: "ok"; value: number }
   | { kind: "err"; error: string }
 ```
+
+An id comes back as a `number`, but the methods take a `bigint`, so pass `BigInt(r.value)` to them.
 
 Usage:
 
