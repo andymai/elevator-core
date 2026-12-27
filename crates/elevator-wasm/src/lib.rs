@@ -1570,9 +1570,9 @@ impl WasmSim {
         u32::try_from(self.inner.occupancy(u64_to_entity(elevator_ref).into())).unwrap_or(u32::MAX)
     }
 
-    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`, or
-    /// `"either"` (idle / no committed direction). Returns `undefined`
-    /// for missing entities.
+    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`,
+    /// `"forward"` (a car on a one-way Loop line) or `"either"` (idle / no
+    /// committed direction). Returns `undefined` for missing entities.
     #[wasm_bindgen(js_name = elevatorDirection)]
     #[must_use]
     pub fn elevator_direction(&self, elevator_ref: u64) -> Option<String> {

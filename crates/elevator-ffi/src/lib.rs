@@ -5536,8 +5536,8 @@ pub unsafe extern "C" fn ev_sim_occupancy(handle: *mut EvSim, elevator_entity_id
 }
 
 /// Indicator-lamp direction of an elevator: `1` = Up, `-1` = Down,
-/// `0` = Either / idle / missing entity. Encoding matches
-/// [`EvHallCall::direction`].
+/// `0` = Either / idle / missing entity, and also a car on a one-way Loop
+/// line. Encoding matches [`EvHallCall::direction`].
 ///
 /// # Safety
 ///
