@@ -54,6 +54,20 @@ fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
 }
 
 #[test]
+fn a_direct_route_refuses_an_entity_that_is_not_a_stop() {
+    let mut sim = build();
+    let rider = spawn(&mut sim);
+    let (from, car) = (sim.stop_entity(0), sim.elevator_entity(0));
+    for result in [
+        sim.set_rider_route_direct(rider, from, car, 0),
+        sim.reroute_rider_direct(rider, from, car, 0),
+    ] {
+        let error = error(result);
+        assert!(error.contains("is not a stop"), "got {error:?}");
+    }
+}
+
+#[test]
 fn a_missing_rider_and_a_riding_rider_give_different_messages() {
     let mut sim = build();
     let to = sim.stop_entity(1);

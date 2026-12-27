@@ -5,9 +5,10 @@
 use elevator_ffi::{
     EvElevatorParams, EvSim, EvStatus, ev_last_error, ev_sim_add_elevator, ev_sim_create,
     ev_sim_default_elevator_params, ev_sim_despawn_rider, ev_sim_destroy, ev_sim_elevator_entity,
-    ev_sim_line_for_elevator, ev_sim_reroute, ev_sim_reroute_rider_shortest,
-    ev_sim_set_elevator_restricted_stops, ev_sim_set_rider_access, ev_sim_set_rider_route_shortest,
-    ev_sim_spawn_rider, ev_sim_spawn_rider_ex, ev_sim_step, ev_sim_stop_entity,
+    ev_sim_line_for_elevator, ev_sim_reroute, ev_sim_reroute_rider_direct,
+    ev_sim_reroute_rider_shortest, ev_sim_set_elevator_restricted_stops, ev_sim_set_rider_access,
+    ev_sim_set_rider_route_direct, ev_sim_set_rider_route_shortest, ev_sim_spawn_rider,
+    ev_sim_spawn_rider_ex, ev_sim_step, ev_sim_stop_entity,
 };
 use std::ffi::{CStr, CString};
 use std::mem::MaybeUninit;
@@ -179,6 +180,26 @@ fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
         }
         assert_eq!(messages.len(), 1, "got {messages:?}");
         assert!(messages.iter().all(|m| m.contains("is not a stop")));
+    }
+    unsafe { ev_sim_destroy(sim) };
+}
+
+#[test]
+fn a_direct_route_refuses_an_entity_that_is_not_a_stop() {
+    let sim = build();
+    let rider = spawn(sim);
+    let (from, _) = first_two_stops(sim);
+    let elevator = unsafe { ev_sim_elevator_entity(sim, 0) };
+    for call in [ev_sim_set_rider_route_direct, ev_sim_reroute_rider_direct] {
+        assert_eq!(
+            unsafe { call(sim, rider, from, elevator, 0) },
+            EvStatus::InvalidArg
+        );
+        assert!(
+            last_error().contains("is not a stop"),
+            "got {:?}",
+            last_error()
+        );
     }
     unsafe { ev_sim_destroy(sim) };
 }

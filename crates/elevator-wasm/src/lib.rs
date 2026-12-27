@@ -2181,7 +2181,8 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider does not exist.
+    /// Returns a JS error if the rider does not exist or `to_stop_ref` is
+    /// not a stop. The rider then keeps its route.
     #[wasm_bindgen(js_name = setRiderRouteDirect)]
     pub fn set_rider_route_direct(
         &mut self,
@@ -2239,8 +2240,8 @@ impl WasmSim {
     /// # Errors
     ///
     /// Returns a JS error if the rider does not exist, is not `Waiting` or
-    /// `Resident`, or the route's origin does not match the rider's
-    /// current stop.
+    /// `Resident`, the route's origin does not match the rider's current
+    /// stop, or `to_stop_ref` is not a stop.
     #[wasm_bindgen(js_name = rerouteRiderDirect)]
     pub fn reroute_rider_direct(
         &mut self,

@@ -2006,6 +2006,9 @@ enum EvStatus ev_sim_rider_tag(struct EvSim *handle, uint64_t rider_entity_id, u
  * `group_id`. Convenience wrapper for the common "send this rider via
  * this group" case.
  *
+ * Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+ * rider then keeps its route.
+ *
  * # Safety
  *
  * `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -2035,6 +2038,9 @@ enum EvStatus ev_sim_set_rider_route_shortest(struct EvSim *handle,
  * Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
  * A `Resident` rider goes back to `Waiting`. The route's first leg origin
  * must match the rider's current stop.
+ *
+ * Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+ * rider then keeps its route.
  *
  * # Safety
  *
