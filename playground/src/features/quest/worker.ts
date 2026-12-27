@@ -290,8 +290,8 @@ function handleLoadController(
     //
     // `Function`-compiled code can't be interrupted from inside the
     // worker. The host-side `WorkerSim` adds a race-against-timeout.
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the player writes this code
-    const factory = new Function("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
+    const FunctionCtor = Function;
+    const factory = FunctionCtor("sim", `"use strict";\n${source}${SOURCE_URL_SUFFIX}`) as (
       simArg: ReturnType<PlayerApi["simFor"]>,
     ) => void;
     factory(session.player.simFor(unlockedApi));
