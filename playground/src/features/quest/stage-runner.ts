@@ -93,6 +93,8 @@ export interface StageResult {
 }
 
 export interface RunStageOptions {
+  /** Aborting this stops the worker, and the run rejects. */
+  readonly signal?: AbortSignal;
   /** Hard cap on simulation ticks. Defaults to the stage's own `maxTicks`. */
   readonly maxTicks?: number;
   /**
@@ -129,7 +131,7 @@ export interface RunStageOptions {
  *
  * The promise rejects if the worker fails to spawn, the controller
  * source fails to compile, the controller, its rank function or an event
- * handler throws, or one of them does not return in time.
+ * handler throws, one of them does not return in time, or `signal` aborts.
  * A `passFn === false` result resolves with `passed: false, stars: 0`
  * — that's a graded outcome, not an error.
  */
@@ -142,15 +144,18 @@ export async function runStage(
   const batchTicks = Math.max(1, Math.floor(opts.batchTicks ?? 60));
   const timeout = opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs };
 
-  const sim = await createWorkerSim({
-    configRon: stage.configRon,
-    // The baseline strategy seeds dispatch before the controller runs;
-    // a `setStrategyJs` call in the controller (when `setStrategyJs`
-    // is unlocked) replaces it. SCAN is a safe default — every config
-    // accepts it, and it produces movement so a controller that
-    // forgets to set its own strategy still makes progress.
-    strategy: "scan",
-  });
+  const sim = await createWorkerSim(
+    {
+      configRon: stage.configRon,
+      // The baseline strategy seeds dispatch before the controller runs;
+      // a `setStrategyJs` call in the controller (when `setStrategyJs`
+      // is unlocked) replaces it. SCAN is a safe default — every config
+      // accepts it, and it produces movement so a controller that
+      // forgets to set its own strategy still makes progress.
+      strategy: "scan",
+    },
+    opts.signal,
+  );
 
   try {
     // Sort seeds by arrival tick so the runner can walk a single
@@ -199,6 +204,9 @@ export async function runStage(
         endTick,
         timeout,
       );
+      // `spawnDueRiders` drops the error of a rider that waits for an added
+      // stop, so an abort during that request does not reject it.
+      opts.signal?.throwIfAborted();
       const grade = makeGrade(lastMetrics, endTick);
       if (opts.onProgress) {
         try {
@@ -214,6 +222,8 @@ export async function runStage(
           // A UI bug in the snapshot renderer must not abort the run.
         }
       }
+      // Each of the two callbacks can abort the run.
+      opts.signal?.throwIfAborted();
       if (stage.passFn(grade)) {
         return finalize(stage, grade, true);
       }
