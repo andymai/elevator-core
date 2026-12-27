@@ -111,6 +111,11 @@ impl DestinationDispatch {
     /// re-evaluated each pass until the currently-assigned car is
     /// within `window` ticks of the rider's origin. At that point the
     /// commitment latches and later ticks leave the assignment alone.
+    ///
+    /// The window is compared with the direct travel time at
+    /// `max_speed`. That time does not include doors, acceleration or
+    /// the stops that the car makes before the origin, so a car with a
+    /// long queue latches earlier than its real arrival suggests.
     #[must_use]
     pub const fn with_commitment_window_ticks(mut self, window: u64) -> Self {
         self.commitment_window_ticks = Some(window);
@@ -444,7 +449,8 @@ fn can_take(group: &ElevatorGroup, world: &World, car: EntityId, leg: &RouteLeg)
 }
 
 /// True when the `car` assigned to `rider` is within `window` ticks of
-/// the rider's origin, measured by raw distance / `max_speed`. Used to
+/// the rider's origin, measured by raw distance / `max_speed`. Doors,
+/// acceleration and the stops before the origin do not count. Used to
 /// decide whether a deferred commitment has latched.
 fn assigned_car_within_window(
     world: &crate::world::World,
