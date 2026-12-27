@@ -46,7 +46,7 @@ fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
     let car = sim.elevator_entity(0);
     for result in [
         sim.set_elevator_restricted_stops(car, list.clone()),
-        sim.set_rider_access(rider, list.clone()),
+        sim.set_rider_access(rider, list),
     ] {
         let error = error(result);
         assert!(error.contains("is not a stop"), "got {error:?}");
