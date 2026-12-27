@@ -1,0 +1,23 @@
+crates/elevator-tui/src/main.rs
+  s_16e4c3aefa66e5::t_73f2fa0c526e91 12
+crates/elevator-tui/src/picker.rs
+  s_16e4c3aefa66e5::t_a1bf679fde3faf 3-7,46
+crates/elevator-tui/tests/cli.rs
+  s_16e4c3aefa66e5::t_12b0e34908f6d8 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8b224a914c3d3b94918a51b364b2b65d62a96718",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
