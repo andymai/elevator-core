@@ -16,7 +16,7 @@
 
 use elevator_core::dispatch::scan::ScanDispatch;
 use elevator_core::sim::Simulation;
-use elevator_tui::state::{AppState, ShaftMode};
+use elevator_tui::state::{AppState, ScrollMotion, ShaftMode};
 use elevator_tui::ui;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -184,10 +184,109 @@ fn frame_with_committed_filter_and_scroll() {
     // Pins the events-panel suffix updating when a filter is active
     // and the user has scrolled into the log.
     let sim = demo_sim(120);
-    let mut state = AppState::new(1.0).without_welcome();
-    state.focused_pane = elevator_tui::state::FocusedPane::Events;
-    state.events_filter = "rider".into();
+    let mut state = state_with_event_log();
+    state.events_filter = "idle".into();
     state.events_scroll = 3;
     let frame = render(&sim, &state, 100, 30);
     insta::assert_snapshot!("filter_and_scroll", frame);
+}
+
+/// Rows of the events panel, without the borders.
+fn event_rows(frame: &str) -> Vec<&str> {
+    frame.lines().filter(|line| line.contains("t= ")).collect()
+}
+
+/// State with the events pane in focus and one log entry per tick.
+fn state_with_event_log() -> AppState {
+    let mut state = AppState::new(1.0).without_welcome();
+    state.focused_pane = elevator_tui::state::FocusedPane::Events;
+    let elevator = elevator_core::entity::EntityId::from(slotmap::KeyData::from_ffi(1));
+    for tick in 0..100 {
+        state.push_events(
+            tick,
+            [elevator_core::events::Event::ElevatorIdle {
+                elevator,
+                at_stop: None,
+                tick,
+            }],
+        );
+    }
+    state
+}
+
+#[test]
+fn scroll_up_from_the_bottom_moves_the_log() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+
+    state.scroll_events(ScrollMotion::Bottom);
+    let bottom = render(&sim, &state, 100, 30);
+    let bottom_rows = event_rows(&bottom);
+    assert!(bottom_rows.last().unwrap().contains("t=     0 "));
+    assert!(
+        bottom.contains(&format!("scroll {}", 100 - bottom_rows.len())),
+        "the title must show the scroll offset that is on screen:\n{bottom}"
+    );
+
+    state.scroll_events(ScrollMotion::Up);
+    let up = render(&sim, &state, 100, 30);
+    assert!(event_rows(&up).last().unwrap().contains("t=     1 "));
+}
+
+#[test]
+fn a_new_filter_starts_at_the_newest_event() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+    state.scroll_events(ScrollMotion::HalfPageDown);
+    state.open_filter_input();
+    state.filter_input_push('i');
+    state.filter_input_commit();
+    let frame = render(&sim, &state, 100, 30);
+    assert!(event_rows(&frame)[0].contains("t=    99 "));
+    assert!(!frame.contains("scroll"));
+}
+
+#[test]
+fn the_same_filter_keeps_the_place_in_the_log() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+    state.scroll_events(ScrollMotion::HalfPageDown);
+    render(&sim, &state, 100, 30);
+    state.open_filter_input();
+    state.filter_input_commit();
+    let frame = render(&sim, &state, 100, 30);
+    assert!(event_rows(&frame)[0].contains("t=    94 "));
+}
+
+#[test]
+fn a_step_down_at_the_bottom_still_follows_the_oldest_event() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+    state.scroll_events(ScrollMotion::Bottom);
+    render(&sim, &state, 100, 30);
+    state.scroll_events(ScrollMotion::Down);
+    state.scroll_events(ScrollMotion::HalfPageDown);
+    let more: Vec<_> = state.event_log.iter().take(9).cloned().collect();
+    state.event_log.extend(more);
+    let frame = render(&sim, &state, 100, 30);
+    assert!(event_rows(&frame).last().unwrap().contains("t=     0 "));
+}
+
+#[test]
+fn distance_mode_draws_each_car_once() {
+    let mut state = AppState::new(1.0).without_welcome();
+    state.shaft_mode = ShaftMode::Distance;
+    for steps in [0, 60, 120, 180, 240] {
+        let sim = demo_sim(steps);
+        let frame = render(&sim, &state, 100, 30);
+        let car_column = usize::from(ui::shaft::TEXT_PREFIX_CELLS) + 1;
+        let glyphs: Vec<char> = frame
+            .lines()
+            .skip(2)
+            .take(26)
+            .filter_map(|line| line.chars().nth(car_column))
+            .filter(|&c| c != '·')
+            .collect();
+        assert_eq!(glyphs.len(), 1, "after {steps} ticks: {glyphs:?}\n{frame}");
+    }
 }

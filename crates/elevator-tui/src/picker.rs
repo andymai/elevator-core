@@ -1,10 +1,10 @@
 //! Startup scenario picker.
 //!
-//! When the binary is launched without an explicit `--config` path
-//! we list the bundled `assets/config/*.ron` scenarios and let the
-//! user pick one with arrow keys. Returns the selected path back
-//! to `main` so the rest of the boot sequence (config load + sim
-//! build + interactive viewer) is unchanged.
+//! When the binary is launched without a config path we list the
+//! bundled `assets/config/*.ron` scenarios and let the user pick one
+//! with arrow keys. Returns the selected path back to `main` so the
+//! rest of the boot sequence (config load + sim build + interactive
+//! viewer) is unchanged.
 //!
 //! This is its own tiny ratatui sub-app with its own terminal
 //! lifetime so the main viewer's setup/teardown stays untouched.
@@ -43,7 +43,7 @@ pub fn pick_scenario() -> Result<Option<PathBuf>> {
     let scenarios = collect_scenarios(Path::new(DEFAULT_CONFIG_DIR))?;
     if scenarios.is_empty() {
         anyhow::bail!(
-            "no scenarios found in `{DEFAULT_CONFIG_DIR}/*.ron` — pass --config <path> to load a config from elsewhere"
+            "no scenarios found in `{DEFAULT_CONFIG_DIR}/*.ron` — run `elevator-tui <CONFIG>` to load a config from elsewhere"
         );
     }
 

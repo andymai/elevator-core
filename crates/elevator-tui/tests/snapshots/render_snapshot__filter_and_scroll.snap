@@ -9,14 +9,14 @@ expression: frame
 │                            ││                                                                    │
 │                            ││                                                                    │
 │                            │╰────────────────────────────────────────────────────────────────────╯
-│                            │╭┤ events · filter [all] · /rider · scroll 3 ├───────────────────────╮
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
-│                            ││                                                                    │
+│                            │╭┤ events · filter [all] · /idle · scroll 3 ├────────────────────────╮
+│                            ││t=    96 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    95 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    94 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    93 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    92 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    91 ElevIdle       e=EntityId(1v1)                             │
+│                            ││t=    90 ElevIdle       e=EntityId(1v1)                             │
 │                            │╰────────────────────────────────────────────────────────────────────╯
 │                            │╭┤ traffic · arrivals/sec ├──────────────────────────────────────────╮
 │                            ││   0/s now   avg  0.0/s   total 1                                   │
