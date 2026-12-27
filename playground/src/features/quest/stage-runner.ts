@@ -222,6 +222,8 @@ export async function runStage(
           // A UI bug in the snapshot renderer must not abort the run.
         }
       }
+      // Each of the two callbacks can abort the run.
+      opts.signal?.throwIfAborted();
       if (stage.passFn(grade)) {
         return finalize(stage, grade, true);
       }

@@ -42,10 +42,11 @@ export async function createWorkerSim(
   const QuestWorker = (await import("./worker.ts?worker")).default;
   signal?.throwIfAborted();
   const worker = new QuestWorker();
-  const handle = new WorkerSim(worker);
-  signal?.addEventListener("abort", () => {
+  const onAbort = (): void => {
     handle.dispose();
-  });
+  };
+  const handle = new WorkerSim(worker, () => signal?.removeEventListener("abort", onAbort));
+  signal?.addEventListener("abort", onAbort);
   try {
     await handle.init(opts);
   } catch (err) {
@@ -57,12 +58,15 @@ export async function createWorkerSim(
 
 export class WorkerSim {
   readonly #worker: Worker;
+  readonly #onStop: () => void;
   readonly #pending = new Map<number, PendingResolver>();
   #nextId = 1;
   #disposed = false;
 
-  constructor(worker: Worker) {
+  /** `onStop` runs once, when the worker stops for any reason. */
+  constructor(worker: Worker, onStop: () => void = () => undefined) {
     this.#worker = worker;
+    this.#onStop = onStop;
     this.#worker.addEventListener("message", this.#onMessage);
     // A wasm panic or unhandled worker exception fires `error` /
     // `messageerror` on the `Worker` object itself, not `message`. Without
@@ -213,13 +217,18 @@ export class WorkerSim {
   }
 
   dispose(): void {
+    this.#stop(new Error("WorkerSim disposed"));
+  }
+
+  #stop(reason: Error): void {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#worker.removeEventListener("message", this.#onMessage);
     this.#worker.removeEventListener("error", this.#onWorkerError);
     this.#worker.removeEventListener("messageerror", this.#onWorkerError);
     this.#worker.terminate();
-    this.#rejectAllPending(new Error("WorkerSim disposed"));
+    this.#onStop();
+    this.#rejectAllPending(reason);
   }
 
   #rejectAllPending(reason: Error): void {
@@ -272,9 +281,7 @@ export class WorkerSim {
       typeof candidate === "string" && candidate.length > 0
         ? candidate
         : "worker errored before responding";
-    this.#disposed = true;
-    this.#worker.terminate();
-    this.#rejectAllPending(new Error(message));
+    this.#stop(new Error(message));
   };
 
   readonly #onMessage = (event: MessageEvent<WorkerToHost>): void => {

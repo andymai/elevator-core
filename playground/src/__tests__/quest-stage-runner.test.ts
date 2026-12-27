@@ -53,7 +53,8 @@ class FakeWorker {
     }
     this.#tick += msg.ticks;
     const metrics = { delivered: 0, abandoned: 0 } as never;
-    return { kind: "tick-result", id, result: { tick: this.#tick, metrics } };
+    const visuals = msg.wantVisuals ? { snapshot: {} as never, events: [] } : {};
+    return { kind: "tick-result", id, result: { tick: this.#tick, metrics, ...visuals } };
   }
 }
 
@@ -154,6 +155,36 @@ describe("quest: stage runner limits", () => {
     controller.abort();
     expect(await outcome).toBe("AbortError");
   });
+
+  it.each(["onProgress", "onSnapshot"] as const)(
+    "gives no grade for an abort in %s",
+    async (callback) => {
+      const controller = new AbortController();
+      const outcome = runStage({ ...STAGE, passFn: () => true }, "", {
+        signal: controller.signal,
+        [callback]: () => {
+          controller.abort();
+        },
+      }).then(
+        (result) => result,
+        (err: unknown) => (err as Error).name,
+      );
+      expect(await outcome).toBe("AbortError");
+    },
+  );
+
+  it.each([null, "sim build: bad config"])(
+    "leaves no listener on the signal after a run (start error: %s)",
+    async (initError) => {
+      FakeWorker.initError = initError;
+      const { signal } = new AbortController();
+      const added = vi.spyOn(signal, "addEventListener");
+      const removed = vi.spyOn(signal, "removeEventListener");
+      await runStage(STAGE, "", { signal }).catch(() => undefined);
+      expect(added).toHaveBeenCalledTimes(1);
+      expect(removed.mock.calls).toEqual(added.mock.calls);
+    },
+  );
 
   it("stops the worker when the sim does not start", async () => {
     FakeWorker.initError = "sim build: bad config";
