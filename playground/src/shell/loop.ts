@@ -30,6 +30,8 @@ function stepPaneAndDrain(pane: Pane, ticks: number): Snapshot | null {
       if (line !== undefined) {
         pane.renderer.pushAssignment(ev.stop, ev.elevator, line);
       }
+    } else if (ev.kind === "rider-abandoned") {
+      pane.renderer.pushAbandon(ev.stop);
     }
   }
   return snap;

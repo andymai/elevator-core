@@ -24,7 +24,6 @@ import type { Scale } from "./layout";
 import { findNearestStop, scaleFor } from "./layout";
 import {
   type CarState,
-  type StopState,
   type Tween,
   drawTweens,
   emitAbandonWalks,
@@ -60,7 +59,6 @@ export class CanvasRenderer {
 
   readonly #accent: string;
   readonly #carStates: Map<number, CarState> = new Map();
-  readonly #stopStates: Map<number, StopState> = new Map();
   readonly #tweens: Tween[] = [];
   /** Set when the active scenario is a space-elevator-style tether. */
   #tether: TetherMeta | null = null;
@@ -110,11 +108,8 @@ export class CanvasRenderer {
   readonly #sortedYs: number[] = [];
   readonly #lineIds: number[] = [];
   readonly #stopsSorted: StopDto[] = [];
-  // Per-frame "boards landed at this stop" accumulator used by the
-  // abandonment classifier downstream in `#computeTweens`. Reused
-  // across frames so the tween hot path doesn't allocate a fresh
-  // Map every draw call.
-  readonly #boardsAtStop: Map<number, number> = new Map();
+  /** Riders who gave up since the last draw, by stop. */
+  readonly #abandonsAtStop: Map<number, number> = new Map();
 
   constructor(canvas: HTMLCanvasElement, accent: string) {
     this.#canvas = canvas;
@@ -195,6 +190,7 @@ export class CanvasRenderer {
     this.#prevVelocity.clear();
     this.#firstDrawAt = 0;
     this.#stopAssignments.clear();
+    this.#abandonsAtStop.clear();
   }
 
   /**
@@ -225,6 +221,11 @@ export class CanvasRenderer {
       this.#stopAssignments.set(stopId, byLine);
     }
     byLine.set(lineId, elevatorId);
+  }
+
+  /** Make one rider walk away from `stopId` in the next draw. */
+  pushAbandon(stopId: number): void {
+    this.#abandonsAtStop.set(stopId, (this.#abandonsAtStop.get(stopId) ?? 0) + 1);
   }
 
   #resize(): void {
@@ -633,8 +634,6 @@ export class CanvasRenderer {
     const stagger = 80 / scale;
     const halfPairW = Math.max(1.5, Math.min(2.5, s.figureStride * 0.45));
 
-    const boardsAtStop = this.#boardsAtStop;
-    boardsAtStop.clear();
     for (const car of snap.cars) {
       const prev = this.#carStates.get(car.id);
       const cx = carX.get(car.id);
@@ -649,9 +648,6 @@ export class CanvasRenderer {
 
       if (prev && cx !== undefined && loadStop !== undefined) {
         const delta = car.riders - prev.riders;
-        if (delta > 0) {
-          boardsAtStop.set(loadStop.entity_id, (boardsAtStop.get(loadStop.entity_id) ?? 0) + delta);
-        }
         if (delta !== 0) {
           const stopY = toScreenY(loadStop.y);
           const carWHere = this.#carWPerCar.get(car.id) ?? s.carW;
@@ -745,28 +741,21 @@ export class CanvasRenderer {
     }
 
     for (const stop of snap.stops) {
-      const waiting = stop.waiting_up + stop.waiting_down;
-      const prev = this.#stopStates.get(stop.entity_id);
-      if (prev) {
-        const dropped = prev.waiting - waiting;
-        const boards = boardsAtStop.get(stop.entity_id) ?? 0;
-        const abandons = Math.max(0, dropped - boards);
-        if (abandons > 0) {
-          emitAbandonWalks(this.#tweens, {
-            count: Math.min(abandons, 4),
-            now,
-            stagger,
-            duration: duration * 2.2,
-            startX: s.padX + s.labelW + 20,
-            endX: s.padX + s.labelW - 16,
-            floorY: toScreenY(stop.y),
-            color: OVERFLOW_COLOR,
-            stopId: stop.entity_id,
-          });
-        }
-      }
-      this.#stopStates.set(stop.entity_id, { waiting });
+      const abandons = this.#abandonsAtStop.get(stop.entity_id);
+      if (abandons === undefined) continue;
+      emitAbandonWalks(this.#tweens, {
+        count: Math.min(abandons, 4),
+        now,
+        stagger,
+        duration: duration * 2.2,
+        startX: s.padX + s.labelW + 20,
+        endX: s.padX + s.labelW - 16,
+        floorY: toScreenY(stop.y),
+        color: OVERFLOW_COLOR,
+        stopId: stop.entity_id,
+      });
     }
+    this.#abandonsAtStop.clear();
 
     // Reap completed tweens via in-place compaction.
     {
@@ -784,11 +773,6 @@ export class CanvasRenderer {
     if (this.#carStates.size > snap.cars.length) {
       for (const id of this.#carStates.keys()) {
         if (!this.#carById.has(id)) this.#carStates.delete(id);
-      }
-    }
-    if (this.#stopStates.size > snap.stops.length) {
-      for (const id of this.#stopStates.keys()) {
-        if (!this.#stopIdxById.has(id)) this.#stopStates.delete(id);
       }
     }
   }
