@@ -45,7 +45,7 @@ function asCanvas(element: FakeElement): HTMLCanvasElement {
       measureText: () => ({ width: 20 }),
       createLinearGradient: () => ({ addColorStop: ignore }),
     },
-    { get: (target, name) => Reflect.get(target, name) ?? ignore, set: () => true },
+    { get: (target, name): unknown => Reflect.get(target, name) ?? ignore, set: () => true },
   );
   const size = { clientWidth: 900, clientHeight: 600, width: 900, height: 600 };
   Object.assign(element, size, { getContext: () => context });
