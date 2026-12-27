@@ -2009,8 +2009,8 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a JS error if a rider is still under way after `max_ticks`
-    /// (infinite-loop guard).
+    /// The result has the kind `err` if a rider is still under way after
+    /// `max_ticks` (infinite-loop guard).
     #[wasm_bindgen(js_name = runUntilQuiet)]
     pub fn run_until_quiet(&mut self, max_ticks: u64) -> WasmU64Result {
         self.inner
