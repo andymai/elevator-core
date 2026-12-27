@@ -41,11 +41,13 @@ let controllerLineOffset = 0;
 /** Empty when the runtime leaves the `sourceURL` name out of its stacks. */
 let controllerFrameName = CONTROLLER_SOURCE_NAME;
 {
-  // Same `Function` access pattern `handleLoadController` uses below.
-  const ProbeCtor = Function;
   try {
     // Two empty body lines so we don't share line 1 with the wrapper.
-    new ProbeCtor(`\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`)();
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the body is a constant
+    const throwProbe = new Function(
+      `\n\nthrow new Error("__quest_probe__")${SOURCE_URL_SUFFIX}`,
+    ) as () => void;
+    throwProbe();
   } catch (probe) {
     const { stack } = probe as Error;
     if (!stack?.includes(CONTROLLER_SOURCE_NAME)) controllerFrameName = "";
