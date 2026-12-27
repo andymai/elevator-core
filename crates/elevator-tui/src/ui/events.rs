@@ -113,7 +113,7 @@ const fn category_color(category: EventCategory) -> ratatui::style::Color {
 }
 
 /// Categories in the same order as the digit hotkeys (1 = first).
-const ALL_CATEGORIES_ORDERED: &[(EventCategory, &str)] = &[
+pub(crate) const ALL_CATEGORIES_ORDERED: &[(EventCategory, &str)] = &[
     (EventCategory::Elevator, "Elev"),
     (EventCategory::Rider, "Rdr"),
     (EventCategory::Dispatch, "Dsp"),

@@ -628,25 +628,14 @@ impl AppState {
     }
 }
 
-/// Every known [`EventCategory`] variant.
+/// Every [`EventCategory`], as the initial filter set.
 ///
-/// `EventCategory` is `#[non_exhaustive]`, so a downstream crate can't
-/// write an exhaustive `match` against it — adding a new variant in
-/// `elevator-core` would not be a compile error here. The test
-/// `all_categories_set_size_matches_known_variants` pins the count at
-/// runtime; if it fails after a core update, add the new variant
-/// here and a matching digit hotkey in `app::digit_to_category`.
+/// The hotkeys and the panel title name each category by hand. The test
+/// `each_category_has_a_hotkey_and_a_label` fails when a category that
+/// `elevator-core` adds is not in them.
 #[must_use]
 pub fn all_categories() -> HashSet<EventCategory> {
-    HashSet::from([
-        EventCategory::Elevator,
-        EventCategory::Rider,
-        EventCategory::Dispatch,
-        EventCategory::Topology,
-        EventCategory::Reposition,
-        EventCategory::Direction,
-        EventCategory::Observability,
-    ])
+    EventCategory::ALL.iter().copied().collect()
 }
 
 /// Extract the elevator entity an event most directly concerns,
@@ -786,13 +775,5 @@ mod tests {
         // The event loop in app.rs uses this counter to reset its
         // wall-clock display timer; a stale counter would let the
         // second flash inherit the first's age and disappear early.
-    }
-
-    #[test]
-    fn all_categories_set_size_matches_known_variants() {
-        // Pin the expected count so a new EventCategory variant in core
-        // forces an update here. Bumping this is a one-line ack that the
-        // TUI's filter UI needs a new toggle hotkey too.
-        assert_eq!(all_categories().len(), 7);
     }
 }

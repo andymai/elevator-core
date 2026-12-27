@@ -1122,6 +1122,22 @@ pub enum EventCategory {
     Observability,
 }
 
+impl EventCategory {
+    /// Every category, in declaration order.
+    ///
+    /// The enum is `#[non_exhaustive]`, so a consumer cannot build this list
+    /// with an exhaustive match.
+    pub const ALL: &'static [Self] = &[
+        Self::Elevator,
+        Self::Rider,
+        Self::Dispatch,
+        Self::Topology,
+        Self::Reposition,
+        Self::Direction,
+        Self::Observability,
+    ];
+}
+
 impl Event {
     /// Classify this event into a coarse-grained [`EventCategory`].
     ///
