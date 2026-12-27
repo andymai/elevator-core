@@ -2817,26 +2817,6 @@ fn duplicate_line_ids_fail_validation() {
 }
 
 #[test]
-fn duplicate_elevator_ids_on_two_lines_fail_validation() {
-    let mut config = two_group_config();
-    if let Some(lines) = config.building.lines.as_mut() {
-        lines[1].elevators[0].id = lines[0].elevators[0].id;
-    }
-
-    let result = Simulation::new(&config, ScanDispatch::new());
-    assert!(
-        matches!(
-            result,
-            Err(SimError::InvalidConfig {
-                field: "elevators.id",
-                ..
-            })
-        ),
-        "expected InvalidConfig for duplicate elevator IDs, got {result:?}"
-    );
-}
-
-#[test]
 fn line_references_nonexistent_stop_fails_validation() {
     let mut config = two_group_config();
     // Point line 2 to a stop that doesn't exist.

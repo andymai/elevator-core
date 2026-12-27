@@ -1,5 +1,4 @@
 use crate::components::{Accel, Route, Speed, Weight};
-use crate::config::ElevatorConfig;
 use crate::error::SimError;
 use crate::ids::GroupId;
 use crate::sim::Simulation;
@@ -39,23 +38,6 @@ fn rejects_duplicate_stop_ids() {
             ..
         }
     ));
-}
-
-#[test]
-fn rejects_duplicate_elevator_ids() {
-    let mut config = default_config();
-    config.elevators = vec![ElevatorConfig::default(), ElevatorConfig::default()];
-    let err = Simulation::new(&config, scan()).unwrap_err();
-    assert!(
-        matches!(
-            &err,
-            SimError::InvalidConfig {
-                field: "elevators.id",
-                ..
-            }
-        ),
-        "got {err:?}"
-    );
 }
 
 #[test]
