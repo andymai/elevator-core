@@ -43,7 +43,8 @@ export async function createWorkerSim(
   signal?.throwIfAborted();
   const worker = new QuestWorker();
   const onAbort = (): void => {
-    handle.dispose();
+    const reason: unknown = signal?.reason;
+    handle.dispose(reason instanceof Error ? reason : undefined);
   };
   const handle = new WorkerSim(worker, () => signal?.removeEventListener("abort", onAbort));
   signal?.addEventListener("abort", onAbort);
@@ -216,8 +217,8 @@ export class WorkerSim {
     });
   }
 
-  dispose(): void {
-    this.#stop(new Error("WorkerSim disposed"));
+  dispose(reason = new Error("WorkerSim disposed")): void {
+    this.#stop(reason);
   }
 
   #stop(reason: Error): void {
@@ -227,8 +228,8 @@ export class WorkerSim {
     this.#worker.removeEventListener("error", this.#onWorkerError);
     this.#worker.removeEventListener("messageerror", this.#onWorkerError);
     this.#worker.terminate();
-    this.#onStop();
     this.#rejectAllPending(reason);
+    this.#onStop();
   }
 
   #rejectAllPending(reason: Error): void {

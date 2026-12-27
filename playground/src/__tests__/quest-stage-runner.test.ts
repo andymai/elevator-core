@@ -128,14 +128,14 @@ describe("quest: stage runner limits", () => {
     FakeWorker.silentKind = kind;
     const controller = new AbortController();
     const outcome = runStage(STAGE, "", { signal: controller.signal }).catch(
-      (err: unknown) => (err as Error).message,
+      (err: unknown) => (err as Error).name,
     );
     await vi.advanceTimersByTimeAsync(10);
     expect(FakeWorker.last.terminated).toBe(false);
 
     controller.abort();
     expect(FakeWorker.last.terminated).toBe(true);
-    expect(await outcome).toBe("WorkerSim disposed");
+    expect(await outcome).toBe("AbortError");
   });
 
   it("gives no grade for an abort while a rider waits for an added floor", async () => {
