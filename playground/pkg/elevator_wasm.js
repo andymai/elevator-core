@@ -1301,8 +1301,8 @@ export class WasmSim {
      * # Errors
      *
      * Returns a JS error if the rider does not exist, is not `Waiting` or
-     * `Resident`, or the route's origin does not match the rider's
-     * current stop.
+     * `Resident`, the route's origin does not match the rider's current
+     * stop, or `to_stop_ref` is not a stop.
      * @param {bigint} rider_ref
      * @param {bigint} from_stop_ref
      * @param {bigint} to_stop_ref
@@ -1590,7 +1590,8 @@ export class WasmSim {
      *
      * # Errors
      *
-     * Returns a JS error if the elevator does not exist.
+     * Returns a JS error if the elevator does not exist or an entry is not
+     * a stop. The elevator then keeps its old set.
      * @param {bigint} elevator_ref
      * @param {BigUint64Array} stop_refs
      * @returns {WasmVoidResult}
@@ -1704,7 +1705,8 @@ export class WasmSim {
      *
      * # Errors
      *
-     * Returns a JS error if the rider does not exist.
+     * Returns a JS error if the rider does not exist or an entry is not a
+     * stop. The rider then keeps its old set.
      * @param {bigint} rider_ref
      * @param {BigUint64Array} allowed_stop_refs
      * @returns {WasmVoidResult}
@@ -1722,7 +1724,8 @@ export class WasmSim {
      *
      * # Errors
      *
-     * Returns a JS error if the rider does not exist.
+     * Returns a JS error if the rider does not exist or `to_stop_ref` is
+     * not a stop. The rider then keeps its route.
      * @param {bigint} rider_ref
      * @param {bigint} from_stop_ref
      * @param {bigint} to_stop_ref
@@ -1986,7 +1989,8 @@ export class WasmSim {
      * # Errors
      *
      * Returns a JS error if either stop does not exist, the origin
-     * equals the destination, or no route over enabled stops exists.
+     * equals the destination, `weight` is negative or not finite, or no
+     * route over enabled stops exists.
      * @param {bigint} origin_ref
      * @param {bigint} destination_ref
      * @param {number} weight
@@ -2021,7 +2025,7 @@ export class WasmSim {
      *
      * Returns a Result-shaped object: `{ kind: "ok", value: number }`
      * on success, or `{ kind: "err", error: "..." }` if either stop
-     * id is unknown, the rider is rejected by the sim, or the
+     * id is unknown, `weight` is negative or not finite, or the
      * `(origin, destination)` route can't be auto-detected.
      * @param {number} origin
      * @param {number} destination
