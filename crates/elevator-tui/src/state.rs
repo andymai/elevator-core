@@ -525,8 +525,14 @@ impl AppState {
     ///
     /// The motion starts from the offset that is on screen, so a step up
     /// from past the end moves the log at once. The renderer clamps the
-    /// result to the available content.
+    /// result to the available content. `usize::MAX` follows the oldest
+    /// event while the log grows, and only a step up ends that.
     pub const fn scroll_events(&mut self, motion: ScrollMotion) {
+        if self.events_scroll == usize::MAX
+            && matches!(motion, ScrollMotion::Down | ScrollMotion::HalfPageDown)
+        {
+            return;
+        }
         let max = self.events_max_scroll.get();
         let shown = if self.events_scroll < max {
             self.events_scroll
@@ -564,10 +570,12 @@ impl AppState {
         }
     }
 
-    /// Commit the in-progress filter, leaving filter-input mode. The panel
-    /// goes back to the newest event that matches.
+    /// Commit the in-progress filter, leaving filter-input mode. With a new
+    /// filter, the panel goes back to the newest event that matches.
     pub fn filter_input_commit(&mut self) {
-        if let Some(text) = self.pending_filter.take() {
+        if let Some(text) = self.pending_filter.take()
+            && text != self.events_filter
+        {
             self.events_filter = text;
             self.events_scroll = 0;
         }

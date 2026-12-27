@@ -247,6 +247,32 @@ fn a_new_filter_starts_at_the_newest_event() {
 }
 
 #[test]
+fn the_same_filter_keeps_the_place_in_the_log() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+    state.scroll_events(ScrollMotion::HalfPageDown);
+    render(&sim, &state, 100, 30);
+    state.open_filter_input();
+    state.filter_input_commit();
+    let frame = render(&sim, &state, 100, 30);
+    assert!(event_rows(&frame)[0].contains("t=    94 "));
+}
+
+#[test]
+fn a_step_down_at_the_bottom_still_follows_the_oldest_event() {
+    let sim = demo_sim(1);
+    let mut state = state_with_event_log();
+    state.scroll_events(ScrollMotion::Bottom);
+    render(&sim, &state, 100, 30);
+    state.scroll_events(ScrollMotion::Down);
+    state.scroll_events(ScrollMotion::HalfPageDown);
+    let more: Vec<_> = state.event_log.iter().take(9).cloned().collect();
+    state.event_log.extend(more);
+    let frame = render(&sim, &state, 100, 30);
+    assert!(event_rows(&frame).last().unwrap().contains("t=     0 "));
+}
+
+#[test]
 fn distance_mode_draws_each_car_once() {
     let mut state = AppState::new(1.0).without_welcome();
     state.shaft_mode = ShaftMode::Distance;
