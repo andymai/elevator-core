@@ -2119,16 +2119,19 @@ impl WasmSim {
         allowed_stop_refs: Vec<u64>,
     ) -> WasmVoidResult {
         (|| -> Result<(), String> {
+            let rider = u64_to_entity(rider_ref);
             let allowed: std::collections::HashSet<EntityId> =
                 allowed_stop_refs.into_iter().map(u64_to_entity).collect();
             let unknown = allowed
                 .iter()
                 .filter(|&&id| self.inner.world().stop(id).is_none());
-            if let Some(&id) = unknown.min() {
+            if self.inner.world().rider(rider).is_some()
+                && let Some(&id) = unknown.min()
+            {
                 return Err(format!("set_rider_access: {}", SimError::NotAStop(id)));
             }
             self.inner
-                .set_rider_access(u64_to_entity(rider_ref), allowed)
+                .set_rider_access(rider, allowed)
                 .map_err(|e| format!("set_rider_access: {e}"))
         })()
         .into()

@@ -4075,8 +4075,9 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_shortest(
 
 /// Replace a rider's allowed-stops set. Pass `count = 0` to clear.
 ///
-/// Returns `EvStatus_InvalidArg` if an entry is not a stop. The rider then
-/// keeps its old set.
+/// Returns `EvStatus_NotFound` if the rider does not exist, and
+/// `EvStatus_InvalidArg` if an entry is not a stop. The rider then keeps
+/// its old set.
 ///
 /// # Safety
 ///
@@ -4122,7 +4123,9 @@ pub unsafe extern "C" fn ev_sim_set_rider_access(
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
         let unknown = set.iter().filter(|&&id| ev.sim.world().stop(id).is_none());
-        if let Some(&id) = unknown.min() {
+        if ev.sim.world().rider(rider).is_some()
+            && let Some(&id) = unknown.min()
+        {
             let e = elevator_core::error::SimError::NotAStop(id);
             set_last_error(format!("set_rider_access: {e}"));
             return EvStatus::InvalidArg;

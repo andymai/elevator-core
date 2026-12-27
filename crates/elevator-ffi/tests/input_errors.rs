@@ -185,6 +185,26 @@ fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
 }
 
 #[test]
+fn a_missing_target_comes_before_a_bad_stop_list() {
+    let sim = build();
+    let rider = spawn(sim);
+    let elevator = unsafe { ev_sim_elevator_entity(sim, 0) };
+    assert_eq!(unsafe { ev_sim_despawn_rider(sim, rider) }, EvStatus::Ok);
+    let calls: [StopListCall; 2] = [
+        ev_sim_set_elevator_restricted_stops,
+        ev_sim_set_rider_access,
+    ];
+    for call in calls {
+        assert_eq!(
+            unsafe { call(sim, rider, &raw const elevator, 1) },
+            EvStatus::NotFound
+        );
+        assert!(!last_error().contains("is not a stop"));
+    }
+    unsafe { ev_sim_destroy(sim) };
+}
+
+#[test]
 fn a_direct_route_refuses_an_entity_that_is_not_a_stop() {
     let sim = build();
     let rider = spawn(sim);

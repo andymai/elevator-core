@@ -2071,8 +2071,9 @@ enum EvStatus ev_sim_reroute_rider_shortest(struct EvSim *handle,
 /**
  * Replace a rider's allowed-stops set. Pass `count = 0` to clear.
  *
- * Returns `EvStatus_InvalidArg` if an entry is not a stop. The rider then
- * keeps its old set.
+ * Returns `EvStatus_NotFound` if the rider does not exist, and
+ * `EvStatus_InvalidArg` if an entry is not a stop. The rider then keeps
+ * its old set.
  *
  * # Safety
  *
