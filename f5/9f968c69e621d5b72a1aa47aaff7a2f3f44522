@@ -1,0 +1,24 @@
+playground/src/features/quest/worker-sim.ts
+  s_16e4c3aefa66e5::t_e50079cd81e6c1 31-38,43,46-48
+playground/src/__tests__/quest-stage-runner.test.ts
+  s_16e4c3aefa66e5::t_8ac2dfd6aadde4 126-127,140-155
+  s_16e4c3aefa66e5::t_907203d1b028eb 156-157
+playground/src/features/quest/stage-runner.ts
+  s_16e4c3aefa66e5::t_e50079cd81e6c1 146-157,206-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f59f968c69e621d5b72a1aa47aaff7a2f3f44522",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
