@@ -1,0 +1,14 @@
+playground/src/__tests__/rider-walks.test.ts
+  h_b755e1950659f4 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6376e41f8fe22d3841f92f18f6ee56895f506aa3",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
