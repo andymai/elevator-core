@@ -1,0 +1,31 @@
+crates/elevator-core/src/components/route.rs
+  s_16e4c3aefa66e5::t_992914f9c34335 107-114
+crates/elevator-core/src/sim/accessors.rs
+  s_16e4c3aefa66e5::t_defaba54af1c77 203-216
+crates/elevator-core/src/sim/lifecycle.rs
+  s_16e4c3aefa66e5::t_817f796e15bcee 145-146,162,437-438,444-450
+crates/elevator-core/src/sim/rider.rs
+  s_16e4c3aefa66e5::t_c6e6165fd4a591 564-565,595-599
+crates/elevator-core/src/sim/topology.rs
+  s_16e4c3aefa66e5::t_6ce1bc2a2448fc 141-145,182
+crates/elevator-core/src/tests/access_tests.rs
+  s_16e4c3aefa66e5::t_c6ab838dd4dc2e 4,473-513
+crates/elevator-core/src/tests/error_tests.rs
+  s_16e4c3aefa66e5::t_bd0ccc0200493a 1,4,244-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b168e406de33037056335a018d6f9524a1139190",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
