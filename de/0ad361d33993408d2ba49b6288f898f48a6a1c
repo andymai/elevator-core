@@ -1,0 +1,25 @@
+crates/elevator-tui/src/state.rs
+  s_16e4c3aefa66e5::t_5750d22333e325 371-374,440,524-528,530-535,537-540,567-568,572
+crates/elevator-tui/src/ui/events.rs
+  s_16e4c3aefa66e5::t_fee7bb48892e6c 23,46-49,64-70,93,96
+crates/elevator-tui/tests/render_snapshot.rs
+  s_16e4c3aefa66e5::t_bc773ad1005304 19,187-188,194-248
+crates/elevator-tui/tests/snapshots/render_snapshot__filter_and_scroll.snap
+  s_16e4c3aefa66e5::t_23f3374759a888 12-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de0ad361d33993408d2ba49b6288f898f48a6a1c",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
