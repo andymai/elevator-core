@@ -3,12 +3,13 @@ import { scenarioById } from "../domain";
 import { makePane, type Pane, type PaneHandles } from "../features/compare-pane";
 import { bootQuestPane, stageById, type HostToWorker } from "../features/quest";
 import { mountQuestEditor, type QuestEditor } from "../features/quest/editor";
-import { emitAbandonWalks, emitBoardWalks } from "../render/tweens";
+import { CanvasRenderer } from "../render";
+import { emitAbandonWalks, emitAlightWalks, emitBoardWalks } from "../render/tweens";
 import { loop } from "../shell/loop";
 import type { State } from "../shell/state";
 import type { UiHandles } from "../shell/wire-ui";
 import { TrafficDriver } from "../sim";
-import type { EventDto } from "../types";
+import type { CarDto, EventDto, Snapshot } from "../types";
 import { FakeElement, installFakeDom, type FakeDom } from "./fake-dom";
 import { installWorkerGlobals } from "./quest-worker-harness";
 
@@ -79,6 +80,50 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("rider walks between two snapshots", () => {
+  function snapshotOf(phase: CarDto["phase"], riders: number): Snapshot {
+    const stops = [0, 1, 2].map((id) => ({
+      entity_id: id,
+      stop_id: id,
+      name: `Stop ${id}`,
+      y: id * 4,
+      waiting: 0,
+      waiting_up: 0,
+      waiting_down: 0,
+      waiting_by_line: [],
+      residents: 0,
+    }));
+    const car: CarDto = {
+      id: 9,
+      line: 8,
+      y: 4,
+      v: 0,
+      phase,
+      target: undefined,
+      load: 0,
+      capacity: 800,
+      riders,
+      min_served_y: 0,
+      max_served_y: 8,
+    };
+    return { tick: 0, dt: 1 / 60, cars: [car], stops };
+  }
+
+  it.each(["loading", "door-closing"] as const)(
+    "riders walk in and out when the second snapshot is %s",
+    (phase) => {
+      const renderer = new CanvasRenderer(asCanvas(new FakeElement()), "#fff");
+      renderer.draw(snapshotOf("door-opening", 0), 1);
+      renderer.draw(snapshotOf(phase, 2), 1);
+      expect(walks(emitBoardWalks)).toEqual(new Map([[1, 2]]));
+
+      renderer.draw(snapshotOf(phase, 1), 1);
+      expect(vi.mocked(emitAlightWalks)).toHaveBeenCalledOnce();
+      expect(vi.mocked(emitAlightWalks).mock.lastCall?.[1].count).toBe(1);
+    },
+  );
 });
 
 describe("rider walks in a Quest run", () => {

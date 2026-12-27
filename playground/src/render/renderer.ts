@@ -638,8 +638,11 @@ export class CanvasRenderer {
       const prev = this.#carStates.get(car.id);
       const cx = carX.get(car.id);
       const nearest = findNearestStop(snap.stops, car.y);
+      // The doors can start to close between the boarding tick and the draw.
       const loadStop =
-        car.phase === "loading" && nearest !== undefined && nearest.dist < 0.5
+        (car.phase === "loading" || car.phase === "door-closing") &&
+        nearest !== undefined &&
+        nearest.dist < 0.5
           ? nearest.stop
           : undefined;
 
