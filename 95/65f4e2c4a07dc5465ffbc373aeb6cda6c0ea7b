@@ -1,0 +1,14 @@
+playground/src/features/quest/dom-utils.ts
+  h_b755e1950659f4 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9565f4e2c4a07dc5465ffbc373aeb6cda6c0ea7b",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
