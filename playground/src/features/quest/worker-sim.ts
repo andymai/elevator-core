@@ -28,14 +28,24 @@ export interface WorkerSimOptions {
   readonly reposition?: RepositionStrategyName;
 }
 
-/** Instantiate a Quest worker and complete its `init` handshake. */
-export async function createWorkerSim(opts: WorkerSimOptions): Promise<WorkerSim> {
+/**
+ * Instantiate a Quest worker and complete its `init` handshake. Aborting
+ * `signal` stops the worker at any time, also before it answers.
+ */
+export async function createWorkerSim(
+  opts: WorkerSimOptions,
+  signal?: AbortSignal,
+): Promise<WorkerSim> {
   // Vite bundles `?worker` imports as a separate chunk and produces a
   // constructor that builds a fresh Worker per call. The `module`
   // type lets the worker use ESM `import` for protocol types.
   const QuestWorker = (await import("./worker.ts?worker")).default;
+  signal?.throwIfAborted();
   const worker = new QuestWorker();
   const handle = new WorkerSim(worker);
+  signal?.addEventListener("abort", () => {
+    handle.dispose();
+  });
   try {
     await handle.init(opts);
   } catch (err) {

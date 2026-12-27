@@ -143,22 +143,20 @@ export async function runStage(
   const batchTicks = Math.max(1, Math.floor(opts.batchTicks ?? 60));
   const timeout = opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs };
 
-  const sim = await createWorkerSim({
-    configRon: stage.configRon,
-    // The baseline strategy seeds dispatch before the controller runs;
-    // a `setStrategyJs` call in the controller (when `setStrategyJs`
-    // is unlocked) replaces it. SCAN is a safe default — every config
-    // accepts it, and it produces movement so a controller that
-    // forgets to set its own strategy still makes progress.
-    strategy: "scan",
-  });
-  const stop = (): void => {
-    sim.dispose();
-  };
-  opts.signal?.addEventListener("abort", stop);
+  const sim = await createWorkerSim(
+    {
+      configRon: stage.configRon,
+      // The baseline strategy seeds dispatch before the controller runs;
+      // a `setStrategyJs` call in the controller (when `setStrategyJs`
+      // is unlocked) replaces it. SCAN is a safe default — every config
+      // accepts it, and it produces movement so a controller that
+      // forgets to set its own strategy still makes progress.
+      strategy: "scan",
+    },
+    opts.signal,
+  );
 
   try {
-    opts.signal?.throwIfAborted();
     // Sort seeds by arrival tick so the runner can walk a single
     // cursor as the sim advances. The stable, immutable input is
     // copied to a local list so callers can keep their `readonly`
@@ -205,6 +203,9 @@ export async function runStage(
         endTick,
         timeout,
       );
+      // `spawnDueRiders` drops the error of a rider that waits for an added
+      // stop, so an abort during that request does not reject it.
+      opts.signal?.throwIfAborted();
       const grade = makeGrade(lastMetrics, endTick);
       if (opts.onProgress) {
         try {
@@ -234,7 +235,6 @@ export async function runStage(
     // `false` — pass that through so `finalize` doesn't re-evaluate.
     return finalize(stage, makeGrade(lastMetrics, endTick), false);
   } finally {
-    opts.signal?.removeEventListener("abort", stop);
     sim.dispose();
   }
 }

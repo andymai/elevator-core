@@ -123,8 +123,8 @@ describe("quest: stage runner limits", () => {
     expect(FakeWorker.last.terminated).toBe(true);
   });
 
-  it("stops the worker when the signal aborts", async () => {
-    FakeWorker.silentKind = "tick";
+  it.each(["init", "tick"] as const)("stops the worker on an abort during %s", async (kind) => {
+    FakeWorker.silentKind = kind;
     const controller = new AbortController();
     const outcome = runStage(STAGE, "", { signal: controller.signal }).catch(
       (err: unknown) => (err as Error).message,
@@ -135,6 +135,24 @@ describe("quest: stage runner limits", () => {
     controller.abort();
     expect(FakeWorker.last.terminated).toBe(true);
     expect(await outcome).toBe("WorkerSim disposed");
+  });
+
+  it("gives no grade for an abort while a rider waits for an added floor", async () => {
+    FakeWorker.silentKind = "spawn-rider";
+    const controller = new AbortController();
+    const stage = {
+      ...STAGE,
+      addedStops: [5],
+      seedRiders: [{ origin: 0, destination: 5, atTick: 60 }],
+      passFn: () => true,
+    };
+    const outcome = runStage(stage, "", { signal: controller.signal }).then(
+      (result) => result,
+      (err: unknown) => (err as Error).name,
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    controller.abort();
+    expect(await outcome).toBe("AbortError");
   });
 
   it("stops the worker when the sim does not start", async () => {
