@@ -1458,24 +1458,25 @@ impl WasmSim {
 
     /// Best ETA (ticks) to `stop_ref` across every dispatch-eligible
     /// elevator, optionally filtered by indicator-lamp `direction`
-    /// (`"up"` / `"down"` / `"either"`). Returns a flat
+    /// (`"up"` / `"down"` / `"forward"` / `"either"`). Returns a flat
     /// `[elevator_ref, eta_ticks]` pair, or an empty array if no
     /// eligible car has the stop queued.
     ///
     /// # Errors
     ///
     /// Returns a JS error if `direction` is not `"up"` / `"down"` /
-    /// `"either"`.
+    /// `"forward"` / `"either"`.
     #[wasm_bindgen(js_name = bestEta)]
     pub fn best_eta(&self, stop_ref: u64, direction: &str) -> Result<Vec<u64>, JsError> {
         use elevator_core::components::Direction;
         let dir = match direction {
             "up" => Direction::Up,
             "down" => Direction::Down,
+            "forward" => Direction::Forward,
             "either" => Direction::Either,
             other => {
                 return Err(JsError::new(&format!(
-                    "direction must be 'up' / 'down' / 'either', got {other:?}"
+                    "direction must be 'up' / 'down' / 'forward' / 'either', got {other:?}"
                 )));
             }
         };
@@ -1494,7 +1495,7 @@ impl WasmSim {
     // surface as `T | undefined` in JS via wasm-bindgen's standard
     // mapping; missing/disabled entities return `undefined`. Direction
     // labels match the rest of the wasm contract (`"up"` / `"down"` /
-    // `"either"`).
+    // `"forward"` / `"either"`).
 
     /// Current velocity (distance/tick) of `elevator_ref`. Positive = up,
     /// negative = down. Returns `undefined` if the entity has no velocity
@@ -1570,9 +1571,9 @@ impl WasmSim {
         u32::try_from(self.inner.occupancy(u64_to_entity(elevator_ref).into())).unwrap_or(u32::MAX)
     }
 
-    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`, or
-    /// `"either"` (idle / no committed direction). Returns `undefined`
-    /// for missing entities.
+    /// Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`,
+    /// `"forward"` (a car on a one-way Loop line) or `"either"` (idle / no
+    /// committed direction). Returns `undefined` for missing entities.
     #[wasm_bindgen(js_name = elevatorDirection)]
     #[must_use]
     pub fn elevator_direction(&self, elevator_ref: u64) -> Option<String> {
