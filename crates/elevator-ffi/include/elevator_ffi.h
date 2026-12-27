@@ -2014,8 +2014,8 @@ enum EvStatus ev_sim_set_rider_route_shortest(struct EvSim *handle,
                                               uint64_t to_stop_entity_id);
 
 /**
- * Give a `Resident` rider a single-leg route via `group_id`,
- * transitioning them back to `Waiting`. The route's first leg origin
+ * Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
+ * A `Resident` rider goes back to `Waiting`. The route's first leg origin
  * must match the rider's current stop.
  *
  * # Safety
@@ -2029,9 +2029,9 @@ enum EvStatus ev_sim_reroute_rider_direct(struct EvSim *handle,
                                           uint32_t group_id);
 
 /**
- * Give a `Resident` rider a multi-leg route to `to_stop` built from
- * `shortest_route(rider's current_stop → to_stop)`, transitioning them
- * back to `Waiting`.
+ * Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop` built
+ * from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
+ * goes back to `Waiting`.
  *
  * Returns `EvStatus_NotFound` if the rider has no current stop or
  * no route exists.
