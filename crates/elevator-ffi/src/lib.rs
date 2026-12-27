@@ -1844,8 +1844,8 @@ pub struct EvAssignment {
 /// constants so the C ABI is stable across Rust enum-layout changes.
 ///
 /// The constants 1..=9 are the original v3 set kept stable for binary
-/// compatibility. v4 added 10..=49 mirroring every public core `Event`
-/// variant. Unknown / future variants surface as
+/// compatibility. v4 added 10..=49. Together the constants mirror every
+/// public core `Event` variant. Unknown / future variants surface as
 /// [`EvEvent::kind`] = `UNKNOWN`.
 #[allow(clippy::doc_markdown, clippy::too_long_first_doc_paragraph)]
 pub mod ev_event_kind {
@@ -2001,6 +2001,8 @@ pub mod ev_event_kind {
     /// list should query `ev_sim_residents_at` before the stop is
     /// removed.
     pub const RESIDENTS_AT_REMOVED_STOP: u8 = 49;
+    /// `Event::RepositionConfigNotRestored`. Fields: `group`, `tick`.
+    pub const REPOSITION_CONFIG_NOT_RESTORED: u8 = 50;
 
     /// Reserved sentinel for variants the FFI does not yet mirror.
     /// Consumers should ignore events with this kind to stay
@@ -2104,7 +2106,8 @@ pub struct EvEvent {
     pub code2: u8,
     /// Group id payload (for `LineAdded`, `LineRemoved`, `LineReassigned`,
     /// `StopAdded`, `ElevatorAdded`, `ElevatorRemoved`,
-    /// `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`).
+    /// `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`,
+    /// `RepositionConfigNotRestored`).
     /// `0` for kinds that don't carry a group.
     pub group: u32,
     /// Tick the event was emitted on.
@@ -2158,7 +2161,7 @@ pub struct EvEvent {
 /// `ev_sim_step` each tick to catch new events.
 ///
 /// As of ABI v4 the FFI surfaces every public core `Event` variant —
-/// 49 kinds in total. The per-kind field map (which `EvEvent` slots
+/// 50 kinds in total. The per-kind field map (which `EvEvent` slots
 /// carry meaningful data) lives on each constant in the
 /// [`ev_event_kind`] module. Variants the FFI hasn't enumerated yet
 /// surface as [`UNKNOWN`](ev_event_kind::UNKNOWN) so consumers stay
@@ -2419,6 +2422,7 @@ fn refill_pending_events(ev: &mut EvSim) {
                 enc::reposition_strategy_not_restored(e)
             }
             e @ Event::DispatchConfigNotRestored { .. } => enc::dispatch_config_not_restored(e),
+            e @ Event::RepositionConfigNotRestored { .. } => enc::reposition_config_not_restored(e),
             // Drop unknown / non-public variants — caller saw them as
             // UNKNOWN, but emitting an actual event keeps the order
             // stable.
