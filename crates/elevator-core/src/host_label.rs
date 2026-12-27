@@ -86,6 +86,19 @@ pub const fn direction(dir: Direction) -> &'static str {
     }
 }
 
+/// Format a [`CallDirection`] as `"up"` / `"down"`.
+///
+/// `CallDirection` is `#[non_exhaustive]`; unrecognised variants give
+/// `"unknown"`.
+#[must_use]
+pub const fn call_direction(dir: CallDirection) -> &'static str {
+    match dir {
+        CallDirection::Up => "up",
+        CallDirection::Down => "down",
+        _ => "unknown",
+    }
+}
+
 /// Parse a kebab-case label into a [`CallDirection`].
 ///
 /// Only `"up"` and `"down"` are valid hall-call directions; everything
@@ -163,6 +176,13 @@ mod tests {
         assert_eq!(direction(Direction::Up), "up");
         assert_eq!(direction(Direction::Down), "down");
         assert_eq!(direction(Direction::Either), "either");
+    }
+
+    #[test]
+    fn call_direction_round_trips() {
+        for dir in [CallDirection::Up, CallDirection::Down] {
+            assert_eq!(parse_call_direction(call_direction(dir)), Ok(dir));
+        }
     }
 
     #[test]

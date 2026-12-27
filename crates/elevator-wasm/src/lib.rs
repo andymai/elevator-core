@@ -1697,6 +1697,8 @@ impl WasmSim {
     /// Insert `stop_ref` at the front of `elevator_ref`'s destination
     /// queue ("go here next"). On the next `AdvanceQueue` phase the car
     /// redirects to this new front if it differs from the current target.
+    /// Adjacent duplicates are suppressed (no-op if the queue's first
+    /// entry already equals `stop_ref`).
     ///
     /// # Errors
     ///
@@ -2097,7 +2099,9 @@ impl WasmSim {
     }
 
     /// Stops reachable from `from_stop` via the line-graph (BFS through
-    /// shared elevators). Excludes `from_stop` itself.
+    /// shared elevators). Excludes `from_stop` itself. Returns an empty
+    /// array for an id that is not a stop; use `isStop` to tell the two
+    /// apart.
     #[wasm_bindgen(js_name = reachableStopsFrom)]
     #[must_use]
     pub fn reachable_stops_from(&self, from_stop_ref: u64) -> Vec<u64> {
@@ -2122,7 +2126,8 @@ impl WasmSim {
     }
 
     /// Compute the shortest multi-leg route between two stops using the
-    /// line-graph topology. Returns `undefined` if no path exists.
+    /// line-graph topology. Returns `undefined` if no path exists or if an
+    /// id is not a stop; use `isStop` to tell the two apart.
     ///
     /// The returned `RouteDto` is a flat list of stops (origin first,
     /// destination last) — adjacent pairs are individual legs.
@@ -2407,12 +2412,14 @@ impl WasmSim {
                 "stopped" => ElevatorPhase::Stopped,
                 other => {
                     return Err(format!(
-                        "phase must be one of idle / door-opening / loading / door-closing / stopped — got {other:?}"
+                        "phase must be one of idle / door-opening / loading / door-closing / \
+                         stopped — got {other:?}"
                     ));
                 }
             };
             Ok(u32::try_from(self.inner.elevators_in_phase(p)).unwrap_or(u32::MAX))
-        })().into()
+        })()
+        .into()
     }
 
     /// Resolve a config-time `StopId` (the small `u32` from the RON
@@ -2422,7 +2429,7 @@ impl WasmSim {
     #[must_use]
     pub fn stop_entity(&self, stop_id: u32) -> u64 {
         self.inner
-            .stop_entity(elevator_core::prelude::StopId(stop_id))
+            .stop_entity(StopId(stop_id))
             .map_or(0, entity_to_u64)
     }
 
