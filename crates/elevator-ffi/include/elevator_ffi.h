@@ -2521,7 +2521,8 @@ enum EvStatus ev_sim_set_door_open_ticks(struct EvSim *handle,
 /**
  * Set how many ticks the per-rider arrival log retains. Global setting
  * (not per-elevator). Higher = more memory but longer post-trip queries.
- * `0` keeps only the arrivals of the current tick.
+ * Dispatch counts the arrivals of the same number of ticks, so with `0` it
+ * counts none.
  *
  * # Safety
  *
