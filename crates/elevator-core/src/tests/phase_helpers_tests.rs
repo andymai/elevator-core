@@ -181,7 +181,7 @@ fn new_is_empty_and_demo_is_prebuilt() {
 #[test]
 fn event_category_all_lists_every_variant() {
     // No wildcard arm: a new variant does not compile here until it has a
-    // position, and then it must also be in `ALL`.
+    // position. Add that position to the list below too.
     const fn position(category: EventCategory) -> usize {
         match category {
             EventCategory::Elevator => 0,
@@ -194,5 +194,5 @@ fn event_category_all_lists_every_variant() {
         }
     }
     let positions: Vec<usize> = EventCategory::ALL.iter().copied().map(position).collect();
-    assert_eq!(positions, (0..positions.len()).collect::<Vec<_>>());
+    assert_eq!(positions, [0, 1, 2, 3, 4, 5, 6]);
 }
