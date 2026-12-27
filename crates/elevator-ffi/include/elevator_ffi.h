@@ -2521,6 +2521,7 @@ enum EvStatus ev_sim_set_door_open_ticks(struct EvSim *handle,
 /**
  * Set how many ticks the per-rider arrival log retains. Global setting
  * (not per-elevator). Higher = more memory but longer post-trip queries.
+ * `0` keeps only the arrivals of the current tick.
  *
  * # Safety
  *
@@ -2581,8 +2582,9 @@ double ev_sim_position_at(struct EvSim *handle, uint64_t entity_id, double alpha
 double ev_sim_elevator_load(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
- * Number of riders currently aboard. Returns `0` for empty cabs and
- * for non-elevator entities (disambiguate via [`ev_sim_is_elevator`]).
+ * Number of riders currently aboard, at most `UINT32_MAX`. Returns `0`
+ * for empty cabs and for non-elevator entities (disambiguate via
+ * [`ev_sim_is_elevator`]).
  *
  * # Safety
  *
@@ -2653,7 +2655,8 @@ double ev_sim_braking_distance(struct EvSim *handle, uint64_t elevator_entity_id
 double ev_sim_future_stop_position(struct EvSim *handle, uint64_t elevator_entity_id);
 
 /**
- * Total number of currently-idle elevators across the simulation.
+ * Total number of currently-idle elevators across the simulation, at most
+ * `UINT32_MAX`.
  *
  * # Safety
  *
@@ -2813,7 +2816,8 @@ enum EvStatus ev_sim_waiting_at(struct EvSim *handle,
                                 uint32_t *out_written);
 
 /**
- * Number of riders waiting at `stop_entity_id`.
+ * Number of riders waiting at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *
@@ -2835,7 +2839,8 @@ enum EvStatus ev_sim_residents_at(struct EvSim *handle,
                                   uint32_t *out_written);
 
 /**
- * Number of resident riders at `stop_entity_id`.
+ * Number of resident riders at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *
@@ -2857,7 +2862,8 @@ enum EvStatus ev_sim_abandoned_at(struct EvSim *handle,
                                   uint32_t *out_written);
 
 /**
- * Number of abandoned riders at `stop_entity_id`.
+ * Number of abandoned riders at `stop_entity_id`. Returns `0` for an entity that
+ * is not a stop (disambiguate via [`ev_sim_is_stop`]).
  *
  * # Safety
  *

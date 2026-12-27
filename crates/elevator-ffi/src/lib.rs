@@ -4707,6 +4707,7 @@ pub unsafe extern "C" fn ev_sim_line_for_elevator(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -4787,6 +4788,7 @@ pub unsafe extern "C" fn ev_sim_find_stop_at_position_on_line(
             return 0;
         }
         let Some(line) = entity_from_u64(line_entity_id) else {
+            set_last_error("line_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5117,9 +5119,9 @@ const fn mode_error_status(e: &elevator_core::error::SimError) -> EvStatus {
 
 // ── Per-elevator parameter setters ───────────────────────────────────────
 //
-// Runtime tuning of physics and door timings. All setters validate input
-// (positive-finite for f64 fields, non-zero for tick counts) and emit an
-// ElevatorUpgraded event per call. Mirrors the wasm crate's set*All
+// Runtime tuning of physics and door timings. The per-elevator setters
+// validate input (positive-finite for f64 fields, non-zero for tick counts)
+// and emit an ElevatorUpgraded event per call. Mirrors the wasm crate's set*All
 // helpers, but operates on a single elevator — wasm's "all" wrappers loop
 // these per car under the hood.
 
@@ -5346,6 +5348,7 @@ pub unsafe extern "C" fn ev_sim_set_door_open_ticks(
 
 /// Set how many ticks the per-rider arrival log retains. Global setting
 /// (not per-elevator). Higher = more memory but longer post-trip queries.
+/// `0` keeps only the arrivals of the current tick.
 ///
 /// # Safety
 ///
@@ -5455,6 +5458,7 @@ pub unsafe extern "C" fn ev_sim_velocity(handle: *mut EvSim, elevator_entity_id:
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5479,6 +5483,7 @@ pub unsafe extern "C" fn ev_sim_position_at(handle: *mut EvSim, entity_id: u64, 
             return f64::NAN;
         }
         let Some(entity) = entity_from_u64(entity_id) else {
+            set_last_error("entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5502,6 +5507,7 @@ pub unsafe extern "C" fn ev_sim_elevator_load(handle: *mut EvSim, elevator_entit
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5512,8 +5518,9 @@ pub unsafe extern "C" fn ev_sim_elevator_load(handle: *mut EvSim, elevator_entit
     })
 }
 
-/// Number of riders currently aboard. Returns `0` for empty cabs and
-/// for non-elevator entities (disambiguate via [`ev_sim_is_elevator`]).
+/// Number of riders currently aboard, at most `UINT32_MAX`. Returns `0`
+/// for empty cabs and for non-elevator entities (disambiguate via
+/// [`ev_sim_is_elevator`]).
 ///
 /// # Safety
 ///
@@ -5527,6 +5534,7 @@ pub unsafe extern "C" fn ev_sim_occupancy(handle: *mut EvSim, elevator_entity_id
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5554,6 +5562,7 @@ pub unsafe extern "C" fn ev_sim_elevator_direction(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5634,6 +5643,7 @@ pub unsafe extern "C" fn ev_sim_elevator_move_count(
             return 0;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -5661,6 +5671,7 @@ pub unsafe extern "C" fn ev_sim_braking_distance(
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5687,6 +5698,7 @@ pub unsafe extern "C" fn ev_sim_future_stop_position(
             return f64::NAN;
         }
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
+            set_last_error("elevator_entity_id is invalid");
             return f64::NAN;
         };
         // Safety: validity guaranteed by caller.
@@ -5697,7 +5709,8 @@ pub unsafe extern "C" fn ev_sim_future_stop_position(
     })
 }
 
-/// Total number of currently-idle elevators across the simulation.
+/// Total number of currently-idle elevators across the simulation, at most
+/// `UINT32_MAX`.
 ///
 /// # Safety
 ///
@@ -6174,7 +6187,8 @@ pub unsafe extern "C" fn ev_sim_waiting_at(
     })
 }
 
-/// Number of riders waiting at `stop_entity_id`.
+/// Number of riders waiting at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6188,6 +6202,7 @@ pub unsafe extern "C" fn ev_sim_waiting_count_at(handle: *mut EvSim, stop_entity
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -6233,7 +6248,8 @@ pub unsafe extern "C" fn ev_sim_residents_at(
     })
 }
 
-/// Number of resident riders at `stop_entity_id`.
+/// Number of resident riders at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6247,6 +6263,7 @@ pub unsafe extern "C" fn ev_sim_resident_count_at(handle: *mut EvSim, stop_entit
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
@@ -6292,7 +6309,8 @@ pub unsafe extern "C" fn ev_sim_abandoned_at(
     })
 }
 
-/// Number of abandoned riders at `stop_entity_id`.
+/// Number of abandoned riders at `stop_entity_id`. Returns `0` for an entity that
+/// is not a stop (disambiguate via [`ev_sim_is_stop`]).
 ///
 /// # Safety
 ///
@@ -6306,6 +6324,7 @@ pub unsafe extern "C" fn ev_sim_abandoned_count_at(handle: *mut EvSim, stop_enti
             return 0;
         }
         let Some(stop) = entity_from_u64(stop_entity_id) else {
+            set_last_error("stop_entity_id is invalid");
             return 0;
         };
         // Safety: validity guaranteed by caller.
