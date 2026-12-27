@@ -1289,16 +1289,16 @@ export class WasmSim {
         }
     }
     /**
-     * Give a `Resident` rider a new single-leg route via `group_id`,
-     * transitioning them back to `Waiting`. The route's first leg origin
-     * must match the rider's current stop, so callers must know which
-     * stop the resident is at.
+     * Give a `Waiting` or `Resident` rider a new single-leg route via
+     * `group_id`. A `Resident` rider goes back to `Waiting`. The route's
+     * first leg origin must match the rider's current stop, so callers must
+     * know which stop the rider is at.
      *
      * # Errors
      *
-     * Returns a JS error if the rider does not exist, is not in
-     * `Resident` phase, or the route's origin does not match the
-     * rider's current stop.
+     * Returns a JS error if the rider does not exist, is not `Waiting` or
+     * `Resident`, or the route's origin does not match the rider's
+     * current stop.
      * @param {bigint} rider_ref
      * @param {bigint} from_stop_ref
      * @param {bigint} to_stop_ref
@@ -1310,14 +1310,14 @@ export class WasmSim {
         return ret;
     }
     /**
-     * Give a `Resident` rider a multi-leg route to `to_stop` built from
-     * `shortest_route(rider's current_stop -> to_stop)`, transitioning
-     * them back to `Waiting`.
+     * Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop`
+     * built from `shortest_route(rider's current_stop -> to_stop)`. A
+     * `Resident` rider goes back to `Waiting`.
      *
      * # Errors
      *
-     * Returns a JS error if the rider does not exist, is not in
-     * `Resident` phase, has no current stop, or no route exists.
+     * Returns a JS error if the rider does not exist, is not `Waiting` or
+     * `Resident`, has no current stop, or no route exists.
      * @param {bigint} rider_ref
      * @param {bigint} to_stop_ref
      * @returns {WasmVoidResult}
