@@ -368,6 +368,10 @@ pub struct AppState {
     /// `Ctrl+f` / `Ctrl+b` step by `EVENTS_HALF_PAGE`; `gg` / `G` jump
     /// to bounds.
     pub events_scroll: usize,
+    /// Largest scroll offset that the events panel had content for in the
+    /// last frame. The events renderer writes it, in the same way as
+    /// `pane_rects`. `usize::MAX` until the first frame.
+    pub events_max_scroll: std::cell::Cell<usize>,
     /// Committed substring filter applied to the events log
     /// (case-insensitive match against the rendered event body). Empty
     /// = no filter. `/` opens an input that writes here on Enter.
@@ -433,6 +437,7 @@ impl AppState {
             status_seq: 0,
             overlay: Some(UiOverlay::Welcome),
             events_scroll: 0,
+            events_max_scroll: std::cell::Cell::new(usize::MAX),
             events_filter: String::new(),
             pending_filter: None,
             gg_pending: false,
@@ -516,15 +521,23 @@ impl AppState {
     /// the resulting scroll offset to the available content.
     pub const EVENTS_HALF_PAGE: usize = 5;
 
-    /// Apply a vim-style scroll motion to `events_scroll`. Clamping
-    /// against the live event count happens at render time; this
-    /// helper just performs the arithmetic so handlers can stay terse.
+    /// Apply a vim-style scroll motion to `events_scroll`.
+    ///
+    /// The motion starts from the offset that is on screen, so a step up
+    /// from past the end moves the log at once. The renderer clamps the
+    /// result to the available content.
     pub const fn scroll_events(&mut self, motion: ScrollMotion) {
+        let max = self.events_max_scroll.get();
+        let shown = if self.events_scroll < max {
+            self.events_scroll
+        } else {
+            max
+        };
         self.events_scroll = match motion {
-            ScrollMotion::Down => self.events_scroll.saturating_add(1),
-            ScrollMotion::Up => self.events_scroll.saturating_sub(1),
-            ScrollMotion::HalfPageDown => self.events_scroll.saturating_add(Self::EVENTS_HALF_PAGE),
-            ScrollMotion::HalfPageUp => self.events_scroll.saturating_sub(Self::EVENTS_HALF_PAGE),
+            ScrollMotion::Down => shown.saturating_add(1),
+            ScrollMotion::Up => shown.saturating_sub(1),
+            ScrollMotion::HalfPageDown => shown.saturating_add(Self::EVENTS_HALF_PAGE),
+            ScrollMotion::HalfPageUp => shown.saturating_sub(Self::EVENTS_HALF_PAGE),
             ScrollMotion::Top => 0,
             ScrollMotion::Bottom => usize::MAX,
         };
@@ -551,10 +564,12 @@ impl AppState {
         }
     }
 
-    /// Commit the in-progress filter, leaving filter-input mode.
+    /// Commit the in-progress filter, leaving filter-input mode. The panel
+    /// goes back to the newest event that matches.
     pub fn filter_input_commit(&mut self) {
         if let Some(text) = self.pending_filter.take() {
             self.events_filter = text;
+            self.events_scroll = 0;
         }
     }
 
