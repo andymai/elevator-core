@@ -206,7 +206,7 @@ jobs:
             const { data: open } = await github.rest.issues.listForRepo({
               ...context.repo,
               state: 'open',
-              labels: 'perf,automated',
+              creator: 'github-actions[bot]',
               sort: 'created',
               direction: 'asc',
               per_page: 100,
