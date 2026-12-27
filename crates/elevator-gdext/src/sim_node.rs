@@ -25,6 +25,7 @@
 use godot::prelude::*;
 use slotmap::Key;
 
+use elevator_core::components::Weight;
 use elevator_core::config::SimConfig;
 use elevator_core::dispatch::BuiltinStrategy;
 use elevator_core::dispatch::scan::ScanDispatch;
@@ -177,6 +178,9 @@ impl ElevatorSim {
         let Some(&dest) = stops.get(dest_stop_index as usize) else {
             return -1;
         };
+        let Ok(weight) = Weight::try_new(weight) else {
+            return -1;
+        };
         match sim.spawn_rider(origin, dest, weight) {
             Ok(id) => id.entity().data().as_ffi() as i64,
             Err(_) => -1,
@@ -211,6 +215,9 @@ impl ElevatorSim {
             return -1;
         };
 
+        let Ok(weight) = Weight::try_new(weight) else {
+            return -1;
+        };
         let prefs = elevator_core::components::Preferences::default()
             .with_skip_full_elevator(skip_full)
             .with_max_crowding_factor(max_crowding)
