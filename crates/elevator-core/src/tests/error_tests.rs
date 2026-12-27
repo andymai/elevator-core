@@ -232,26 +232,28 @@ fn sim_with_removed_stop() -> (Simulation, crate::entity::EntityId) {
     (sim, removed)
 }
 
+/// `STABILITY.md` lists `build_rider` as stable, so an error for a removed
+/// stop can come only with a major version.
 #[test]
-fn spawn_through_a_group_rejects_a_removed_stop() {
+fn spawn_through_a_group_accepts_a_removed_stop() {
     let (mut sim, removed) = sim_with_removed_stop();
     let ground = sim.stop_entity(StopId(0)).unwrap();
     for (origin, destination) in [(removed, ground), (ground, removed)] {
-        let result = sim
+        let rider = sim
             .build_rider(origin, destination)
             .unwrap()
             .group(GroupId(0))
-            .spawn();
-        assert!(
-            matches!(result, Err(SimError::NotAStop(id)) if id == removed),
-            "got {result:?}"
-        );
+            .spawn()
+            .unwrap();
+        let route = sim.world().route(rider.entity()).unwrap();
+        assert_eq!(route.current().map(|leg| leg.from), Some(origin));
+        assert_eq!(route.final_destination(), Some(destination));
     }
-    assert_eq!(sim.world().iter_riders().count(), 0);
+    assert_eq!(sim.world().iter_riders().count(), 2);
 }
 
 #[test]
-fn spawn_with_a_route_rejects_a_removed_stop() {
+fn spawn_with_a_route_accepts_a_removed_stop() {
     let (mut sim, removed) = sim_with_removed_stop();
     let ground = sim.stop_entity(StopId(0)).unwrap();
     let first = sim.stop_entity(StopId(1)).unwrap();
@@ -268,17 +270,17 @@ fn spawn_with_a_route_rejects_a_removed_stop() {
         (ground, first, transfer_at_removed),
         (ground, first, complete),
     ] {
-        let result = sim
+        let expected = format!("{route:?}");
+        let rider = sim
             .build_rider(origin, destination)
             .unwrap()
             .route(route)
-            .spawn();
-        assert!(
-            matches!(result, Err(SimError::NotAStop(id)) if id == removed),
-            "got {result:?}"
-        );
+            .spawn()
+            .unwrap();
+        let stored = sim.world().route(rider.entity()).unwrap();
+        assert_eq!(format!("{stored:?}"), expected);
     }
-    assert_eq!(sim.world().iter_riders().count(), 0);
+    assert_eq!(sim.world().iter_riders().count(), 4);
 }
 
 #[test]

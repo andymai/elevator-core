@@ -561,8 +561,6 @@ impl RiderBuilder<'_> {
     /// Returns [`SimError::NoRoute`] if no route connects the stops, or if one of
     /// them is disabled (when auto-detecting).
     /// Returns [`SimError::GroupNotFound`] if an explicit group does not exist.
-    /// Returns [`SimError::NotAStop`] if, with an explicit group or route, the
-    /// origin, the destination, or a stop of the route is not a stop.
     /// Returns [`SimError::RouteOriginMismatch`] if an explicit route's first leg
     /// does not start at `origin`.
     pub fn spawn(self) -> Result<RiderId, SimError> {
@@ -592,12 +590,6 @@ impl RiderBuilder<'_> {
                 self.sim.auto_route(self.origin, self.destination, None)?
             }
         };
-        self.sim.require_stops(
-            [self.origin, self.destination]
-                .into_iter()
-                .chain(route.remaining_stops())
-                .chain(route.final_destination()),
-        )?;
 
         let eid = self
             .sim
