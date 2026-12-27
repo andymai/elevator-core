@@ -1,0 +1,117 @@
+examples/gms2-extension/extension/elevator_ffi/elevator_ffi.gml
+  s_16e4c3aefa66e5::t_bd2dce005ba879 176
+crates/elevator-core/src/tests/hall_call_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 180
+crates/elevator-core/src/dispatch/reposition.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 17,162,215-223,286,290,294-302,378-386,415,495-503,535-537,576-579
+crates/elevator-core/src/tests/waiting_direction_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 69-80
+playground/src/__tests__/rider-walks.test.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1-243
+crates/elevator-core/src/events.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 675-684,810-811,880,1019-1021,1198-1199
+crates/elevator-core/src/dispatch/mod.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1205-1236,1296-1297
+crates/elevator-core/src/tests/destination_dispatch_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 284,293-294,303-307,315,546,551-562
+assets/contract-corpus/golden.txt
+  s_16e4c3aefa66e5::t_bd2dce005ba879 4-8
+crates/elevator-core/src/tests/traffic_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 636,641-642
+crates/elevator-core/src/tests/mutation_kills_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 264-265,268,273-275,280,282-288
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1847-1848,2004-2005,2109-2110,2164,2425,3937-3938,3984-3986,8217-8224,8230-8234,8428-8430,8489-8490,8516,9132,9135,9142-9143,9145-9170
+playground/src/features/quest/quest-pane.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 360,365-366,381,383-385
+crates/elevator-core/src/sim/construction.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1400-1404
+crates/elevator-core/src/tests/spawn_schedule_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1-3,8,216-240
+  s_16e4c3aefa66e5::t_51c9bd0d5ebe9a 241-242
+crates/elevator-ffi/tests/ffi_roundtrip.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 41,66-67,80
+crates/elevator-core/src/tests/adaptive_parking_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 195-198
+crates/elevator-core/src/sim/strategy_set.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 170-174
+crates/elevator-core/src/tests/snapshot_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 978-979,985-998,1001-1002,1004-1013,1017-1021,1028-1031
+crates/elevator-wasm/tests/snapshot_bytes.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 15,128-160
+  s_16e4c3aefa66e5::t_b2ead1e044e6cb 161
+crates/elevator-core/src/tests/rider_tag_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 11,70,72-78,81
+crates/elevator-core/src/tests/fp_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 13-14,16-22
+crates/elevator-core/src/tests/reposition_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 447-492
+crates/elevator-ffi/src/events_encode.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 820-828
+docs/src/snapshots-determinism.md
+  s_16e4c3aefa66e5::t_bd2dce005ba879 110-115
+playground/src/__tests__/shell-loop.test.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1-191
+playground/src/__tests__/traffic.test.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 82-117
+crates/elevator-core/src/tests/config_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 177-192
+playground/src/features/quest/stage-runner.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 22,119-124,126,220
+crates/elevator-core/src/tests/etd_compute_cost_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 3,8-13,15,109,149,159,184-218,360,401,419,429,443,577
+playground/src/shell/boot-quest.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 34,41
+playground/src/sim/traffic-driver.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 36-37,57-58,61-62,86-88,99,101-118,130-131
+crates/elevator-core/src/tests/move_count_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 328
+crates/elevator-core/src/tests/etd_mutant_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 41-42
+crates/elevator-core/src/tests/canonical_benchmarks.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 141
+crates/elevator-core/src/tests/helpers.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 140-142,144-147
+crates/elevator-ffi/tests/reroute.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 86
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_bd2dce005ba879 330-333,854-855,1537,2023-2024,2038-2040
+  s_16e4c3aefa66e5::t_c774617854c8ea 329
+crates/elevator-core/src/tests/movement_boundary_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 118-119,121-122,166-169
+playground/src/shell/listeners.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 107,115
+crates/elevator-core/src/snapshot.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 180-186,456,582-583,585-592,597-605,1238-1241
+  s_16e4c3aefa66e5::t_c0ddb64c64054b 1242
+crates/elevator-core/tests/scenarios/snapshot_roundtrip.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 3-8,11-12,16,208-382
+crates/elevator-wasm/src/lib.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 2197-2200,2204-2206,2231-2233,2237-2238
+playground/src/render/renderer.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 111-112,193,226-230,641,643-645,747-759,761
+playground/src/shell/loop.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 33-34,89,98-100
+playground/src/shell/reset.ts
+  s_16e4c3aefa66e5::t_bd2dce005ba879 15,130
+crates/elevator-core/src/tests/movement_tests.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 161,182
+crates/elevator-wasm/src/dto.rs
+  s_16e4c3aefa66e5::t_bd2dce005ba879 1016-1026,1500-1506
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1160cc4f074c6f6e7be310c487a10f17dfb11d41",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
