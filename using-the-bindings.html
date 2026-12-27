@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
+            window.path_to_searchindex_js = "searchindex-2f4b02ac.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -289,6 +289,8 @@ console.log(`tick ${snapshot.tick}, ${snapshot.cars.length} cars`);
 <pre><code class="language-ts">const r = sim.spawnRider(originId, destId, 75);
 if (r.kind === "err") {
     console.error("spawn failed:", r.error);
+} else {
+    const riderId = BigInt(r.value); // the methods take a bigint id
 }
 </code></pre>
 <p>The string discriminator narrows <code>r.value</code> and <code>r.error</code> per branch without a manual cast. There is no <code>null</code> / <code>undefined</code> “error sentinel” pattern to special-case.</p>

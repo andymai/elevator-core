@@ -1131,6 +1131,8 @@ export class WasmSim {
      * Insert `stop_ref` at the front of `elevator_ref`'s destination
      * queue ("go here next"). On the next `AdvanceQueue` phase the car
      * redirects to this new front if it differs from the current target.
+     * Adjacent duplicates are suppressed (no-op if the queue's first
+     * entry already equals `stop_ref`).
      *
      * # Errors
      *
@@ -1163,7 +1165,9 @@ export class WasmSim {
     }
     /**
      * Stops reachable from `from_stop` via the line-graph (BFS through
-     * shared elevators). Excludes `from_stop` itself.
+     * shared elevators). Excludes `from_stop` itself. Returns an empty
+     * array for an id that is not a stop; use `isStop` to tell the two
+     * apart.
      * @param {bigint} from_stop_ref
      * @returns {BigUint64Array}
      */
@@ -1463,8 +1467,12 @@ export class WasmSim {
     }
     /**
      * Swap every group's dispatcher to a DCS instance with the given
-     * deferred-commitment window. `window_ticks = 0` is equivalent to
-     * no window (immediate sticky).
+     * deferred-commitment window: a rider can get another car until the
+     * assigned car is within `window_ticks` of the rider's stop. This is
+     * the direct travel time at maximum speed, without doors,
+     * acceleration or earlier stops. With `window_ticks = 0`, a rider can
+     * get another car until the assigned car is at the stop. To fix each
+     * assignment at once, use `setStrategy("destination")`.
      * @param {bigint} window_ticks
      */
     setDcsWithCommitmentWindow(window_ticks) {
@@ -1914,7 +1922,8 @@ export class WasmSim {
     }
     /**
      * Compute the shortest multi-leg route between two stops using the
-     * line-graph topology. Returns `undefined` if no path exists.
+     * line-graph topology. Returns `undefined` if no path exists or if an
+     * id is not a stop; use `isStop` to tell the two apart.
      *
      * The returned `RouteDto` is a flat list of stops (origin first,
      * destination last) — adjacent pairs are individual legs.
@@ -2010,7 +2019,7 @@ export class WasmSim {
      *
      * # Errors
      *
-     * Returns a Result-shaped object: `{ kind: "ok", value: bigint }`
+     * Returns a Result-shaped object: `{ kind: "ok", value: number }`
      * on success, or `{ kind: "err", error: "..." }` if either stop
      * id is unknown, the rider is rejected by the sim, or the
      * `(origin, destination)` route can't be auto-detected.
