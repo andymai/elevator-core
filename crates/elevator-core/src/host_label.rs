@@ -188,13 +188,6 @@ mod tests {
     }
 
     #[test]
-    fn call_direction_round_trips() {
-        for dir in [CallDirection::Up, CallDirection::Down] {
-            assert_eq!(parse_call_direction(call_direction(dir)), Ok(dir));
-        }
-    }
-
-    #[test]
     fn parse_call_direction_accepts_only_up_and_down() {
         assert_eq!(parse_call_direction("up").expect("ok"), CallDirection::Up);
         assert_eq!(

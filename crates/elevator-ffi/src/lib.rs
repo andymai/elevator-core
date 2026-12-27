@@ -5357,6 +5357,7 @@ pub unsafe extern "C" fn ev_sim_set_door_open_ticks(
 
 /// Set how many ticks the per-rider arrival log retains. Global setting
 /// (not per-elevator). Higher = more memory but longer post-trip queries.
+///
 /// Dispatch counts the arrivals of the same number of ticks, so with `0` it
 /// counts none.
 ///
