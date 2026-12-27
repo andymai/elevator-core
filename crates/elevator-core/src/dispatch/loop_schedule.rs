@@ -281,6 +281,11 @@ impl DispatchStrategy for LoopScheduleDispatch {
                     continue;
                 }
                 if let Some(c) = world.elevator_mut(eid) {
+                    // A queued `Close` ends this dwell first. The hold
+                    // would then wait and delay the car at the next stop.
+                    if c.door_command_queue.contains(&DoorCommand::Close) {
+                        continue;
+                    }
                     // Push directly to the per-car queue rather than
                     // routing through `Simulation::enqueue_door_command`
                     // — the strategy only has `&mut World`, not a sim

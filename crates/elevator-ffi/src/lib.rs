@@ -5044,8 +5044,9 @@ pub unsafe extern "C" fn ev_sim_close_door(
 /// Extend the doors' open dwell by `ticks`. Cumulative — repeat calls add.
 ///
 /// If the doors are not fully open, the hold waits and applies when they
-/// are next fully open. [`ev_sim_cancel_door_hold`] removes a hold that
-/// waits.
+/// are next fully open. [`ev_sim_cancel_door_hold`], [`ev_sim_disable`],
+/// and a change out of Manual mode remove a hold that waits.
+/// [`ev_sim_close_door`] does not. A car keeps the last 16 door commands.
 ///
 /// # Safety
 ///
@@ -5417,9 +5418,9 @@ pub unsafe extern "C" fn ev_sim_enable(handle: *mut EvSim, entity_id: u64) -> Ev
     })
 }
 
-/// Disable an entity (elevator or stop). Disabled elevators eject riders
-/// and are excluded from dispatch; disabled stops invalidate routes that
-/// reference them.
+/// Disable an entity (elevator or stop). Disabled elevators eject riders,
+/// lose their door holds and are excluded from dispatch; disabled stops
+/// invalidate routes that reference them.
 ///
 /// # Safety
 ///

@@ -109,11 +109,16 @@ impl super::Simulation {
                 ticks_remaining,
                 open_duration,
                 close_duration,
-            } => f64::from(*ticks_remaining + *open_duration + *close_duration) * self.dt,
+            } => {
+                (f64::from(*ticks_remaining)
+                    + f64::from(*open_duration)
+                    + f64::from(*close_duration))
+                    * self.dt
+            }
             crate::door::DoorState::Open {
                 ticks_remaining,
                 close_duration,
-            } => f64::from(*ticks_remaining + *close_duration) * self.dt,
+            } => (f64::from(*ticks_remaining) + f64::from(*close_duration)) * self.dt,
             crate::door::DoorState::Closing { ticks_remaining } => {
                 f64::from(*ticks_remaining) * self.dt
             }

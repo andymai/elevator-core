@@ -512,9 +512,12 @@ pub enum Event {
     /// for each call that returns `Ok`.
     ///
     /// [`Event::DoorCommandApplied`] follows when the command acts on the
-    /// doors. It does not follow when the command never does so: it repeats
-    /// the last command in the queue, a later `cancel_door_hold` removes it,
-    /// the queue is full, or the car leaves Manual mode.
+    /// doors. It does not follow when the command never does so:
+    ///
+    /// - it repeats the last command in the queue,
+    /// - it is a hold, and a later `cancel_door_hold` or `disable` removes it,
+    /// - later commands push it out of a full queue,
+    /// - the car leaves Manual mode first.
     DoorCommandQueued {
         /// The elevator targeted by the command.
         elevator: EntityId,

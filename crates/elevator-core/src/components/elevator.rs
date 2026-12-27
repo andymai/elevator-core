@@ -444,6 +444,17 @@ impl Elevator {
         &self.door_command_queue
     }
 
+    /// End a hold on open doors: the remaining dwell drops to at most
+    /// `door_open_ticks`.
+    pub(crate) fn end_door_hold(&mut self) {
+        if let DoorState::Open {
+            ticks_remaining, ..
+        } = &mut self.door
+        {
+            *ticks_remaining = (*ticks_remaining).min(self.door_open_ticks);
+        }
+    }
+
     /// Currently commanded target velocity for
     /// [`ServiceMode::Manual`](crate::components::ServiceMode::Manual).
     ///

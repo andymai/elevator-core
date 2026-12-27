@@ -64,6 +64,8 @@ Four methods let game code override automatic door behavior:
 
 Commands are queued on the target elevator and processed at the start of the Doors phase. Commands that are not yet valid (e.g., `Open` or `HoldOpen` while the car moves) stay queued until they become applicable.
 
+A hold applies to one stop only, and the doors close when it ends. `close_door()` ends a hold on open doors, but it does not remove a hold that waits. `sim.disable()` cancels both.
+
 Here is a practical example -- hold doors for a late arrival, then force them shut:
 
 ```rust,no_run
@@ -89,7 +91,7 @@ sim.close_door(elev).unwrap();
 
 The `Queued`/`Applied` pair is useful for driving UI feedback (button flash, sound effect) without polling the elevator every tick. A command is queued immediately when you call `open_door()` etc., but may not be applied until a later tick when the door state is compatible.
 
-Some commands get no `DoorCommandApplied`: a command that repeats the last one in the queue, a hold that `cancel_door_hold()` removes, a command that a full queue drops (the limit is 16), and a command that still waits when the car leaves Manual mode.
+Some commands get no `DoorCommandApplied`: a command that repeats the last one in the queue, a hold that `cancel_door_hold()` or `disable()` removes, a command that later ones push out of a full queue (the limit is 16), and a command that still waits when the car leaves Manual mode.
 
 ## Interaction with Loading
 

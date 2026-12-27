@@ -2,7 +2,7 @@
 
 #![allow(clippy::doc_markdown)]
 
-use crate::components::{ElevatorPhase, RiderPhase};
+use crate::components::{ElevatorPhase, RiderPhase, ServiceMode};
 use crate::dispatch::scan::ScanDispatch;
 use crate::door::{DoorCommand, DoorState};
 use crate::entity::ElevatorId;
@@ -562,4 +562,155 @@ fn a_repeated_command_is_queued_twice_and_applied_once() {
     let count = |matches: fn(&Event) -> bool| events.iter().filter(|e| matches(e)).count();
     assert_eq!(count(|e| matches!(e, Event::DoorCommandQueued { .. })), 2);
     assert_eq!(count(|e| matches!(e, Event::DoorCommandApplied { .. })), 1);
+}
+
+fn queue(sim: &Simulation, elev: ElevatorId) -> &[DoorCommand] {
+    sim.world()
+        .elevator(elev.entity())
+        .unwrap()
+        .door_command_queue()
+}
+
+/// Send the car back down and count the ticks of that dwell.
+fn dwell_of_another_trip(sim: &mut Simulation, elev: ElevatorId) -> u32 {
+    let dest = sim.stop_entity(StopId(0)).unwrap();
+    sim.push_destination(elev, dest).unwrap();
+    next_dwell(sim, elev)
+}
+
+#[test]
+fn two_holds_on_a_moving_car_add_up_for_one_stop() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.step();
+    sim.hold_door(elev, 30).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 50);
+    assert_eq!(dwell_of_another_trip(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn close_keeps_a_hold_that_waits() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.close_door(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+}
+
+#[test]
+fn hold_on_a_car_that_goes_out_of_service_ends() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.set_service_mode(elev.entity(), ServiceMode::OutOfService)
+        .unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
+    for _ in 0..100 {
+        sim.step();
+    }
+    let car = sim.world().elevator(elev.entity()).unwrap();
+    assert!(car.door().is_closed());
+}
+
+#[test]
+fn disable_removes_a_hold_that_waits() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.open_door(elev).unwrap();
+    sim.disable(elev.entity()).unwrap();
+    assert_eq!(queue(&sim, elev), [DoorCommand::Open]);
+    sim.enable(elev.entity()).unwrap();
+    start_trip(&mut sim, elev);
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn disable_ends_a_hold_on_open_doors() {
+    let (mut sim, elev) = make_sim();
+    sim.open_door(elev).unwrap();
+    step_until_open(&mut sim, elev);
+    sim.hold_door(elev, u32::MAX).unwrap();
+    sim.step();
+    sim.disable(elev.entity()).unwrap();
+    sim.enable(elev.entity()).unwrap();
+    for _ in 0..100 {
+        sim.step();
+    }
+    let car = sim.world().elevator(elev.entity()).unwrap();
+    assert!(car.door().is_closed(), "got {}", car.door());
+}
+
+#[test]
+fn hold_waits_after_an_emergency_stop_between_stops() {
+    let (mut sim, elev) = make_sim();
+    sim.set_service_mode(elev.entity(), ServiceMode::Manual)
+        .unwrap();
+    sim.set_target_velocity(elev, 1.0).unwrap();
+    for _ in 0..100 {
+        sim.step();
+    }
+    let hold = DoorCommand::HoldOpen { ticks: 20 };
+    sim.hold_door(elev, 20).unwrap();
+    sim.emergency_stop(elev).unwrap();
+    for _ in 0..200 {
+        sim.step();
+        let car = sim.world().elevator(elev.entity()).unwrap();
+        assert!(car.door().is_closed());
+    }
+    assert_eq!(sim.world().velocity(elev.entity()).unwrap().value(), 0.0);
+    assert_eq!(queue(&sim, elev), [hold]);
+
+    sim.set_service_mode(elev.entity(), ServiceMode::Normal)
+        .unwrap();
+    start_trip(&mut sim, elev);
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn a_very_large_hold_counts_down_and_can_be_cancelled() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    let back = sim.stop_entity(StopId(0)).unwrap();
+    sim.push_destination(elev, back).unwrap();
+    sim.hold_door(elev, u32::MAX).unwrap();
+    sim.hold_door(elev, u32::MAX).unwrap();
+    step_until_open(&mut sim, elev);
+    sim.step();
+    let remaining = |sim: &Simulation| match sim.world().elevator(elev.entity()).unwrap().door() {
+        DoorState::Open {
+            ticks_remaining, ..
+        } => *ticks_remaining,
+        other => panic!("expected Open, got {other}"),
+    };
+    assert_eq!(remaining(&sim), u32::MAX - 1);
+    sim.step();
+    assert_eq!(remaining(&sim), u32::MAX - 2);
+    let eta = sim.eta(elev, back).unwrap().as_secs_f64();
+    assert!(eta > f64::from(remaining(&sim)) * sim.dt(), "got {eta}");
+
+    sim.cancel_door_hold(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
+fn a_snapshot_keeps_a_hold_that_waits() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.hold_door(elev, 20).unwrap();
+    sim.step();
+    let from_bytes = Simulation::restore_bytes(
+        &sim.snapshot_bytes().unwrap(),
+        crate::snapshot::RestoreOptions::default(),
+    );
+    let text = ron::to_string(&sim.snapshot()).unwrap();
+    let snapshot: crate::snapshot::WorldSnapshot = ron::from_str(&text).unwrap();
+    let from_text = snapshot.restore(crate::snapshot::RestoreOptions::default());
+
+    for mut restored in [from_bytes.unwrap(), from_text.unwrap()] {
+        let elev = ElevatorId::from(restored.world().iter_elevators().next().unwrap().0);
+        assert_eq!(next_dwell(&mut restored, elev), base_dwell() + 20);
+        assert_eq!(dwell_of_another_trip(&mut restored, elev), base_dwell());
+    }
 }
