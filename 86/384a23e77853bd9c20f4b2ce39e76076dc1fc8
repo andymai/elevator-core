@@ -1,0 +1,21 @@
+playground/src/features/quest/sim-globals-dts.ts
+  s_b0482ed9d21681::t_53f0d0172bc5d0 88
+playground/src/features/quest/api-reference.ts
+  s_b0482ed9d21681::t_53f0d0172bc5d0 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86384a23e77853bd9c20f4b2ce39e76076dc1fc8",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
