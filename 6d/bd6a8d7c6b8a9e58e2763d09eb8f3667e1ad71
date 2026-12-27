@@ -1,0 +1,23 @@
+crates/elevator-tui/src/ui/shaft.rs
+  s_16e4c3aefa66e5::t_6678e05f09bce2 263-265,294-297,300,308,516-522,568
+crates/elevator-tui/tests/render_snapshot.rs
+  s_16e4c3aefa66e5::t_f0d304e2bf5042 194-212
+crates/elevator-tui/tests/snapshots/render_snapshot__distance_mode_after_60_ticks.snap
+  s_16e4c3aefa66e5::t_65f149fb4097aa 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6dbd6a8d7c6b8a9e58e2763d09eb8f3667e1ad71",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
