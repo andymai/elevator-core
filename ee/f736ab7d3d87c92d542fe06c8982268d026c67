@@ -1,0 +1,21 @@
+crates/elevator-core/src/events.rs
+  s_16e4c3aefa66e5::t_a30590ad703449 1125-1140
+crates/elevator-core/src/tests/phase_helpers_tests.rs
+  s_16e4c3aefa66e5::t_a30590ad703449 180-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eef736ab7d3d87c92d542fe06c8982268d026c67",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
