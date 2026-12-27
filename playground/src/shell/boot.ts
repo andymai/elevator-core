@@ -105,7 +105,6 @@ export async function boot(): Promise<void> {
     paneA: null,
     paneB: null,
     traffic: new TrafficDriver(hashSeedWord(permalink.seed)),
-    lastFrameTime: performance.now(),
     initToken: 0,
     seeding: null,
   };

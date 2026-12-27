@@ -19,7 +19,7 @@
 
 import { createWorkerSim, WorkerTimeoutError, type WorkerSim } from "./worker-sim";
 import type { GradeInputs, ScheduledEvent, SeededRider, StarCount, Stage } from "./stages";
-import type { MetricsDto, Snapshot } from "../../types";
+import type { EventDto, MetricsDto, Snapshot } from "../../types";
 
 const DEFAULT_RIDER_WEIGHT_KG = 75;
 
@@ -114,13 +114,14 @@ export interface RunStageOptions {
    */
   readonly onProgress?: (grade: GradeInputs) => void;
   /**
-   * Called after each batch with the latest sim snapshot. Setting this
-   * implicitly opts into the worker's `wantVisuals: true` path so the
-   * snapshot bundle gets serialized — leave it `undefined` for headless
-   * grading runs and the runner skips the per-batch snapshot/event
-   * computation. Throws are caught for the same reason as `onProgress`.
+   * Called after each batch with the latest sim snapshot and the events
+   * of the batch. Setting this implicitly opts into the worker's
+   * `wantVisuals: true` path so the snapshot bundle gets serialized —
+   * leave it `undefined` for headless grading runs and the runner skips
+   * the per-batch snapshot/event computation. Throws are caught for the
+   * same reason as `onProgress`.
    */
-  readonly onSnapshot?: (snap: Snapshot) => void;
+  readonly onSnapshot?: (snap: Snapshot, events: readonly EventDto[]) => void;
 }
 
 /**
@@ -208,7 +209,7 @@ export async function runStage(
       }
       if (opts.onSnapshot && result.snapshot) {
         try {
-          opts.onSnapshot(result.snapshot);
+          opts.onSnapshot(result.snapshot, result.events ?? []);
         } catch {
           // A UI bug in the snapshot renderer must not abort the run.
         }

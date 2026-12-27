@@ -9,7 +9,6 @@ export interface State {
   paneA: Pane | null;
   paneB: Pane | null;
   traffic: TrafficDriver;
-  lastFrameTime: number;
   /**
    * Monotonic counter incremented at the start of every reset. An async reset
    * handler that finishes after a newer one started must abort, otherwise
