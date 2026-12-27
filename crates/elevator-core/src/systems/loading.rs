@@ -231,8 +231,8 @@ fn collect_actions(
                     // no rejection event — so a later car in the right direction can
                     // pick them up. Loop cars skip this gate (see `line_is_loop`).
                     if !line_is_loop {
-                        let cur_pos = world.position(current_stop).map(|p| p.value);
-                        let dest_pos = world.position(dest).map(|p| p.value);
+                        let cur_pos = world.stop_position(current_stop);
+                        let dest_pos = world.stop_position(dest);
                         if let (Some(cp), Some(dp)) = (cur_pos, dest_pos) {
                             if dp > cp && !car.going_up {
                                 if direction_filtered.is_none() {
