@@ -315,3 +315,20 @@ fn reroute_rejects_a_removed_stop() {
         "a refused call must keep the old route"
     );
 }
+
+#[test]
+fn reroute_rejects_a_removed_stop_at_the_end_of_a_complete_route() {
+    let (mut sim, removed) = sim_with_removed_stop();
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    let origin = sim.stop_entity(StopId(0)).unwrap();
+    let before = sim.world().route(rider.entity()).cloned();
+    let mut route = Route::direct(origin, removed, GroupId(0));
+    route.advance();
+    let result = sim.reroute(rider, route);
+    assert!(
+        matches!(result, Err(SimError::NotAStop(id)) if id == removed),
+        "got {result:?}"
+    );
+    let after = sim.world().route(rider.entity()).cloned();
+    assert_eq!(format!("{after:?}"), format!("{before:?}"));
+}

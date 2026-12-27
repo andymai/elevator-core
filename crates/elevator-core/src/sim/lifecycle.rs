@@ -159,7 +159,7 @@ impl Simulation {
                 route_origin: leg.from,
             });
         }
-        self.require_stops(route.remaining_stops())?;
+        self.require_stops(route.remaining_stops().chain([new_destination]))?;
 
         if was_resident {
             // Gateway moves Resident -> Waiting and re-buckets the index
