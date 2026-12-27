@@ -1,0 +1,31 @@
+playground/src/__tests__/fake-dom.ts
+  s_16e4c3aefa66e5::t_790a186eddd6c6 28-29
+playground/src/features/quest/dom-utils.ts
+  s_16e4c3aefa66e5::t_ceea0c71429362 25-26
+playground/src/features/quest/quest-grid.ts
+  s_16e4c3aefa66e5::t_bd9293826d91b2 17,127
+playground/src/features/quest/quest-pane.ts
+  s_16e4c3aefa66e5::t_62fff5c9d6f97d 37
+playground/src/features/quest/results-modal.ts
+  s_16e4c3aefa66e5::t_31fa4dbc585df2 13,69-71
+playground/src/features/quest/stages/index.ts
+  s_16e4c3aefa66e5::t_d07a2b2d9dfd2f 61
+playground/src/features/quest/stages/types.ts
+  s_16e4c3aefa66e5::t_4e2bfc14b4dd9e 110-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "323892786e72623933117fde9ee1654480af5605",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
