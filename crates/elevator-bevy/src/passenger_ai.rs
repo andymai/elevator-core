@@ -1,6 +1,7 @@
 //! AI-driven rider spawning at random stops with configurable intervals.
 
 use bevy::prelude::*;
+use elevator_core::sim::Simulation;
 use rand::RngExt;
 
 use crate::sim_bridge::{SimSpeed, SimulationRes};
@@ -18,6 +19,11 @@ pub struct PassengerSpawnTimer {
     pub weight_max: f64,
 }
 
+/// Ticks until the next spawn. The delay is at least one tick.
+fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
+    (f64::from(mean_interval) * jitter).round().max(1.0) as u32
+}
+
 /// System to periodically spawn riders with random origin/destination.
 #[allow(clippy::needless_pass_by_value)]
 pub fn spawn_ai_passengers(
@@ -28,16 +34,20 @@ pub fn spawn_ai_passengers(
     if speed.multiplier == 0 {
         return;
     }
+    spawn_due_riders(&mut sim.sim, &mut timer, speed.multiplier);
+}
 
-    let ticks_this_frame = speed.multiplier;
+/// Spawn the riders that are due in the next `ticks` ticks.
+fn spawn_due_riders(sim: &mut Simulation, timer: &mut PassengerSpawnTimer, mut ticks: u32) {
+    let stop_ids: Vec<_> = sim.world().stop_ids();
+    if stop_ids.len() < 2 {
+        return;
+    }
 
-    if timer.ticks_until_spawn <= ticks_this_frame {
-        let stop_ids: Vec<_> = sim.sim.world().stop_ids();
-        if stop_ids.len() < 2 {
-            return;
-        }
+    let mut rng = rand::rng();
+    while timer.ticks_until_spawn <= ticks {
+        ticks -= timer.ticks_until_spawn;
 
-        let mut rng = rand::rng();
         let origin_idx = rng.random_range(0..stop_ids.len());
         let mut dest_idx = rng.random_range(0..stop_ids.len());
         while dest_idx == origin_idx {
@@ -48,11 +58,67 @@ pub fn spawn_ai_passengers(
         let destination = stop_ids[dest_idx];
         let weight = rng.random_range(timer.weight_min..timer.weight_max);
 
-        let _ = sim.sim.spawn_rider(origin, destination, weight);
+        let _ = sim.spawn_rider(origin, destination, weight);
 
         let jitter = rng.random_range(0.5f64..1.5);
-        timer.ticks_until_spawn = (timer.mean_interval as f64 * jitter) as u32;
-    } else {
-        timer.ticks_until_spawn -= ticks_this_frame;
+        timer.ticks_until_spawn = spawn_delay_ticks(timer.mean_interval, jitter);
+    }
+    timer.ticks_until_spawn -= ticks;
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use elevator_core::builder::SimulationBuilder;
+
+    #[test]
+    fn spawn_delay_is_at_least_one_tick() {
+        assert_eq!(spawn_delay_ticks(1, 0.5), 1);
+        assert_eq!(spawn_delay_ticks(1, 1.49), 1);
+    }
+
+    #[test]
+    fn spawn_delay_is_centered_on_the_mean_interval() {
+        assert_eq!(spawn_delay_ticks(2, 0.6), 1);
+        assert_eq!(spawn_delay_ticks(2, 1.0), 2);
+        assert_eq!(spawn_delay_ticks(2, 1.4), 3);
+    }
+
+    fn timer(ticks_until_spawn: u32, mean_interval: u32) -> PassengerSpawnTimer {
+        PassengerSpawnTimer {
+            ticks_until_spawn,
+            mean_interval,
+            weight_min: 60.0,
+            weight_max: 90.0,
+        }
+    }
+
+    #[test]
+    fn a_fast_frame_spawns_one_rider_per_interval() {
+        let mut sim = SimulationBuilder::demo().build().unwrap();
+        let mut timer = timer(1, 1);
+
+        spawn_due_riders(&mut sim, &mut timer, 10);
+
+        assert_eq!(sim.world().iter_riders().count(), 10);
+    }
+
+    #[test]
+    fn the_spawn_rate_does_not_depend_on_the_frame_length() {
+        for ticks in [1, 10, 40] {
+            let mut sim = SimulationBuilder::demo().build().unwrap();
+            let mut timer = timer(30, 30);
+
+            for _ in 0..30_000 / ticks {
+                spawn_due_riders(&mut sim, &mut timer, ticks);
+            }
+
+            let riders = sim.world().iter_riders().count();
+            assert!(
+                (900..=1100).contains(&riders),
+                "{riders} riders in frames of {ticks} ticks"
+            );
+        }
     }
 }

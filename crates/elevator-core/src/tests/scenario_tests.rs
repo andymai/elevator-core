@@ -455,3 +455,68 @@ fn scenario_runner_sorts_out_of_order_spawns() {
     let _ = Weight::from(70.0); // suppress unused-import warning
     let _: Option<Event> = None;
 }
+
+#[test]
+fn all_delivered_counts_each_trip_of_a_rerouted_resident() {
+    use crate::entity::RiderId;
+    use crate::scenario::{Condition, Scenario, ScenarioRunner, TimedSpawn};
+
+    let scenario = Scenario {
+        name: "round trip".into(),
+        config: default_config(),
+        spawns: vec![TimedSpawn {
+            tick: 0,
+            origin: StopId(0),
+            destination: StopId(2),
+            weight: 70.0,
+        }],
+        conditions: vec![Condition::AllDeliveredByTick(20_000)],
+        max_ticks: 10_000,
+    };
+    let mut runner = ScenarioRunner::new(scenario, scan()).unwrap();
+    assert!(runner.run_to_completion().passed);
+
+    let rider = RiderId::from(runner.sim().world().iter_rider_ids().next().unwrap());
+    runner.sim_mut().settle_rider(rider).unwrap();
+    runner.sim_mut().reroute_to(rider, StopId(0)).unwrap();
+    assert!(
+        !runner.evaluate().passed,
+        "the return trip is not complete yet"
+    );
+
+    assert!(runner.run_to_completion().passed);
+}
+
+#[test]
+fn run_to_completion_does_not_wait_for_residents() {
+    use crate::entity::RiderId;
+    use crate::scenario::{Condition, Scenario, ScenarioRunner, TimedSpawn};
+
+    let spawn = TimedSpawn {
+        tick: 0,
+        origin: StopId(0),
+        destination: StopId(2),
+        weight: 70.0,
+    };
+    let scenario = Scenario {
+        name: "one rider stays".into(),
+        config: default_config(),
+        spawns: vec![spawn.clone(), spawn],
+        conditions: vec![Condition::AllDeliveredByTick(10_000)],
+        max_ticks: 10_000,
+    };
+    let mut runner = ScenarioRunner::new(scenario, scan()).unwrap();
+    assert!(runner.run_to_completion().passed);
+
+    let riders: Vec<_> = runner.sim().world().iter_rider_ids().collect();
+    for &rider in &riders {
+        runner.sim_mut().settle_rider(RiderId::from(rider)).unwrap();
+    }
+    runner
+        .sim_mut()
+        .reroute_to(RiderId::from(riders[0]), StopId(0))
+        .unwrap();
+
+    let result = runner.run_to_completion();
+    assert!(result.passed, "stopped at tick {}", result.ticks_run);
+}

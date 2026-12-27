@@ -68,7 +68,8 @@ impl super::Simulation {
     ///
     /// # Errors
     ///
-    /// Returns [`SimError::NoRoute`] if no group serves both stops.
+    /// Returns [`SimError::NoRoute`] if no line serves both stops, or if one
+    /// of the stops is disabled.
     /// Returns [`SimError::AmbiguousRoute`] if multiple groups serve both stops.
     ///
     /// # Example
@@ -91,17 +92,7 @@ impl super::Simulation {
     ) -> Result<RiderId, SimError> {
         let origin = self.resolve_stop(origin.into())?;
         let destination = self.resolve_stop(destination.into())?;
-        // Same origin & destination = no hall call gets registered (the
-        // direction is undefined), so the rider would sit Waiting forever
-        // while inflating `total_spawned`. Reject up front. (#273)
-        if origin == destination {
-            return Err(SimError::InvalidConfig {
-                field: "destination",
-                reason: "origin and destination must differ; same-stop \
-                         spawns deadlock with no hall call to summon a car"
-                    .into(),
-            });
-        }
+        require_distinct_stops(origin, destination)?;
         let weight: Weight = weight.into();
         let group = self.auto_detect_group(origin, destination)?;
 
@@ -114,9 +105,23 @@ impl super::Simulation {
         )))
     }
 
-    /// Find the single group that serves both `origin` and `destination`.
+    /// Groups with a line that serves both `origin` and `destination`.
+    /// Empty when one of the stops is disabled.
+    fn groups_connecting(
+        &self,
+        origin: EntityId,
+        destination: EntityId,
+    ) -> impl Iterator<Item = GroupId> + '_ {
+        let open = !self.world.is_disabled(origin) && !self.world.is_disabled(destination);
+        self.groups
+            .iter()
+            .filter(move |g| open && g.connects(origin, destination))
+            .map(ElevatorGroup::id)
+    }
+
+    /// Find the single group that connects `origin` and `destination`.
     ///
-    /// Returns `Ok(group)` when exactly one group serves both stops.
+    /// Returns `Ok(group)` when exactly one group connects the stops.
     /// Returns [`SimError::NoRoute`] when no group does.
     /// Returns [`SimError::AmbiguousRoute`] when more than one does.
     pub(super) fn auto_detect_group(
@@ -124,14 +129,7 @@ impl super::Simulation {
         origin: EntityId,
         destination: EntityId,
     ) -> Result<GroupId, SimError> {
-        let matching: Vec<GroupId> = self
-            .groups
-            .iter()
-            .filter(|g| {
-                g.stop_entities().contains(&origin) && g.stop_entities().contains(&destination)
-            })
-            .map(ElevatorGroup::id)
-            .collect();
+        let matching: Vec<GroupId> = self.groups_connecting(origin, destination).collect();
 
         match matching.len() {
             0 => {
@@ -163,6 +161,40 @@ impl super::Simulation {
         }
     }
 
+    /// Pick a route from `origin` to `destination` for a caller that
+    /// names no group.
+    ///
+    /// A direct leg through `preferred` wins when that group connects the
+    /// stops. Then auto-detect the single-group case; on `NoRoute` or
+    /// `AmbiguousRoute`, fall back to the multi-leg topology search so
+    /// zoned buildings and specialty-overlap floors work without callers
+    /// having to thread a group pick through transfer points.
+    pub(super) fn auto_route(
+        &self,
+        origin: EntityId,
+        destination: EntityId,
+        preferred: Option<GroupId>,
+    ) -> Result<Route, SimError> {
+        require_distinct_stops(origin, destination)?;
+        if let Some(group) = self
+            .groups_connecting(origin, destination)
+            .find(|&g| Some(g) == preferred)
+        {
+            return Ok(Route::direct(origin, destination, group));
+        }
+        match self.auto_detect_group(origin, destination) {
+            Ok(group) => Ok(Route::direct(origin, destination, group)),
+            // Preserve the original diagnostic context (which groups
+            // serve origin / destination) so callers still see the
+            // misconfiguration, not just a bare "no route" from the
+            // fallback.
+            Err(original @ (SimError::NoRoute { .. } | SimError::AmbiguousRoute { .. })) => {
+                self.shortest_route(origin, destination).ok_or(original)
+            }
+            Err(other) => Err(other),
+        }
+    }
+
     /// Internal helper: spawn a rider entity with the given route.
     pub(super) fn spawn_rider_inner(
         &mut self,
@@ -171,6 +203,7 @@ impl super::Simulation {
         weight: Weight,
         route: Route,
     ) -> EntityId {
+        let first_destination = route.current_destination().unwrap_or(destination);
         let eid = self.world.spawn();
         self.world.set_rider(
             eid,
@@ -202,16 +235,7 @@ impl super::Simulation {
             tick: self.tick,
         });
 
-        // Auto-press the hall button for this rider. Direction is the
-        // sign of `dest_pos - origin_pos`; if the two coincide (walk
-        // leg, identity trip) no call is registered.
-        if let (Some(op), Some(dp)) = (
-            self.world.stop_position(origin),
-            self.world.stop_position(destination),
-        ) && let Some(direction) = CallDirection::between(op, dp)
-        {
-            self.register_hall_call_for_rider(origin, direction, eid, destination);
-        }
+        self.press_hall_button_for_rider(eid, origin, first_destination);
 
         // Auto-tag the rider with "stop:{name}" for per-stop wait time tracking.
         let stop_tag = self
@@ -401,15 +425,27 @@ impl super::Simulation {
         Ok(())
     }
 
-    /// Register (or aggregate) a hall call on behalf of a specific
-    /// rider, including their destination in DCS mode.
-    fn register_hall_call_for_rider(
+    /// Register (or aggregate) the hall call of a rider who waits at
+    /// `stop` and whose current leg ends at `destination`. The call
+    /// includes the destination in DCS mode.
+    ///
+    /// Direction is the sign of `dest_pos - stop_pos`; if the two
+    /// coincide (walk leg, identity trip) no call is registered.
+    pub(super) fn press_hall_button_for_rider(
         &mut self,
-        stop: EntityId,
-        direction: CallDirection,
         rider: EntityId,
+        stop: EntityId,
         destination: EntityId,
     ) {
+        let (Some(op), Some(dp)) = (
+            self.world.stop_position(stop),
+            self.world.stop_position(destination),
+        ) else {
+            return;
+        };
+        let Some(direction) = CallDirection::between(op, dp) else {
+            return;
+        };
         let mode = self
             .groups
             .iter()
@@ -421,6 +457,22 @@ impl super::Simulation {
         };
         self.ensure_hall_call(stop, direction, Some(rider), dest);
     }
+}
+
+/// Reject a trip that ends at the stop where it starts.
+///
+/// Its direction is undefined, so no hall call summons a car and the
+/// rider waits forever. (#273)
+fn require_distinct_stops(origin: EntityId, destination: EntityId) -> Result<(), SimError> {
+    if origin == destination {
+        return Err(SimError::InvalidConfig {
+            field: "destination",
+            reason: "origin and destination must differ; same-stop \
+                     trips deadlock with no hall call to summon a car"
+                .into(),
+        });
+    }
+    Ok(())
 }
 
 /// Fluent builder for spawning riders with optional configuration.
@@ -505,8 +557,9 @@ impl RiderBuilder<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`SimError::NoRoute`] if no group serves both stops (when auto-detecting).
-    /// Returns [`SimError::AmbiguousRoute`] if multiple groups serve both stops (when auto-detecting).
+    /// Returns [`SimError::InvalidConfig`] if origin and destination are the same stop.
+    /// Returns [`SimError::NoRoute`] if no route connects the stops, or if one of
+    /// them is disabled (when auto-detecting).
     /// Returns [`SimError::GroupNotFound`] if an explicit group does not exist.
     /// Returns [`SimError::RouteOriginMismatch`] if an explicit route's first leg
     /// does not start at `origin`.
@@ -523,46 +576,18 @@ impl RiderBuilder<'_> {
             }
             route
         } else {
-            // No explicit route: must build one from origin → destination.
-            // Same origin/destination produces a Route::direct that no hall
-            // call can summon a car for — rider deadlocks Waiting (#273).
             // The route-supplied path above is exempt from this check: a
             // caller that constructs their own Route presumably also drives
             // the corresponding hall-call / dispatch path, so the
             // same-stop case there is their responsibility, not ours.
-            if self.origin == self.destination {
-                return Err(SimError::InvalidConfig {
-                    field: "destination",
-                    reason: "origin and destination must differ; same-stop \
-                             spawns deadlock with no hall call to summon a car"
-                        .into(),
-                });
-            }
+            require_distinct_stops(self.origin, self.destination)?;
             if let Some(group) = self.group {
                 if !self.sim.groups.iter().any(|g| g.id() == group) {
                     return Err(SimError::GroupNotFound(group));
                 }
                 Route::direct(self.origin, self.destination, group)
             } else {
-                // Auto-detect the single-group case first; on `NoRoute` or
-                // `AmbiguousRoute`, fall back to the multi-leg topology
-                // search so zoned buildings and specialty-overlap floors
-                // work through the plain `spawn_rider` API without callers
-                // having to thread a group pick through transfer points.
-                match self.sim.auto_detect_group(self.origin, self.destination) {
-                    Ok(group) => Route::direct(self.origin, self.destination, group),
-                    Err(
-                        original @ (SimError::NoRoute { .. } | SimError::AmbiguousRoute { .. }),
-                    ) => match self.sim.shortest_route(self.origin, self.destination) {
-                        Some(route) => route,
-                        // Preserve the original diagnostic context (which
-                        // groups serve origin / destination) so callers
-                        // still see the misconfiguration, not just a
-                        // bare "no route" from the fallback.
-                        None => return Err(original),
-                    },
-                    Err(other) => return Err(other),
-                }
+                self.sim.auto_route(self.origin, self.destination, None)?
             }
         };
 

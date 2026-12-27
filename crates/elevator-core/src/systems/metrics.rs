@@ -23,7 +23,7 @@ pub fn run(
     let mut tag_boards: Vec<(crate::entity::EntityId, u64)> = Vec::new();
     let mut tag_terminals: Vec<(crate::entity::EntityId, bool)> = Vec::new(); // (rider, is_delivery)
 
-    for event in events.peek() {
+    for event in events.counted() {
         match event {
             Event::RiderSpawned { rider, .. } => {
                 metrics.record_spawn();

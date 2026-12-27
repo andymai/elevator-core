@@ -116,12 +116,13 @@ These are more readable than querying `sim.world().elevator(id).is_some()` and a
 
 ## Lifecycle methods
 
-Three methods manage rider state transitions after arrival or abandonment:
+These methods manage rider state transitions after arrival or abandonment:
 
 | Method | Effect |
 |---|---|
 | `sim.settle_rider(id)` | Transitions an `Arrived` or `Abandoned` rider to `Resident` at their current stop |
 | `sim.reroute(id, route)` | Replaces a `Waiting` or `Resident` rider's route (Resident -> Waiting transition included) |
+| `sim.reroute_to(id, stop)` | Same as `reroute`, but the simulation picks the route to `stop` |
 | `sim.despawn_rider(id)` | Removes the rider entity and updates all indexes |
 
 Always use `sim.despawn_rider(id)` instead of calling `world.despawn()` directly -- it keeps the population index consistent and emits a `RiderDespawned` event.

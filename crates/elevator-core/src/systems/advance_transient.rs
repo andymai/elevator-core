@@ -107,6 +107,9 @@ fn handle_exit(
                 if let Some(r) = world.rider_mut(id) {
                     r.spawn_tick = ctx.tick;
                 }
+                // The assignment belongs to the finished leg. Loading keeps
+                // every other car away from a rider that still has it.
+                world.remove_ext::<crate::dispatch::AssignedCar>(id);
                 // Capture the next leg's destination before we take mutable
                 // borrows of the arrival log — the destination log pairs
                 // with the arrival log on every append so down-peak stays

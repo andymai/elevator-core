@@ -171,12 +171,20 @@ impl super::Simulation {
     /// Estimated ticks remaining before the assigned car reaches the
     /// call at `(stop, direction)`.
     ///
+    /// The estimate uses the same model as [`eta`](Self::eta): travel time
+    /// for each leg, plus the door cycle at each stop on the way. If the
+    /// stop is not in the car's queue yet (a new pin, for example), the
+    /// estimate puts it after the queued stops. The result is `0` while the
+    /// car opens its doors at the stop.
+    ///
     /// # Errors
     ///
     /// - [`EtaError::NotAStop`] if no hall call exists at `(stop, direction)`.
-    /// - [`EtaError::StopNotQueued`] if no car is assigned to the call.
+    /// - [`EtaError::NoCarAssigned`] if no car is assigned to the call.
     /// - [`EtaError::NotAnElevator`] if the assigned car has no positional
     ///   data or is not a valid elevator.
+    /// - [`EtaError::StopVanished`] if a stop on the car's way lost its
+    ///   position.
     pub fn eta_for_call(&self, stop: EntityId, direction: CallDirection) -> Result<u64, EtaError> {
         let call = self
             .world
@@ -185,28 +193,22 @@ impl super::Simulation {
         let car = call
             .any_assigned_car()
             .ok_or(EtaError::NoCarAssigned(stop))?;
-        let car_pos = self
-            .world
-            .position(car)
-            .ok_or(EtaError::NotAnElevator(car))?
-            .value;
-        let stop_pos = self
-            .world
-            .stop_position(stop)
-            .ok_or(EtaError::StopVanished(stop))?;
-        let max_speed = self
+        let elevator = self
             .world
             .elevator(car)
-            .ok_or(EtaError::NotAnElevator(car))?
-            .max_speed()
-            .value();
-        if max_speed <= 0.0 {
-            return Err(EtaError::NotAnElevator(car));
+            .ok_or(EtaError::NotAnElevator(car))?;
+
+        // Arrival pops the stop off the queue, but the call stays until the
+        // doors are open.
+        if elevator.target_stop() == Some(stop) && !elevator.phase().is_moving() {
+            return Ok(0);
         }
-        let distance = (car_pos - stop_pos).abs();
-        // Simple kinematic estimate. The `eta` module has a richer
-        // trapezoidal model; the one-liner suits most hall-display use.
-        Ok((distance / max_speed).ceil() as u64)
+        let mut route = self.committed_route(car, elevator);
+        if !route.contains(&stop) {
+            route.push(stop);
+        }
+        let time = self.time_along_route(car, elevator, &route, stop)?;
+        Ok(self.time.duration_to_ticks(time))
     }
 
     /// Create or aggregate into the hall call at `(stop, direction)`.

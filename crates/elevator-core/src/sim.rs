@@ -30,6 +30,8 @@
 //!   control, explicit groups, multi-leg routes (accepts `EntityId` or `StopId`).
 //! - [`Simulation::reroute()`](crate::sim::Simulation::reroute) — change a waiting
 //!   rider's destination mid-trip.
+//! - [`Simulation::reroute_to()`](crate::sim::Simulation::reroute_to) — the same, with
+//!   the route picked by the simulation.
 //! - [`Simulation::settle_rider()`](crate::sim::Simulation::settle_rider) /
 //!   [`Simulation::despawn_rider()`](crate::sim::Simulation::despawn_rider) —
 //!   terminal-state cleanup for `Arrived`/`Abandoned` riders.

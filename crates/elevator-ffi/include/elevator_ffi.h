@@ -290,7 +290,7 @@
 /**
  * `Event::ElevatorUpgraded`. Fields: `car`, `code1` (field — see
  * [`crate::ev_upgrade_field`]), `f1` (new value when float, NaN
- * otherwise), `count` (new value when integral ticks, `u32::MAX`
+ * otherwise), `count` (new value when integral ticks, `u64::MAX`
  * otherwise), `tick`.
  */
 #define ELEVATOR_UPGRADED 44
@@ -561,8 +561,6 @@ typedef enum EvServiceMode {
  * Opaque simulation handle. Layout is not part of the ABI.
  */
 typedef struct EvSim EvSim;
-
-typedef struct Option_EvLogFn Option_EvLogFn;
 
 /**
  * View of a single elevator at the current tick.
@@ -1149,9 +1147,10 @@ const char *ev_last_error(void);
  * # Safety
  *
  * The caller guarantees that, while the callback remains installed, the
- * function pointer is valid to invoke.
+ * function pointer is valid to invoke. The callback must not unwind: a
+ * Rust panic that leaves it aborts the process.
  */
-void ev_set_log_callback(struct Option_EvLogFn cb);
+void ev_set_log_callback(void (*cb)(uint8_t level, const char *msg));
 
 /**
  * Create a new simulation from a RON config on disk.
@@ -1361,7 +1360,8 @@ enum EvStatus ev_sim_assigned_car(struct EvSim *handle,
  * Writes up to `capacity` [`EvAssignment`] records to `out` and the
  * number actually written to `out_written`. Lines with no assignment
  * are omitted. Iteration order follows the `BTreeMap` keyed by line
- * entity id — stable across ticks.
+ * entity id — stable across ticks. Pass `(null, 0)` to get the total
+ * number of records.
  *
  * Use [`ev_sim_assigned_car`] for the single-value convenience view;
  * this call is for consumers that need every line's assignment at a
@@ -1370,8 +1370,9 @@ enum EvStatus ev_sim_assigned_car(struct EvSim *handle,
  *
  * # Safety
  *
- * `handle`, `out`, and `out_written` must be valid pointers. `out`
- * must point to a buffer of at least `capacity` [`EvAssignment`]s.
+ * `handle` and `out_written` must be valid pointers. `out` must point
+ * to a buffer of at least `capacity` [`EvAssignment`]s when
+ * `capacity > 0`.
  */
 enum EvStatus ev_sim_assigned_cars_by_line(struct EvSim *handle,
                                            uint64_t stop_entity_id,
@@ -1929,8 +1930,18 @@ enum EvStatus ev_sim_tag_entity(struct EvSim *handle, uint64_t entity_id, const 
 enum EvStatus ev_sim_untag_entity(struct EvSim *handle, uint64_t entity_id, const char *tag);
 
 /**
- * Replace a rider's destination with `new_destination_entity_id`. Used
- * for in-flight redirects (e.g. tenant changes mind).
+ * Send a `Waiting` or `Resident` rider to `new_destination_entity_id`
+ * (e.g. tenant changes mind).
+ *
+ * The rider keeps its current dispatch group when a line of that group
+ * serves both the rider's stop and the new destination. Otherwise the
+ * route is picked as for a new rider, and it can have more than one leg.
+ *
+ * Returns `EvStatus_NotFound` if the rider has no current stop or no
+ * route to the new destination exists, for example because one of the
+ * two stops is disabled. Returns `EvStatus_InvalidArg` if the new
+ * destination is the rider's stop. After an error, the rider keeps its
+ * route.
  *
  * # Safety
  *
@@ -2115,7 +2126,8 @@ uint64_t ev_sim_line_entity(struct EvSim *handle, uint32_t line_config_id);
  *
  * Buffer-pattern accessor; emits flat `[line_config_id_as_u64,
  * entity_id, ...]` pairs (each pair = 2 `u64` slots). The number of
- * pairs written is `*out_written / 2`.
+ * pairs written is `*out_written / 2`. Pass `(null, 0)` to get the
+ * total number of slots.
  *
  * Empty on legacy-topology sims. Runtime [`ev_sim_add_line`] returns
  * the new entity id directly via its out-param, so it does not
@@ -2138,6 +2150,7 @@ enum EvStatus ev_sim_line_lookup_iter(struct EvSim *handle,
  * Buffer-pattern accessor; emits flat
  * `[elevator_config_id_as_u64, entity_id, ...]` pairs (each pair = 2
  * `u64` slots). The number of pairs written is `*out_written / 2`.
+ * Pass `(null, 0)` to get the total number of slots.
  *
  * Only elevators spawned from the initial config appear — runtime
  * [`ev_sim_add_elevator`] returns the new entity id directly via its
@@ -2159,7 +2172,8 @@ enum EvStatus ev_sim_elevator_lookup_iter(struct EvSim *handle,
  *
  * Buffer-pattern accessor; emits flat `[stop_id_as_u64, entity_id, ...]`
  * pairs (each pair = 2 `u64` slots). The number of pairs written is
- * `*out_written / 2`.
+ * `*out_written / 2`. Pass `(null, 0)` to get the total number of
+ * slots.
  *
  * # Safety
  *
@@ -2200,9 +2214,12 @@ enum EvStatus ev_sim_waiting_direction_counts_at(struct EvSim *handle,
                                                  uint32_t *out_down_count);
 
 /**
- * Per-line waiting counts at a stop. Buffer-pattern accessor; emits
- * flat alternating `[line_entity_id, count, ...]` pairs as `u64`.
- * The number of pairs written is `*out_written / 2`.
+ * Per-line waiting counts at a stop.
+ *
+ * Buffer-pattern accessor; emits flat alternating
+ * `[line_entity_id, count, ...]` pairs as `u64`.
+ * The number of pairs written is `*out_written / 2`. Pass `(null, 0)`
+ * to get the total number of slots.
  *
  * # Safety
  *
@@ -2760,6 +2777,16 @@ enum EvStatus ev_sim_recall_to(struct EvSim *handle,
 /**
  * Snapshot of an elevator's destination queue.
  *
+ * Buffer pattern, which the other list accessors also follow:
+ * - With `capacity > 0`, the function writes up to `capacity` ids to
+ *   `out` and the number of ids that it wrote to `out_written`.
+ * - With `capacity == 0`, it writes only the total number of ids to
+ *   `out_written`. Probe with `(null, 0)` to size a real buffer.
+ *
+ * Returns `EvStatus_NotFound`, with an `out_written` of 0, if
+ * `elevator_entity_id` is not an elevator. This includes the id of an
+ * elevator that was removed.
+ *
  * # Safety
  *
  * `handle` must be a valid pointer returned by [`ev_sim_create`]. `out`
@@ -2866,7 +2893,8 @@ enum EvStatus ev_sim_riders_on(struct EvSim *handle,
  *   small; `out_written` contains the required slot count.
  *   [`ev_last_error`] carries a diagnostic string only when
  *   `capacity > 0` — the documented `(null, 0)` probe is silent.
- * - `EvStatus_NotFound` if no route exists.
+ * - `EvStatus_InvalidArg` with an `out_written` of 0 if a stop id is 0.
+ * - `EvStatus_NotFound` if no route exists. `out_written` is 0.
  *
  * # Safety
  *
@@ -2907,6 +2935,8 @@ uint32_t ev_sim_car_call_count(struct EvSim *handle, uint64_t elevator_entity_id
  *   `out` is written. [`ev_last_error`] carries a diagnostic string
  *   only when `capacity > 0` — the documented `(null, 0)` probe is
  *   silent.
+ * - `EvStatus_InvalidArg` with an `out_written` of 0 when
+ *   `elevator_entity_id` is 0.
  *
  * # Safety
  *
@@ -3021,10 +3051,12 @@ enum EvStatus ev_sim_elevators_in_phase(struct EvSim *handle, uint8_t phase, uin
  * ETA from `elevator_entity_id` to `stop_entity_id` in **ticks**.
  * Mirrors [`Simulation::eta`](elevator_core::sim::Simulation::eta).
  *
- * Returns `EvStatus_InvalidArg` if the entities don't refer to a
- * valid elevator/stop pair, or `EvStatus_NotFound` if the elevator
- * cannot reach the stop (e.g. stop not on the elevator's line, or
- * disabled).
+ * Returns:
+ * - `EvStatus_InvalidArg` if `elevator_entity_id` is not an elevator or
+ *   `stop_entity_id` is not a stop.
+ * - `EvStatus_NotFound` if there is no estimate: the elevator does not
+ *   go to the stop (the stop is neither its target nor in its
+ *   destination queue), or its service mode excludes it from dispatch.
  *
  * # Safety
  *

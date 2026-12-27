@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use crate::components::{ElevatorPhase, Route, TransportMode};
+use crate::components::{ElevatorPhase, Route};
 use crate::entity::EntityId;
 use crate::world::World;
 
@@ -56,8 +56,8 @@ pub struct DispatchScratch {
     /// Aboard-rider destinations across idle cars — consulted so a
     /// stop that a car aboard wants to reach stays pickup-eligible.
     pub idle_rider_destinations: HashSet<EntityId>,
-    /// Per-stop linestamp buffer reused inside `is_covered`.
-    pub lines_here: Vec<EntityId>,
+    /// Per-stop `(line, free_capacity)` buffer reused inside `is_covered`.
+    pub lines_here: Vec<(EntityId, f64)>,
     /// Pinned hall-call `(car, stop)` pairs for the current group.
     pub pinned_pairs: Vec<(EntityId, EntityId)>,
     /// Committed `(car, target)` pairs — mid-flight cars whose trip
@@ -144,9 +144,10 @@ fn scale_cost(cost: f64) -> i64 {
 /// Line-pinned riders (`TransportMode::Line(L)`) keep a stop
 /// pending even when a car is present, because a car on Shaft A
 /// can't absorb a rider pinned to Shaft B. Coverage also fails
-/// when the waiting riders' combined weight exceeds the servicing
-/// car's remaining capacity — the leftover spills out when doors
-/// close and deserves its own dispatch immediately.
+/// when the riders pinned to a line outweigh the free capacity of
+/// that line's cars, or when all waiting riders outweigh the free
+/// capacity of all servicing cars. The leftover spills out when
+/// doors close and deserves its own dispatch immediately.
 fn pending_stops_minus_covered(
     group: &ElevatorGroup,
     manifest: &DispatchManifest,
@@ -191,8 +192,9 @@ fn pending_stops_minus_covered(
 
     // A stop is "covered" iff every waiting rider this group sees can
     // board at least one of the door-cycling cars here (line check)
-    // AND the combined remaining capacity of the cars whose line
-    // accepts the rider is enough to board them all (capacity check).
+    // AND the remaining capacity is enough to board them all: per line
+    // for the riders whom only one line here can take, and in total
+    // (capacity check).
     //
     // Iterates `manifest.waiting_riders_at` rather than `world.iter_riders`
     // so `TransportMode::Walk` riders and cross-group-routed riders
@@ -200,14 +202,17 @@ fn pending_stops_minus_covered(
     // `lines_here` is the same `scratch.lines_here` buffer each call —
     // cleared then refilled — so coverage checks don't churn the
     // allocator per stop.
-    let mut lines_here: Vec<EntityId> = std::mem::take(&mut scratch.lines_here);
+    let mut lines_here: Vec<(EntityId, f64)> = std::mem::take(&mut scratch.lines_here);
     let servicing = &scratch.servicing;
-    let is_covered = |stop_eid: EntityId, lines_here: &mut Vec<EntityId>| -> bool {
+    let is_covered = |stop_eid: EntityId, lines_here: &mut Vec<(EntityId, f64)>| -> bool {
         lines_here.clear();
         let mut capacity_here = 0.0;
         for &(stop, line, rem) in servicing {
             if stop == stop_eid {
-                lines_here.push(line);
+                match lines_here.iter_mut().find(|(l, _)| *l == line) {
+                    Some((_, free)) => *free += rem,
+                    None => lines_here.push((line, rem)),
+                }
                 capacity_here += rem;
             }
         }
@@ -216,19 +221,21 @@ fn pending_stops_minus_covered(
         }
         let mut total_weight = 0.0;
         for rider in manifest.waiting_riders_at(stop_eid) {
-            let required_line = world
-                .route(rider.id)
-                .and_then(Route::current)
-                .and_then(|leg| match leg.via {
-                    TransportMode::Line(l) => Some(l),
-                    _ => None,
-                });
-            if let Some(required) = required_line
-                && !lines_here.contains(&required)
-            {
+            let leg = world.route(rider.id).and_then(Route::current);
+            let weight = rider.weight.value();
+            let mut usable = lines_here
+                .iter_mut()
+                .filter(|(line, _)| leg.is_none_or(|leg| group.line_serves_leg(*line, leg)));
+            let Some((_, free)) = usable.next() else {
                 return false;
+            };
+            if usable.next().is_none() {
+                *free -= weight;
+                if *free < 0.0 {
+                    return false;
+                }
             }
-            total_weight += rider.weight.value();
+            total_weight += weight;
         }
         total_weight <= capacity_here
     };

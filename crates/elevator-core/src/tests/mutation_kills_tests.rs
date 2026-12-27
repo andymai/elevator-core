@@ -6,7 +6,7 @@
 //! intends to catch.
 
 use crate::components::{Accel, Speed, Weight};
-use crate::components::{Elevator, ElevatorPhase, Preferences, Rider, RiderPhase, Stop};
+use crate::components::{Elevator, ElevatorPhase, Patience, Preferences, Rider, RiderPhase, Stop};
 use crate::dispatch::etd::EtdDispatch;
 use crate::dispatch::scan::ScanDispatch;
 use crate::dispatch::{
@@ -17,6 +17,7 @@ use crate::entity::EntityId;
 use crate::events::Event;
 use crate::ids::GroupId;
 use crate::metrics::Metrics;
+use crate::rider_index::RiderIndex;
 use crate::sim::Simulation;
 use crate::stop::StopId;
 use crate::world::World;
@@ -143,9 +144,39 @@ fn metrics_distance_stays_zero_on_idle_ticks() {
 #[test]
 fn dispatch_manifest_wait_ticks_grows_with_time() {
     let (mut world, stops) = dispatch_world();
-    let _elev = spawn_elev(&mut world, 0.0, 1);
+    let (group, rider_index, rid) = waiting_rider_at(&mut world, &stops, 30);
 
-    // Spawn rider at tick 0 by directly writing world state.
+    for (tick, expected) in [(30, 0), (100, 70)] {
+        let manifest = crate::systems::dispatch::build_manifest(&world, &group, tick, &rider_index);
+        let at_stop = &manifest.waiting_at_stop[&stops[1]];
+        assert_eq!(at_stop.len(), 1);
+        assert_eq!(at_stop[0].id, rid);
+        assert_eq!(at_stop[0].wait_ticks, expected, "at tick {tick}");
+    }
+}
+
+#[test]
+fn dispatch_manifest_wait_ticks_come_from_patience_when_present() {
+    let (mut world, stops) = dispatch_world();
+    let (group, rider_index, rid) = waiting_rider_at(&mut world, &stops, 30);
+    world.set_patience(
+        rid,
+        Patience {
+            max_wait_ticks: 600,
+            waited_ticks: 12,
+        },
+    );
+
+    let manifest = crate::systems::dispatch::build_manifest(&world, &group, 100, &rider_index);
+    assert_eq!(manifest.waiting_at_stop[&stops[1]][0].wait_ticks, 12);
+}
+
+/// Put one rider in the queue at `stops[1]` of a group that serves `stops`.
+fn waiting_rider_at(
+    world: &mut World,
+    stops: &[EntityId],
+    spawn_tick: u64,
+) -> (ElevatorGroup, RiderIndex, EntityId) {
     let rid = world.spawn();
     world.set_rider(
         rid,
@@ -153,21 +184,19 @@ fn dispatch_manifest_wait_ticks_grows_with_time() {
             weight: Weight::from(70.0),
             phase: RiderPhase::Waiting,
             current_stop: Some(stops[1]),
-            spawn_tick: 0,
+            spawn_tick,
             tag: 0,
             board_tick: None,
         },
     );
-
-    // At tick 0, wait_ticks should be 0.
-    let manifest_0 = build_test_manifest(&world, stops[1], rid, 0);
-    let at_stop = manifest_0.waiting_at_stop.get(&stops[1]).unwrap();
-    assert_eq!(at_stop[0].wait_ticks, 0);
-
-    // At tick 100, wait_ticks should be 100.
-    let manifest_100 = build_test_manifest(&world, stops[1], rid, 100);
-    let at_stop = manifest_100.waiting_at_stop.get(&stops[1]).unwrap();
-    assert_eq!(at_stop[0].wait_ticks, 100);
+    let mut rider_index = RiderIndex::default();
+    rider_index.insert_waiting(stops[1], rid);
+    let group = ElevatorGroup::new(
+        GroupId(0),
+        "Default".into(),
+        vec![LineInfo::new(EntityId::default(), vec![], stops.to_vec())],
+    );
+    (group, rider_index, rid)
 }
 
 // Helper: construct a world with 3 stops.
@@ -228,27 +257,6 @@ fn spawn_elev(world: &mut World, pos: f64, n: usize) -> Vec<EntityId> {
             eid
         })
         .collect()
-}
-
-// Shim: synthesize a DispatchManifest with one rider by hand so the
-// mutation assertion doesn't require driving a full sim tick.
-fn build_test_manifest(
-    _world: &World,
-    at_stop: EntityId,
-    rider: EntityId,
-    tick: u64,
-) -> DispatchManifest {
-    let mut m = DispatchManifest::default();
-    m.waiting_at_stop
-        .entry(at_stop)
-        .or_default()
-        .push(RiderInfo {
-            id: rider,
-            destination: None,
-            weight: Weight::from(70.0),
-            wait_ticks: tick,
-        });
-    m
 }
 
 // ── dispatch/etd.rs :: compute_cost (observational) ─────────────────

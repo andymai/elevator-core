@@ -41,11 +41,11 @@ For example, calling `sim.settle_rider(id)` on a rider in `Waiting` phase return
 
 | Variant | When it occurs |
 |---|---|
-| `NoRoute { origin, destination, .. }` | No group serves both origin and destination stops |
-| `AmbiguousRoute { origin, destination, groups }` | Multiple groups serve both stops -- caller must specify which |
+| `NoRoute { origin, destination, .. }` | No line serves both origin and destination stops, or one of the stops is disabled |
+| `AmbiguousRoute { origin, destination, groups }` | Multiple groups have a line that serves both stops -- caller must specify which |
 | `RouteOriginMismatch { expected_origin, route_origin }` | A route's origin does not match the rider's current position |
 
-`NoRoute` and `AmbiguousRoute` are returned by `spawn_rider()` and `build_rider()`. In multi-group buildings, use `build_rider()` with an explicit group to resolve ambiguity.
+`spawn_rider()` returns `NoRoute` and `AmbiguousRoute`. `build_rider()` and `reroute_to()` look for a route with transfers first, and return these errors only when no such route exists. In multi-group buildings, use `build_rider()` with an explicit group to resolve ambiguity.
 
 ### Topology errors
 

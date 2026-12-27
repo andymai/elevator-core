@@ -1134,7 +1134,7 @@ fn reposition_cooldowns_serialize_independent_of_insertion_order() {
 fn snapshot_bytes_with_reposition_cooldowns_roundtrip_is_stable() {
     use crate::dispatch::reposition::RepositionCooldowns;
 
-    // Need ≥2 elevators so the cooldowns map has multiple entries —
+    // Need 3 elevators so the cooldowns map has multiple entries —
     // a single-entry map is trivially insertion-order-independent.
     let config = helpers::multi_floor_config(4, 3);
     let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
@@ -1143,7 +1143,7 @@ fn snapshot_bytes_with_reposition_cooldowns_roundtrip_is_stable() {
     }
 
     let elevators = sim.world().elevator_ids();
-    assert!(elevators.len() >= 2, "fixture sim has ≥2 elevators");
+    assert!(elevators.len() >= 3, "fixture sim has ≥3 elevators");
 
     let mut cooldowns = RepositionCooldowns::default();
     cooldowns.eligible_at.insert(elevators[0], 100);

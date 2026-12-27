@@ -88,7 +88,7 @@ pub enum SimError {
     NotAStop(EntityId),
     /// A line entity was not found.
     LineNotFound(EntityId),
-    /// No route exists between origin and destination across any group.
+    /// No route over enabled stops exists between origin and destination.
     NoRoute {
         /// The origin stop.
         origin: EntityId,
@@ -99,7 +99,8 @@ pub enum SimError {
         /// Groups that serve the destination (if any).
         destination_groups: Vec<GroupId>,
     },
-    /// Multiple groups serve both origin and destination — caller must specify.
+    /// Multiple groups have a line that serves both origin and destination —
+    /// caller must specify.
     AmbiguousRoute {
         /// The origin stop.
         origin: EntityId,

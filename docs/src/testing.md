@@ -168,7 +168,7 @@ Available conditions:
 | `AvgWaitBelow(f64)` | Average wait time is below the threshold (ticks) |
 | `MaxWaitBelow(u64)` | Maximum wait time is below the threshold (ticks) |
 | `ThroughputAbove(u64)` | Throughput exceeds the threshold (riders per window) |
-| `AllDeliveredByTick(u64)` | All spawned riders reach a terminal state by this tick |
+| `AllDeliveredByTick(u64)` | All spawned riders, and all residents that you reroute, reach a terminal state by this tick |
 | `AbandonmentRateBelow(f64)` | Abandonment rate is below the threshold (0.0 - 1.0) |
 
 `ScenarioRunner::run_to_completion()` steps until all riders are delivered/abandoned or `max_ticks` is reached. You can also call `runner.tick()` manually for finer control. Check `runner.skipped_spawns()` if replay fidelity matters -- spawn attempts that fail (e.g., referencing removed stops) are counted separately.

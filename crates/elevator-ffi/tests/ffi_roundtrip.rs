@@ -2,12 +2,11 @@
 //! defensive-input semantics (#664).
 //!
 //! The C# / GMS2 harnesses cover the *consumer* side after compilation,
-//! but the Rust panic boundary itself — the `catch_unwind` wrappers,
-//! the thread-local last-error slot, and the log-callback unwind path
-//! — were untested from Rust. A regression in any of those three would
-//! land in production before a host integration ever caught it (a
-//! Unity build picking up a new ABI version still wouldn't notice if a
-//! `set_last_error` slot leaked across threads).
+//! but the defensive input checks, the thread-local last-error slot,
+//! and the log callback need tests from Rust. A regression in any of
+//! those three would land in production before a host integration ever
+//! caught it (a Unity build picking up a new ABI version still wouldn't
+//! notice if a `set_last_error` slot leaked across threads).
 //!
 //! These tests exercise each leg via the `rlib` crate type so the
 //! `cargo test --workspace` invocation in CI picks them up
@@ -17,10 +16,11 @@
 
 use elevator_ffi::{
     EvLogFn, EvSim, EvStatus, ev_last_error, ev_set_log_callback, ev_sim_create, ev_sim_destroy,
-    ev_sim_set_strategy, ev_sim_step,
+    ev_sim_set_strategy, ev_sim_spawn_rider, ev_sim_step, ev_sim_stop_entity,
 };
 use std::ffi::{CStr, CString};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 // ── Helpers ────────────────────────────────────────────────────────
 
@@ -45,7 +45,10 @@ fn write_minimal_ron() -> std::path::PathBuf {
         schema_version: 1,
         building: BuildingConfig(
             name: "Test",
-            stops: [StopConfig(id: StopId(0), name: "Ground", position: 0.0)],
+            stops: [
+                StopConfig(id: StopId(0), name: "Ground", position: 0.0),
+                StopConfig(id: StopId(1), name: "Top", position: 4.0),
+            ],
         ),
         elevators: [ElevatorConfig(
             id: 0, name: "Main",
@@ -83,6 +86,20 @@ fn build_sim() -> *mut EvSim {
         last_error_str()
     );
     sim
+}
+
+fn spawn_rider(sim: *mut EvSim) {
+    let mut rider: u64 = 0;
+    let status = unsafe {
+        ev_sim_spawn_rider(
+            sim,
+            ev_sim_stop_entity(sim, 0),
+            ev_sim_stop_entity(sim, 1),
+            70.0,
+            &raw mut rider,
+        )
+    };
+    assert_eq!(status, EvStatus::Ok, "{:?}", last_error_str());
 }
 
 // ── Null pointer handling ──────────────────────────────────────────
@@ -188,77 +205,51 @@ fn last_error_is_thread_local() {
     );
 }
 
-// ── Panic recovery via log callback ────────────────────────────────
+// ── Log callback ───────────────────────────────────────────────────
 //
-// The log callback installed by `ev_set_log_callback` is invoked from
-// inside the `guard()`-wrapped `ev_sim_step`. If the callback panics,
-// `catch_unwind` must convert that into `EvStatus::Panic` and leave
-// the FFI in a usable state — the next step on a fresh handle must
-// succeed normally.
+// `ev_sim_step` forwards each event to the callback that
+// `ev_set_log_callback` installed. The callback is `extern "C"`, so a
+// panic that leaves it aborts the process before `catch_unwind` can see
+// it. The panic path of the entrypoints is tested in the unit tests of
+// `src/lib.rs`, which can call `guard()` directly.
 
-static PANIC_CALLBACK_FIRED: AtomicBool = AtomicBool::new(false);
+/// The log callback is process-wide. A test that steps a sim holds this
+/// lock, so that it cannot run the callback of another test.
+static LOG_CALLBACK_LOCK: Mutex<()> = Mutex::new(());
 
-unsafe extern "C" fn panicking_log_callback(_level: u8, _msg: *const std::os::raw::c_char) {
-    PANIC_CALLBACK_FIRED.store(true, Ordering::SeqCst);
-    panic!("deliberate panic from FFI log callback");
+fn lock_log_callback() -> MutexGuard<'static, ()> {
+    LOG_CALLBACK_LOCK
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+static CALLBACK_INVOCATIONS: AtomicUsize = AtomicUsize::new(0);
+
+unsafe extern "C" fn counting_log_callback(_level: u8, msg: *const std::os::raw::c_char) {
+    if !msg.is_null() {
+        CALLBACK_INVOCATIONS.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 #[test]
-fn panic_in_log_callback_is_caught_and_recovered() {
-    // Reset the cross-test fixture.
-    PANIC_CALLBACK_FIRED.store(false, Ordering::SeqCst);
-
+fn log_callback_runs_only_while_it_is_installed() {
+    let _lock = lock_log_callback();
+    CALLBACK_INVOCATIONS.store(0, Ordering::SeqCst);
     let sim = build_sim();
+    spawn_rider(sim);
 
-    // Install the panicking callback. The callback fires once we have
-    // events to forward — `ev_sim_step` produces them on the first
-    // tick (e.g. the spawn / arrival queue).
-    unsafe { ev_set_log_callback(Some(panicking_log_callback as EvLogFn)) };
-
-    // Drive enough ticks for at least one event to be produced.
-    let mut last_status = EvStatus::Ok;
-    for _ in 0..120 {
-        last_status = unsafe { ev_sim_step(sim) };
-        if PANIC_CALLBACK_FIRED.load(Ordering::SeqCst) {
-            break;
-        }
-    }
-
-    // Uninstall before asserting — leaving a panicking callback
-    // registered would poison subsequent tests run in the same process.
+    unsafe { ev_set_log_callback(Some(counting_log_callback as EvLogFn)) };
+    assert_eq!(unsafe { ev_sim_step(sim) }, EvStatus::Ok);
     unsafe { ev_set_log_callback(None) };
+    let while_installed = CALLBACK_INVOCATIONS.load(Ordering::SeqCst);
+    assert!(while_installed > 0, "no event reached the callback");
 
-    if !PANIC_CALLBACK_FIRED.load(Ordering::SeqCst) {
-        // No event reached the callback — the per-tick stream depends
-        // on traffic that may not be present in this minimal config.
-        // Skip rather than fail; the panic-recovery contract is what
-        // we're testing, and we have no observation if we never fired.
-        unsafe { ev_sim_destroy(sim) };
-        eprintln!("note: log callback never fired in 120 ticks, skipping panic-path assertion");
-        return;
-    }
-
-    // Either the step that fired the panic returned EvStatus::Panic
-    // and recorded a panic message in the last-error slot, OR the
-    // panic was caught silently and the step returned Ok. Both are
-    // valid outcomes — what matters is that we are not aborted and
-    // that a fresh step still works.
-    assert!(
-        last_status == EvStatus::Panic || last_status == EvStatus::Ok,
-        "step status after panicking callback: {last_status:?}"
-    );
-
-    // Recovery: another step must succeed cleanly. If the FFI failed
-    // to recover from the unwind (e.g. corrupted thread-local state)
-    // this would surface as a stuck error or another panic.
-    let recovery = unsafe { ev_sim_step(sim) };
+    assert_eq!(unsafe { ev_sim_step(sim) }, EvStatus::Ok);
     assert_eq!(
-        recovery,
-        EvStatus::Ok,
-        "post-panic step should succeed; got {recovery:?} ({:?})",
-        last_error_str()
+        CALLBACK_INVOCATIONS.load(Ordering::SeqCst),
+        while_installed,
+        "the callback ran after it was removed"
     );
-
     unsafe { ev_sim_destroy(sim) };
 }
 
@@ -272,6 +263,7 @@ fn panic_in_log_callback_is_caught_and_recovered() {
 
 #[test]
 fn step_without_callback_is_silent() {
+    let _lock = lock_log_callback();
     let sim = build_sim();
     for _ in 0..10 {
         let s = unsafe { ev_sim_step(sim) };
@@ -302,19 +294,14 @@ fn last_error_pointer_stable_until_next_call() {
 
 // ── Multiple-call recovery cycle (smoke) ───────────────────────────
 //
-// Round-trip: every defensive path (null arg, UTF-8, panic) leaves
+// Round-trip: every defensive path (null arg, UTF-8) leaves
 // the next legitimate call working. Run a sequence and confirm the
 // success step at the end.
 
-static OK_CALLBACK_INVOCATIONS: AtomicUsize = AtomicUsize::new(0);
-
-unsafe extern "C" fn counting_log_callback(_level: u8, _msg: *const std::os::raw::c_char) {
-    OK_CALLBACK_INVOCATIONS.fetch_add(1, Ordering::SeqCst);
-}
-
 #[test]
 fn after_defensive_rejections_a_real_step_still_works() {
-    OK_CALLBACK_INVOCATIONS.store(0, Ordering::SeqCst);
+    let _lock = lock_log_callback();
+    CALLBACK_INVOCATIONS.store(0, Ordering::SeqCst);
 
     // Trip every defensive path on a series of bad calls.
     let _ = unsafe { ev_sim_step(std::ptr::null_mut()) };
@@ -329,14 +316,13 @@ fn after_defensive_rejections_a_real_step_still_works() {
 
     // Now build a real sim and confirm normal operation.
     let sim = build_sim();
+    spawn_rider(sim);
     unsafe { ev_set_log_callback(Some(counting_log_callback as EvLogFn)) };
-    let mut s = EvStatus::Ok;
     for _ in 0..60 {
-        s = unsafe { ev_sim_step(sim) };
+        let s = unsafe { ev_sim_step(sim) };
         assert_eq!(s, EvStatus::Ok, "step failed: {:?}", last_error_str());
     }
     unsafe { ev_set_log_callback(None) };
     unsafe { ev_sim_destroy(sim) };
-
-    let _ = s; // already asserted above.
+    assert!(CALLBACK_INVOCATIONS.load(Ordering::SeqCst) > 0);
 }

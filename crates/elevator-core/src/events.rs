@@ -147,6 +147,10 @@ pub enum Event {
         tick: u64,
     },
     /// A rider gave up waiting and left the stop.
+    ///
+    /// Also emitted for each resident of a stop that is disabled or removed.
+    /// The trip of a resident already ended, so this case does not add to
+    /// [`Metrics::total_abandoned`](crate::metrics::Metrics::total_abandoned).
     RiderAbandoned {
         /// The rider that abandoned.
         rider: EntityId,
@@ -1189,6 +1193,8 @@ impl Event {
 pub struct EventBus {
     /// The pending events not yet consumed.
     events: Vec<Event>,
+    /// Indexes of the pending events that no metric counts, in order.
+    uncounted: Vec<usize>,
 }
 
 impl EventBus {
@@ -1197,8 +1203,24 @@ impl EventBus {
         self.events.push(event);
     }
 
+    /// Pushes an event that consumers see but that no metric counts.
+    pub(crate) fn emit_uncounted(&mut self, event: Event) {
+        self.uncounted.push(self.events.len());
+        self.events.push(event);
+    }
+
+    /// The pending events that the metrics count.
+    pub(crate) fn counted(&self) -> impl Iterator<Item = &Event> {
+        self.events
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| self.uncounted.binary_search(index).is_err())
+            .map(|(_, event)| event)
+    }
+
     /// Returns and clears all pending events.
     pub fn drain(&mut self) -> Vec<Event> {
+        self.uncounted.clear();
         std::mem::take(&mut self.events)
     }
 

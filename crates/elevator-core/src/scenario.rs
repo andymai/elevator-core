@@ -41,7 +41,8 @@ pub enum Condition {
     /// Throughput must be above this value (riders per window).
     ThroughputAbove(u64),
     /// All spawned riders must reach a terminal state (delivered or abandoned)
-    /// by this tick. Riders that failed to spawn (see
+    /// by this tick. Each reroute of a resident adds one more trip that must
+    /// end. Riders that failed to spawn (see
     /// [`ScenarioRunner::skipped_spawns`]) are not counted — check that
     /// value separately when replay fidelity matters.
     AllDeliveredByTick(u64),
@@ -193,10 +194,12 @@ impl ScenarioRunner {
 
             // Check if all spawns have happened and all riders are done.
             if self.spawn_cursor >= self.spawns.len() {
-                let all_done =
-                    self.sim.world().iter_riders().all(|(_, r)| {
-                        matches!(r.phase, RiderPhase::Arrived | RiderPhase::Abandoned)
-                    });
+                let all_done = self.sim.world().iter_riders().all(|(_, r)| {
+                    matches!(
+                        r.phase,
+                        RiderPhase::Arrived | RiderPhase::Abandoned | RiderPhase::Resident
+                    )
+                });
                 if all_done {
                     break;
                 }
@@ -258,7 +261,8 @@ fn evaluate_condition(
         Condition::AllDeliveredByTick(deadline) => ConditionResult {
             condition: condition.clone(),
             passed: current_tick <= *deadline
-                && metrics.total_delivered() + metrics.total_abandoned() == metrics.total_spawned(),
+                && metrics.total_delivered() + metrics.total_abandoned()
+                    == metrics.total_spawned() + metrics.total_rerouted(),
             actual_value: current_tick as f64,
         },
         Condition::AbandonmentRateBelow(threshold) => ConditionResult {

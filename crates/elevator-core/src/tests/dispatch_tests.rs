@@ -952,3 +952,94 @@ fn strategy_rank_is_order_independent_when_state_lives_in_prepare_car() {
     };
     assert_eq!(pair(first), pair(second));
 }
+
+/// Decision for an idle car of line B at the roof while a car of line A and a
+/// car of line B load at the ground stop, where one 90 kg rider waits for each
+/// entry of `rider_lines`. A `Some` entry pins the rider to that line. Line A
+/// serves only the first `stops_of_a` stops, and all riders go to the roof.
+fn second_line_b_car_decision(
+    stops_of_a: usize,
+    free_a: f64,
+    free_b: f64,
+    rider_lines: impl Fn(crate::entity::EntityId) -> Vec<Option<crate::entity::EntityId>>,
+) -> DispatchDecision {
+    use crate::dispatch::LineInfo;
+
+    let (mut world, stops) = test_world();
+    let line_a = world.spawn();
+    let line_b = world.spawn();
+    let mut loading_car = |line, free: f64| {
+        let car = spawn_elevator(&mut world, 0.0);
+        let elevator = world.elevator_mut(car).unwrap();
+        elevator.line = line;
+        elevator.phase = ElevatorPhase::Loading;
+        elevator.target_stop = Some(stops[0]);
+        elevator.current_load = Weight::from(800.0 - free);
+        car
+    };
+    let car_a = loading_car(line_a, free_a);
+    let car_b = loading_car(line_b, free_b);
+    let idle_b = spawn_elevator(&mut world, 12.0);
+    world.elevator_mut(idle_b).unwrap().line = line_b;
+
+    let group = ElevatorGroup::new(
+        GroupId(0),
+        "Two lines".into(),
+        vec![
+            LineInfo::new(line_a, vec![car_a], stops[..stops_of_a].to_vec()),
+            LineInfo::new(line_b, vec![car_b, idle_b], stops.clone()),
+        ],
+    );
+    let mut manifest = DispatchManifest::default();
+    for pinned_line in rider_lines(line_b) {
+        add_demand(&mut manifest, &mut world, stops[0], 90.0);
+        let rider = manifest.waiting_at_stop[&stops[0]].last().unwrap().id;
+        let mut route = Route::direct(stops[0], stops[3], GroupId(0));
+        if let Some(line) = pinned_line {
+            route.legs[0].via = TransportMode::Line(line);
+        }
+        world.set_route(rider, route);
+    }
+
+    decide_one(
+        &mut ScanDispatch::new(),
+        idle_b,
+        12.0,
+        &group,
+        &manifest,
+        &mut world,
+    )
+}
+
+#[test]
+fn stop_is_pending_when_pinned_riders_do_not_fit_on_their_line() {
+    let decision = second_line_b_car_decision(4, 700.0, 50.0, |b| vec![Some(b), Some(b)]);
+    assert!(
+        matches!(decision, DispatchDecision::GoToStop(_)),
+        "the second line B car must come: {decision:?}"
+    );
+}
+
+#[test]
+fn stop_is_pending_when_riders_do_not_fit_on_the_only_line_to_their_destination() {
+    let decision = second_line_b_car_decision(3, 700.0, 50.0, |_| vec![None, None]);
+    assert!(
+        matches!(decision, DispatchDecision::GoToStop(_)),
+        "the second line B car must come: {decision:?}"
+    );
+}
+
+#[test]
+fn stop_is_covered_when_each_line_has_room_for_its_riders() {
+    let decision = second_line_b_car_decision(4, 100.0, 200.0, |b| vec![Some(b), Some(b), None]);
+    assert_eq!(decision, DispatchDecision::Idle);
+}
+
+#[test]
+fn stop_is_pending_when_pinned_riders_leave_no_room_for_the_others() {
+    let decision = second_line_b_car_decision(4, 80.0, 180.0, |b| vec![Some(b), Some(b), None]);
+    assert!(
+        matches!(decision, DispatchDecision::GoToStop(_)),
+        "the unpinned rider has no room: {decision:?}"
+    );
+}

@@ -46,6 +46,7 @@ use elevator_core::dispatch::{
 };
 use elevator_core::door::DoorState;
 use elevator_core::entity::{ElevatorId, EntityId, RiderId};
+use elevator_core::error::EtaError;
 use elevator_core::ids::GroupId;
 use elevator_core::sim::Simulation;
 use slotmap::{Key, KeyData};
@@ -243,9 +244,12 @@ static LOG_CALLBACK: Mutex<Option<EvLogFn>> = Mutex::new(None);
 /// # Safety
 ///
 /// The caller guarantees that, while the callback remains installed, the
-/// function pointer is valid to invoke.
+/// function pointer is valid to invoke. The callback must not unwind: a
+/// Rust panic that leaves it aborts the process.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ev_set_log_callback(cb: Option<EvLogFn>) {
+pub unsafe extern "C" fn ev_set_log_callback(
+    cb: Option<unsafe extern "C" fn(level: u8, msg: *const c_char)>,
+) {
     if let Ok(mut slot) = LOG_CALLBACK.lock() {
         *slot = cb;
     }
@@ -1384,7 +1388,8 @@ pub unsafe extern "C" fn ev_sim_assigned_car(
 /// Writes up to `capacity` [`EvAssignment`] records to `out` and the
 /// number actually written to `out_written`. Lines with no assignment
 /// are omitted. Iteration order follows the `BTreeMap` keyed by line
-/// entity id — stable across ticks.
+/// entity id — stable across ticks. Pass `(null, 0)` to get the total
+/// number of records.
 ///
 /// Use [`ev_sim_assigned_car`] for the single-value convenience view;
 /// this call is for consumers that need every line's assignment at a
@@ -1393,8 +1398,9 @@ pub unsafe extern "C" fn ev_sim_assigned_car(
 ///
 /// # Safety
 ///
-/// `handle`, `out`, and `out_written` must be valid pointers. `out`
-/// must point to a buffer of at least `capacity` [`EvAssignment`]s.
+/// `handle` and `out_written` must be valid pointers. `out` must point
+/// to a buffer of at least `capacity` [`EvAssignment`]s when
+/// `capacity > 0`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ev_sim_assigned_cars_by_line(
     handle: *mut EvSim,
@@ -1406,7 +1412,7 @@ pub unsafe extern "C" fn ev_sim_assigned_cars_by_line(
 ) -> EvStatus {
     guard(EvStatus::Panic, || {
         clear_last_error();
-        if handle.is_null() || out.is_null() || out_written.is_null() {
+        if handle.is_null() || out_written.is_null() || (capacity > 0 && out.is_null()) {
             set_last_error("null argument");
             return EvStatus::NullArg;
         }
@@ -1419,24 +1425,16 @@ pub unsafe extern "C" fn ev_sim_assigned_cars_by_line(
             return EvStatus::InvalidArg;
         };
         let ev = unsafe { &*handle };
-        let mut written: u32 = 0;
-        for (line, car) in ev
+        let assignments = ev
             .sim
             .assigned_cars_by_line(stop, dir)
             .into_iter()
-            .take(capacity as usize)
-        {
-            let record = EvAssignment {
+            .map(|(line, car)| EvAssignment {
                 line_entity_id: entity_to_u64(line),
                 car_entity_id: entity_to_u64(car),
-            };
-            // Safety: caller guarantees `out` has at least `capacity` entries
-            // and we wrote fewer than `capacity` before this increment.
-            unsafe {
-                std::ptr::write(out.add(written as usize), record);
-            }
-            written += 1;
-        }
+            });
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_buffer(assignments, out, capacity) };
         // Safety: validated non-null above.
         unsafe { std::ptr::write(out_written, written) };
         EvStatus::Ok
@@ -1984,7 +1982,7 @@ pub mod ev_event_kind {
     pub const DOOR_COMMAND_APPLIED: u8 = 43;
     /// `Event::ElevatorUpgraded`. Fields: `car`, `code1` (field — see
     /// [`crate::ev_upgrade_field`]), `f1` (new value when float, NaN
-    /// otherwise), `count` (new value when integral ticks, `u32::MAX`
+    /// otherwise), `count` (new value when integral ticks, `u64::MAX`
     /// otherwise), `tick`.
     pub const ELEVATOR_UPGRADED: u8 = 44;
     /// `Event::ManualVelocityCommanded`. Fields: `car`, `f1` (target
@@ -3661,8 +3659,18 @@ pub unsafe extern "C" fn ev_sim_untag_entity(
 // (set_rider_route, reroute_rider, shortest_route) need a Route DTO and
 // land in a follow-up — todo:PR-Routes-DTO.
 
-/// Replace a rider's destination with `new_destination_entity_id`. Used
-/// for in-flight redirects (e.g. tenant changes mind).
+/// Send a `Waiting` or `Resident` rider to `new_destination_entity_id`
+/// (e.g. tenant changes mind).
+///
+/// The rider keeps its current dispatch group when a line of that group
+/// serves both the rider's stop and the new destination. Otherwise the
+/// route is picked as for a new rider, and it can have more than one leg.
+///
+/// Returns `EvStatus_NotFound` if the rider has no current stop or no
+/// route to the new destination exists, for example because one of the
+/// two stops is disabled. Returns `EvStatus_InvalidArg` if the new
+/// destination is the rider's stop. After an error, the rider keeps its
+/// route.
 ///
 /// # Safety
 ///
@@ -3688,20 +3696,17 @@ pub unsafe extern "C" fn ev_sim_reroute(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
-        // The unified `reroute` takes a `Route`; construct a single-leg
-        // direct route from the rider's current stop to the new destination.
-        // Mirrors the prior `reroute(RiderId, EntityId)` semantics.
-        let Some(origin) = ev
+        if ev
             .sim
             .world()
             .rider(rider)
             .and_then(elevator_core::components::Rider::current_stop)
-        else {
+            .is_none()
+        {
             set_last_error("rider has no current stop");
             return EvStatus::NotFound;
-        };
-        let route = elevator_core::components::Route::direct(origin, dest, GroupId(0));
-        match ev.sim.reroute(RiderId::from(rider), route) {
+        }
+        match ev.sim.reroute_to(RiderId::from(rider), dest) {
             Ok(()) => EvStatus::Ok,
             Err(e) => {
                 let status = mode_error_status(&e);
@@ -4238,7 +4243,8 @@ pub unsafe extern "C" fn ev_sim_line_entity(handle: *mut EvSim, line_config_id: 
 ///
 /// Buffer-pattern accessor; emits flat `[line_config_id_as_u64,
 /// entity_id, ...]` pairs (each pair = 2 `u64` slots). The number of
-/// pairs written is `*out_written / 2`.
+/// pairs written is `*out_written / 2`. Pass `(null, 0)` to get the
+/// total number of slots.
 ///
 /// Empty on legacy-topology sims. Runtime [`ev_sim_add_line`] returns
 /// the new entity id directly via its out-param, so it does not
@@ -4268,19 +4274,12 @@ pub unsafe extern "C" fn ev_sim_line_lookup_iter(
         }
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let mut written: u32 = 0;
-        for (config_id, entity) in ev.sim.line_lookup_iter() {
-            if written + 2 > capacity {
-                break;
-            }
-            // Safety: caller guarantees `out` has at least `capacity`
-            // writable slots; bounds checked above.
-            unsafe {
-                *out.add(written as usize) = u64::from(config_id.0);
-                *out.add(written as usize + 1) = entity_to_u64(*entity);
-            }
-            written += 2;
-        }
+        let pairs = ev
+            .sim
+            .line_lookup_iter()
+            .map(|(id, entity)| [u64::from(id.0), entity_to_u64(*entity)]);
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_pair_buffer(pairs, out, capacity) };
         // Safety: out_written non-null per check above.
         unsafe { *out_written = written };
         EvStatus::Ok
@@ -4292,6 +4291,7 @@ pub unsafe extern "C" fn ev_sim_line_lookup_iter(
 /// Buffer-pattern accessor; emits flat
 /// `[elevator_config_id_as_u64, entity_id, ...]` pairs (each pair = 2
 /// `u64` slots). The number of pairs written is `*out_written / 2`.
+/// Pass `(null, 0)` to get the total number of slots.
 ///
 /// Only elevators spawned from the initial config appear — runtime
 /// [`ev_sim_add_elevator`] returns the new entity id directly via its
@@ -4321,19 +4321,12 @@ pub unsafe extern "C" fn ev_sim_elevator_lookup_iter(
         }
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let mut written: u32 = 0;
-        for (config_id, entity) in ev.sim.elevator_lookup_iter() {
-            if written + 2 > capacity {
-                break;
-            }
-            // Safety: caller guarantees `out` has at least `capacity`
-            // writable slots; bounds checked above.
-            unsafe {
-                *out.add(written as usize) = u64::from(config_id.0);
-                *out.add(written as usize + 1) = entity_to_u64(*entity);
-            }
-            written += 2;
-        }
+        let pairs = ev
+            .sim
+            .elevator_lookup_iter()
+            .map(|(id, entity)| [u64::from(id.0), entity_to_u64(*entity)]);
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_pair_buffer(pairs, out, capacity) };
         // Safety: out_written non-null per check above.
         unsafe { *out_written = written };
         EvStatus::Ok
@@ -4344,7 +4337,8 @@ pub unsafe extern "C" fn ev_sim_elevator_lookup_iter(
 ///
 /// Buffer-pattern accessor; emits flat `[stop_id_as_u64, entity_id, ...]`
 /// pairs (each pair = 2 `u64` slots). The number of pairs written is
-/// `*out_written / 2`.
+/// `*out_written / 2`. Pass `(null, 0)` to get the total number of
+/// slots.
 ///
 /// # Safety
 ///
@@ -4370,20 +4364,12 @@ pub unsafe extern "C" fn ev_sim_stop_lookup_iter(
         }
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let mut written: u32 = 0;
-        for (stop_id, entity) in ev.sim.stop_lookup_iter() {
-            // Each pair takes 2 slots; stop if next pair would overflow.
-            if written + 2 > capacity {
-                break;
-            }
-            // Safety: caller guarantees `out` has at least `capacity`
-            // writable slots; bounds checked above.
-            unsafe {
-                *out.add(written as usize) = u64::from(stop_id.0);
-                *out.add(written as usize + 1) = entity_to_u64(*entity);
-            }
-            written += 2;
-        }
+        let pairs = ev
+            .sim
+            .stop_lookup_iter()
+            .map(|(id, entity)| [u64::from(id.0), entity_to_u64(*entity)]);
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_pair_buffer(pairs, out, capacity) };
         // Safety: out_written non-null per check above.
         unsafe { *out_written = written };
         EvStatus::Ok
@@ -4460,9 +4446,12 @@ pub unsafe extern "C" fn ev_sim_waiting_direction_counts_at(
     })
 }
 
-/// Per-line waiting counts at a stop. Buffer-pattern accessor; emits
-/// flat alternating `[line_entity_id, count, ...]` pairs as `u64`.
-/// The number of pairs written is `*out_written / 2`.
+/// Per-line waiting counts at a stop.
+///
+/// Buffer-pattern accessor; emits flat alternating
+/// `[line_entity_id, count, ...]` pairs as `u64`.
+/// The number of pairs written is `*out_written / 2`. Pass `(null, 0)`
+/// to get the total number of slots.
 ///
 /// # Safety
 ///
@@ -4493,21 +4482,13 @@ pub unsafe extern "C" fn ev_sim_waiting_counts_by_line_at(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let pairs = ev.sim.waiting_counts_by_line_at(stop);
-        let mut written: u32 = 0;
-        for (line, count) in pairs {
-            // Each pair takes 2 slots; stop if next pair would overflow.
-            if written + 2 > capacity {
-                break;
-            }
-            // Safety: caller guarantees `out` has at least `capacity`
-            // writable slots; bounds checked above.
-            unsafe {
-                *out.add(written as usize) = entity_to_u64(line);
-                *out.add(written as usize + 1) = u64::from(count);
-            }
-            written += 2;
-        }
+        let pairs = ev
+            .sim
+            .waiting_counts_by_line_at(stop)
+            .into_iter()
+            .map(|(line, count)| [entity_to_u64(line), u64::from(count)]);
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_pair_buffer(pairs, out, capacity) };
         // Safety: out_written non-null per check above.
         unsafe { *out_written = written };
         EvStatus::Ok
@@ -4699,16 +4680,9 @@ pub unsafe extern "C" fn ev_sim_groups_serving_stop(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let groups = ev.sim.groups_serving_stop(stop);
-        let mut written: u32 = 0;
-        for g in groups.into_iter().take(capacity as usize) {
-            // Safety: caller guarantees `out` has at least `capacity`
-            // writable slots; bounds checked above.
-            unsafe {
-                *out.add(written as usize) = g.0;
-            }
-            written += 1;
-        }
+        let groups = ev.sim.groups_serving_stop(stop).into_iter().map(|g| g.0);
+        // Safety: `out` validity guaranteed by caller.
+        let written = unsafe { write_buffer(groups, out, capacity) };
         // Safety: out_written non-null per check above.
         unsafe { *out_written = written };
         EvStatus::Ok
@@ -5134,7 +5108,9 @@ pub unsafe extern "C" fn ev_sim_cancel_door_hold(
 const fn mode_error_status(e: &elevator_core::error::SimError) -> EvStatus {
     use elevator_core::error::SimError;
     match e {
-        SimError::EntityNotFound(_) | SimError::NotAnElevator(_) => EvStatus::NotFound,
+        SimError::EntityNotFound(_) | SimError::NotAnElevator(_) | SimError::NoRoute { .. } => {
+            EvStatus::NotFound
+        }
         _ => EvStatus::InvalidArg,
     }
 }
@@ -6061,28 +6037,62 @@ pub unsafe extern "C" fn ev_sim_recall_to(
 // Returns flat lists of `EntityId` (as `u64`) using the standard FFI
 // buffer pattern: caller passes (out_buf, capacity, out_written), and
 // the function writes up to `capacity` entries plus the actual count.
-// Pair with the `*_count_at` accessors to size the buffer first.
+// Pass (null, 0) or use the `*_count_at` accessors to size the buffer
+// first.
 
 /// Internal: shared "iterator → buffer" writer. Writes up to `capacity`
-/// entries to `out`, returns the count actually written.
-unsafe fn write_entity_buffer(
-    iter: impl Iterator<Item = EntityId>,
-    out: *mut u64,
-    capacity: u32,
-) -> u32 {
+/// items to `out`, returns the count actually written. A `capacity` of
+/// 0 is the size probe: it writes nothing and returns the total count.
+unsafe fn write_buffer<T>(iter: impl Iterator<Item = T>, out: *mut T, capacity: u32) -> u32 {
+    if capacity == 0 {
+        return u32::try_from(iter.count()).unwrap_or(u32::MAX);
+    }
     let mut written: u32 = 0;
-    for entity in iter.take(capacity as usize) {
+    for item in iter.take(capacity as usize) {
         // Safety: caller guarantees `out` points to at least `capacity`
-        // u64 slots; loop never overruns by construction (take(capacity)).
-        unsafe {
-            *out.add(written as usize) = entity_to_u64(entity);
-        }
+        // slots; loop never overruns by construction (take(capacity)).
+        unsafe { out.add(written as usize).write(item) };
         written += 1;
     }
     written
 }
 
+/// Internal: [`write_buffer`] for entity ids.
+unsafe fn write_entity_buffer(
+    iter: impl Iterator<Item = EntityId>,
+    out: *mut u64,
+    capacity: u32,
+) -> u32 {
+    // Safety: forwarded to the caller.
+    unsafe { write_buffer(iter.map(entity_to_u64), out, capacity) }
+}
+
+/// Internal: [`write_buffer`] for pairs that take 2 `u64` slots each.
+/// `capacity` and the returned count are in slots.
+unsafe fn write_pair_buffer(
+    iter: impl Iterator<Item = [u64; 2]>,
+    out: *mut u64,
+    capacity: u32,
+) -> u32 {
+    // One slot holds no pair, and a pair capacity of 0 is the size probe.
+    if capacity == 1 {
+        return 0;
+    }
+    // Safety: `capacity / 2` pairs fit in the caller's `capacity` slots.
+    unsafe { write_buffer(iter, out.cast::<[u64; 2]>(), capacity / 2) }.saturating_mul(2)
+}
+
 /// Snapshot of an elevator's destination queue.
+///
+/// Buffer pattern, which the other list accessors also follow:
+/// - With `capacity > 0`, the function writes up to `capacity` ids to
+///   `out` and the number of ids that it wrote to `out_written`.
+/// - With `capacity == 0`, it writes only the total number of ids to
+///   `out_written`. Probe with `(null, 0)` to size a real buffer.
+///
+/// Returns `EvStatus_NotFound`, with an `out_written` of 0, if
+/// `elevator_entity_id` is not an elevator. This includes the id of an
+/// elevator that was removed.
 ///
 /// # Safety
 ///
@@ -6113,10 +6123,12 @@ pub unsafe extern "C" fn ev_sim_destination_queue(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
-        let queue = ev
-            .sim
-            .destination_queue(ElevatorId::from(elevator))
-            .unwrap_or(&[]);
+        let Some(queue) = ev.sim.destination_queue(ElevatorId::from(elevator)) else {
+            // Safety: out_written non-null per check above.
+            unsafe { *out_written = 0 };
+            set_last_error("elevator_entity_id is not an elevator");
+            return EvStatus::NotFound;
+        };
         // Safety: `out` validity guaranteed by caller.
         let written = unsafe { write_entity_buffer(queue.iter().copied(), out, capacity) };
         // Safety: out_written non-null per check above.
@@ -6356,7 +6368,8 @@ pub unsafe extern "C" fn ev_sim_riders_on(
 ///   small; `out_written` contains the required slot count.
 ///   [`ev_last_error`] carries a diagnostic string only when
 ///   `capacity > 0` — the documented `(null, 0)` probe is silent.
-/// - `EvStatus_NotFound` if no route exists.
+/// - `EvStatus_InvalidArg` with an `out_written` of 0 if a stop id is 0.
+/// - `EvStatus_NotFound` if no route exists. `out_written` is 0.
 ///
 /// # Safety
 ///
@@ -6382,6 +6395,8 @@ pub unsafe extern "C" fn ev_sim_shortest_route(
             set_last_error("out_stops is null but capacity > 0");
             return EvStatus::NullArg;
         }
+        // Safety: out_written non-null per check above.
+        unsafe { *out_written = 0 };
         let Some(from) = entity_from_u64(from_stop_entity_id) else {
             set_last_error("from_stop_entity_id is invalid");
             return EvStatus::InvalidArg;
@@ -6393,8 +6408,6 @@ pub unsafe extern "C" fn ev_sim_shortest_route(
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &*handle };
         let Some(route) = ev.sim.shortest_route(from, to) else {
-            // Safety: out_written non-null per check above.
-            unsafe { *out_written = 0 };
             set_last_error("no route exists between the given stops");
             return EvStatus::NotFound;
         };
@@ -6495,6 +6508,8 @@ pub unsafe extern "C" fn ev_sim_car_call_count(handle: *mut EvSim, elevator_enti
 ///   `out` is written. [`ev_last_error`] carries a diagnostic string
 ///   only when `capacity > 0` — the documented `(null, 0)` probe is
 ///   silent.
+/// - `EvStatus_InvalidArg` with an `out_written` of 0 when
+///   `elevator_entity_id` is 0.
 ///
 /// # Safety
 ///
@@ -6519,6 +6534,8 @@ pub unsafe extern "C" fn ev_sim_car_calls_snapshot(
             set_last_error("out is null but capacity > 0");
             return EvStatus::NullArg;
         }
+        // Safety: out_written non-null per check above.
+        unsafe { *out_written = 0 };
         let Some(elevator) = entity_from_u64(elevator_entity_id) else {
             set_last_error("elevator_entity_id is invalid");
             return EvStatus::InvalidArg;
@@ -6955,10 +6972,12 @@ fn duration_to_ticks(duration: std::time::Duration, dt: f64) -> u64 {
 /// ETA from `elevator_entity_id` to `stop_entity_id` in **ticks**.
 /// Mirrors [`Simulation::eta`](elevator_core::sim::Simulation::eta).
 ///
-/// Returns `EvStatus_InvalidArg` if the entities don't refer to a
-/// valid elevator/stop pair, or `EvStatus_NotFound` if the elevator
-/// cannot reach the stop (e.g. stop not on the elevator's line, or
-/// disabled).
+/// Returns:
+/// - `EvStatus_InvalidArg` if `elevator_entity_id` is not an elevator or
+///   `stop_entity_id` is not a stop.
+/// - `EvStatus_NotFound` if there is no estimate: the elevator does not
+///   go to the stop (the stop is neither its target nor in its
+///   destination queue), or its service mode excludes it from dispatch.
 ///
 /// # Safety
 ///
@@ -7000,7 +7019,10 @@ pub unsafe extern "C" fn ev_sim_eta(
             }
             Err(e) => {
                 set_last_error(format!("eta: {e}"));
-                EvStatus::NotFound
+                match e {
+                    EtaError::NotAnElevator(_) | EtaError::NotAStop(_) => EvStatus::InvalidArg,
+                    _ => EvStatus::NotFound,
+                }
             }
         }
     })
@@ -8487,6 +8509,228 @@ mod tests {
     }
 
     #[test]
+    fn size_query_with_an_invalid_id_writes_a_zero_count() {
+        let handle = create_test_handle();
+        let (lobby, _) = stop_entities(handle);
+        for (from, to) in [(0, lobby), (lobby, 0)] {
+            let mut written: u32 = 99;
+            let status = unsafe {
+                ev_sim_shortest_route(handle, from, to, std::ptr::null_mut(), 0, &raw mut written)
+            };
+            assert_eq!(status, EvStatus::InvalidArg);
+            assert_eq!(written, 0, "shortest_route({from}, {to})");
+        }
+
+        let mut written: u32 = 99;
+        let status = unsafe {
+            ev_sim_car_calls_snapshot(handle, 0, std::ptr::null_mut(), 0, &raw mut written)
+        };
+        assert_eq!(status, EvStatus::InvalidArg);
+        assert_eq!(written, 0, "car_calls_snapshot(0)");
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn destination_queue_probe_then_fill() {
+        let handle = create_test_handle();
+        let car = first_elevator_entity(handle);
+        let stops = [3, 5, 1].map(|id| unsafe { ev_sim_stop_entity(handle, id) });
+        for stop in stops {
+            assert_eq!(
+                unsafe { ev_sim_push_destination(handle, car, stop) },
+                EvStatus::Ok
+            );
+        }
+
+        let mut count: u32 = 0;
+        let status = unsafe {
+            ev_sim_destination_queue(handle, car, std::ptr::null_mut(), 0, &raw mut count)
+        };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(count, 3);
+
+        let mut queue = vec![0u64; count as usize];
+        let mut written: u32 = 0;
+        let status = unsafe {
+            ev_sim_destination_queue(handle, car, queue.as_mut_ptr(), count, &raw mut written)
+        };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(written, 3);
+        assert_eq!(queue, stops);
+
+        let mut short = [0u64; 2];
+        let status = unsafe {
+            ev_sim_destination_queue(handle, car, short.as_mut_ptr(), 2, &raw mut written)
+        };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(written, 2);
+        assert_eq!(short, stops[..2]);
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn destination_queue_of_a_removed_elevator_is_not_found() {
+        let handle = create_test_handle();
+        let car = first_elevator_entity(handle);
+        assert_eq!(unsafe { ev_sim_remove_elevator(handle, car) }, EvStatus::Ok);
+
+        let mut written: u32 = 99;
+        let status = unsafe {
+            ev_sim_destination_queue(handle, car, std::ptr::null_mut(), 0, &raw mut written)
+        };
+        assert_eq!(status, EvStatus::NotFound);
+        assert_eq!(written, 0);
+        assert!(!ev_last_error().is_null());
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    /// Assert that `$accessor` reports `$expected` slots to a `(null, 0)`
+    /// probe and writes the same number to a buffer that is large enough.
+    macro_rules! assert_probe_then_fill {
+        ($expected:expr, $accessor:ident($handle:expr $(, $arg:expr)*)) => {{
+            let name = stringify!($accessor);
+            let mut count: u32 = 99;
+            let probe = unsafe {
+                $accessor($handle, $($arg,)* std::ptr::null_mut(), 0, &raw mut count)
+            };
+            assert_eq!(probe, EvStatus::Ok, "{name}: probe");
+            assert_eq!(count, $expected, "{name}: probe");
+
+            let mut buffer = [0; 32];
+            let mut written: u32 = 99;
+            let fill = unsafe {
+                $accessor($handle, $($arg,)* buffer.as_mut_ptr(), 32, &raw mut written)
+            };
+            assert_eq!(fill, EvStatus::Ok, "{name}: fill");
+            assert_eq!(written, $expected, "{name}: fill");
+        }};
+    }
+
+    #[test]
+    fn list_accessors_report_the_total_count_to_a_probe() {
+        let handle = create_test_handle();
+        let car = first_elevator_entity(handle);
+        let line = unsafe { ev_sim_line_for_elevator(handle, car) };
+        let (stop, other_stop) = stop_entities(handle);
+        for _ in 0..3 {
+            let mut rider: u64 = 0;
+            assert_eq!(
+                unsafe { ev_sim_spawn_rider(handle, stop, other_stop, 70.0, &raw mut rider) },
+                EvStatus::Ok
+            );
+        }
+
+        assert_probe_then_fill!(3, ev_sim_waiting_at(handle, stop));
+        assert_probe_then_fill!(7, ev_sim_reachable_stops_from(handle, stop));
+        assert_probe_then_fill!(0, ev_sim_transfer_points(handle));
+        assert_probe_then_fill!(1, ev_sim_all_lines(handle));
+        assert_probe_then_fill!(1, ev_sim_lines_in_group(handle, 0));
+        assert_probe_then_fill!(1, ev_sim_lines_serving_stop(handle, stop));
+        assert_probe_then_fill!(3, ev_sim_elevators_on_line(handle, line));
+        assert_probe_then_fill!(8, ev_sim_stops_served_by_line(handle, line));
+        assert_probe_then_fill!(1, ev_sim_groups_serving_stop(handle, stop));
+        assert_probe_then_fill!(16, ev_sim_stop_lookup_iter(handle));
+        assert_probe_then_fill!(6, ev_sim_elevator_lookup_iter(handle));
+        assert_probe_then_fill!(2, ev_sim_waiting_counts_by_line_at(handle, stop));
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn one_slot_holds_no_lookup_pair() {
+        let handle = create_test_handle();
+        let mut slot: u64 = 7;
+        let mut written: u32 = 99;
+        let status = unsafe { ev_sim_stop_lookup_iter(handle, &raw mut slot, 1, &raw mut written) };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(written, 0);
+        assert_eq!(slot, 7);
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn assigned_cars_by_line_probe_then_fill() {
+        let handle = create_test_handle();
+        let stop = unsafe { ev_sim_stop_entity(handle, 3) };
+        assert_eq!(
+            unsafe { ev_sim_press_hall_button(handle, stop, 1) },
+            EvStatus::Ok
+        );
+        assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+
+        let mut count: u32 = 0;
+        let status = unsafe {
+            ev_sim_assigned_cars_by_line(handle, stop, 1, std::ptr::null_mut(), 0, &raw mut count)
+        };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(count, 1);
+
+        let mut assignment = EvAssignment {
+            line_entity_id: 0,
+            car_entity_id: 0,
+        };
+        let mut written: u32 = 0;
+        let status = unsafe {
+            ev_sim_assigned_cars_by_line(
+                handle,
+                stop,
+                1,
+                &raw mut assignment,
+                count,
+                &raw mut written,
+            )
+        };
+        assert_eq!(status, EvStatus::Ok);
+        assert_eq!(written, 1);
+        let mut car: u64 = 0;
+        assert_eq!(
+            unsafe { ev_sim_assigned_car(handle, stop, 1, &raw mut car) },
+            EvStatus::Ok
+        );
+        assert_eq!(assignment.car_entity_id, car);
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn upgrade_event_count_is_u64_max_for_a_float_value() {
+        let handle = create_test_handle();
+        let car = first_elevator_entity(handle);
+        assert_eq!(
+            unsafe { ev_sim_set_max_speed(handle, car, 4.5) },
+            EvStatus::Ok
+        );
+        assert_eq!(
+            unsafe { ev_sim_set_door_open_ticks(handle, car, 77) },
+            EvStatus::Ok
+        );
+
+        let upgrades: Vec<_> = drain_all_events(handle)
+            .into_iter()
+            .filter(|e| e.kind == ev_event_kind::ELEVATOR_UPGRADED)
+            .collect();
+        assert_eq!(upgrades.len(), 2);
+        assert_eq!(upgrades[0].code1, ev_upgrade_field::MAX_SPEED);
+        assert_eq!(upgrades[0].count, u64::MAX);
+        assert_eq!(upgrades[0].f1.to_bits(), 4.5_f64.to_bits());
+        assert_eq!(upgrades[1].code1, ev_upgrade_field::DOOR_OPEN_TICKS);
+        assert_eq!(upgrades[1].count, 77);
+        assert!(upgrades[1].f1.is_nan());
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn panic_inside_guard_becomes_the_panic_status() {
+        let handle = create_test_handle();
+        let status = guard(EvStatus::Panic, || panic!("deliberate"));
+        assert_eq!(status, EvStatus::Panic);
+        let message = unsafe { CStr::from_ptr(ev_last_error()) };
+        assert_eq!(message.to_str(), Ok("panic in FFI: deliberate"));
+
+        assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+        assert!(ev_last_error().is_null(), "the next call clears the error");
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
     fn drained_events_use_v4_kinds() {
         let handle = create_test_handle();
         let (first_stop, last_stop) = stop_entities(handle);
@@ -8574,6 +8818,50 @@ mod tests {
         let mut ticks: u64 = 0;
         let status = unsafe { ev_sim_eta(handle, 0, 0, &raw mut ticks) };
         assert_eq!(status, EvStatus::InvalidArg);
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn eta_tells_a_wrong_entity_from_a_stop_that_is_not_queued() {
+        let handle = create_test_handle();
+        let car = first_elevator_entity(handle);
+        let stop = unsafe { ev_sim_stop_entity(handle, 3) };
+        let eta = |elevator, stop| {
+            let mut ticks: u64 = 0;
+            unsafe { ev_sim_eta(handle, elevator, stop, &raw mut ticks) }
+        };
+        assert_eq!(eta(stop, stop), EvStatus::InvalidArg, "stop as elevator");
+        assert_eq!(eta(car, car), EvStatus::InvalidArg, "elevator as stop");
+        assert_eq!(eta(car, stop), EvStatus::NotFound, "stop is not queued");
+        unsafe { ev_sim_destroy(handle) };
+    }
+
+    #[test]
+    fn eta_for_call_and_eta_give_the_same_ticks() {
+        let handle = create_test_handle();
+        let stop = unsafe { ev_sim_stop_entity(handle, 3) };
+        assert_eq!(
+            unsafe { ev_sim_press_hall_button(handle, stop, 1) },
+            EvStatus::Ok
+        );
+        assert_eq!(unsafe { ev_sim_step(handle) }, EvStatus::Ok);
+        let mut car: u64 = 0;
+        assert_eq!(
+            unsafe { ev_sim_assigned_car(handle, stop, 1, &raw mut car) },
+            EvStatus::Ok
+        );
+
+        let mut eta: u64 = 0;
+        let mut eta_for_call: u64 = 0;
+        assert_eq!(
+            unsafe { ev_sim_eta(handle, car, stop, &raw mut eta) },
+            EvStatus::Ok
+        );
+        assert_eq!(
+            unsafe { ev_sim_eta_for_call(handle, stop, 1, &raw mut eta_for_call) },
+            EvStatus::Ok
+        );
+        assert_eq!(eta_for_call, eta);
         unsafe { ev_sim_destroy(handle) };
     }
 

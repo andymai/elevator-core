@@ -380,6 +380,43 @@ fn make_elevator(
 }
 
 #[test]
+fn iter_id_methods_match_allocating_forms() {
+    let mut world = World::new();
+    for i in 0..3 {
+        let position = f64::from(i) * 4.0;
+        make_elevator(&mut world, position, 800.0, 0.0);
+        let stop = world.spawn();
+        world.set_stop(
+            stop,
+            Stop {
+                name: format!("Stop {i}"),
+                position,
+            },
+        );
+        let rider = world.spawn();
+        world.set_rider(
+            rider,
+            Rider {
+                weight: Weight::from(70.0),
+                phase: RiderPhase::Waiting,
+                current_stop: Some(stop),
+                spawn_tick: 0,
+                tag: 0,
+                board_tick: None,
+            },
+        );
+    }
+
+    let elevators: Vec<_> = world.iter_elevator_ids().collect();
+    let riders: Vec<_> = world.iter_rider_ids().collect();
+    let stops: Vec<_> = world.iter_stop_ids().collect();
+    assert_eq!([elevators.len(), riders.len(), stops.len()], [3, 3, 3]);
+    assert_eq!(elevators, world.elevator_ids());
+    assert_eq!(riders, world.rider_ids());
+    assert_eq!(stops, world.stop_ids());
+}
+
+#[test]
 fn elevator_load_ratio_clamps_and_handles_non_elevator() {
     let mut world = World::new();
     let elev = make_elevator(&mut world, 0.0, 800.0, 200.0);

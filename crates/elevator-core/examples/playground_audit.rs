@@ -56,7 +56,7 @@ use elevator_core::stop::StopId;
 
 const TICKS_PER_SECOND: u64 = 60;
 
-/// One phase of a scenario's day cycle. Mirrors `playground/src/types.ts`
+/// One phase of a scenario's day cycle. Mirrors `playground/src/types/scenario.ts`
 /// `Phase` — duration in sim-seconds, rate in riders/min, unnormalized
 /// stop weights.
 struct Phase {
@@ -266,7 +266,7 @@ fn spawn(
 }
 
 /// Deterministic traffic driver — straight port of
-/// `playground/src/traffic.ts` minus the intensity slider (headless
+/// `playground/src/sim/traffic-driver.ts` minus the intensity slider (headless
 /// audit doesn't need a multiplier). Uses the same splitmix64 seed
 /// mixing and weighted-index draw so the same seed produces the same
 /// rider stream across Rust and JS.
@@ -384,9 +384,7 @@ fn mix_seed(seed: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-// ─── Scenario data — mirrors playground/src/scenarios.ts ───────────
-// KEEP IN SYNC: changes to rates, weights, elevator configs, or
-// abandonment budgets in the TS file require a mirror edit here.
+// ─── Scenario data ─────────────────────────────────────────────────
 
 // Helper constructors for weight arrays; Rust can't express JS's
 // array-spread-fill succinctly, so the vectors are written out.

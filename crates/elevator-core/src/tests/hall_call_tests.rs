@@ -1,7 +1,6 @@
 //! Tests for the hall-call / car-call public API.
 
-use crate::components::CallDirection;
-use crate::components::Weight;
+use crate::components::{CallDirection, RiderPhase, Weight};
 use crate::entity::{ElevatorId, EntityId};
 use crate::events::Event;
 use crate::sim::Simulation;
@@ -55,6 +54,85 @@ fn multiple_riders_aggregate_into_one_hall_call() {
         press_count, 0,
         "second rider should not re-press the same call"
     );
+}
+
+#[test]
+fn rerouted_waiting_rider_moves_to_the_call_of_the_new_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let stop = sim.stop_entity(StopId(1)).unwrap();
+    let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+    let waits_on = |sim: &Simulation, direction| {
+        sim.world()
+            .hall_call(stop, direction)
+            .is_some_and(|call| call.pending_riders.contains(&rider.entity()))
+    };
+
+    sim.reroute_to(rider, StopId(0)).unwrap();
+
+    assert!(waits_on(&sim, CallDirection::Down));
+    assert!(!waits_on(&sim, CallDirection::Up));
+}
+
+#[test]
+fn closing_the_destination_moves_a_waiting_rider_to_the_call_of_the_new_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let [middle, top] = [1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+
+    sim.disable(top).unwrap();
+
+    let riders_of = |direction| {
+        let call = sim.world().hall_call(middle, direction);
+        call.map(|c| c.pending_riders.clone()).unwrap_or_default()
+    };
+    assert_eq!(riders_of(CallDirection::Down), [rider.entity()]);
+    assert!(riders_of(CallDirection::Up).is_empty());
+}
+
+#[test]
+fn rerouted_resident_presses_the_hall_button() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    while sim.world().rider(rider.entity()).unwrap().phase() != RiderPhase::Arrived {
+        sim.step();
+    }
+    sim.settle_rider(rider).unwrap();
+    while sim.idle_elevator_count() == 0 {
+        sim.step();
+    }
+
+    sim.reroute_to(rider, StopId(0)).unwrap();
+
+    let call = sim.world().hall_call(top, CallDirection::Down).unwrap();
+    assert_eq!(call.pending_riders, [rider.entity()]);
+    sim.step();
+    assert!(sim.assigned_car(top, CallDirection::Down).is_some());
+    assert!(sim.eta_for_call(top, CallDirection::Down).is_ok());
+}
+
+#[test]
+fn spawned_rider_presses_the_button_for_the_first_leg() {
+    use crate::components::Route;
+    use crate::ids::GroupId;
+
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let [ground, middle, top] = [0, 1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let mut route = Route::direct(middle, ground, GroupId(0));
+    route
+        .legs
+        .extend(Route::direct(ground, top, GroupId(0)).legs);
+
+    let rider = sim
+        .build_rider(middle, top)
+        .unwrap()
+        .route(route)
+        .spawn()
+        .unwrap();
+
+    let call = sim.world().hall_call(middle, CallDirection::Down).unwrap();
+    assert_eq!(call.pending_riders, [rider.entity()]);
+    assert!(sim.world().hall_call(middle, CallDirection::Up).is_none());
 }
 
 /// Explicit `press_hall_button` works without a rider (scripted NPC / player input).
@@ -193,6 +271,30 @@ fn destination_mode_records_destination_on_call() {
         Some(dest),
         "DCS kiosk entry should populate the hall call's destination"
     );
+}
+
+#[test]
+fn rerouted_rider_takes_its_destination_off_the_hall_call() {
+    use crate::dispatch::HallCallMode;
+
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    for g in sim.groups_mut() {
+        g.set_hall_call_mode(HallCallMode::Destination);
+    }
+    let [ground, middle, top] = [0, 1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let destination = |sim: &Simulation, stop, direction| {
+        let call = sim.world().hall_call(stop, direction);
+        call.and_then(|c| c.destination)
+    };
+    let alone = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    let turned = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+
+    sim.reroute_to(alone, StopId(2)).unwrap();
+    sim.reroute_to(turned, StopId(0)).unwrap();
+
+    assert_eq!(destination(&sim, ground, CallDirection::Up), Some(top));
+    assert_eq!(destination(&sim, middle, CallDirection::Up), None);
+    assert_eq!(destination(&sim, middle, CallDirection::Down), Some(ground));
 }
 
 /// Public `Simulation::hall_calls()` and `car_calls(car)` expose the
@@ -1087,4 +1189,52 @@ fn iter_hall_calls_with_id_yields_stop_keyed_pairs() {
         unkeyed_count,
         "iter_hall_calls_with_id and iter_hall_calls must agree on count"
     );
+}
+
+#[test]
+fn assigned_car_is_set_when_the_only_call_is_against_the_travel_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let bottom = sim.stop_entity(StopId(0)).unwrap();
+
+    sim.press_hall_button(top, CallDirection::Down).unwrap();
+    sim.step();
+    assert_eq!(
+        sim.assigned_car(top, CallDirection::Down),
+        Some(car.entity())
+    );
+    assert!(sim.eta_for_call(top, CallDirection::Down).is_ok());
+
+    for _ in 0..10_000 {
+        if sim.world().hall_call(top, CallDirection::Down).is_none() {
+            break;
+        }
+        sim.step();
+    }
+    sim.press_hall_button(bottom, CallDirection::Up).unwrap();
+    for _ in 0..10_000 {
+        if sim.world().elevator(car.entity()).unwrap().target_stop() == Some(bottom) {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.assigned_car(bottom, CallDirection::Up),
+        Some(car.entity())
+    );
+}
+
+#[test]
+fn assigned_car_is_set_only_on_the_call_in_the_travel_direction() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let middle = sim.stop_entity(StopId(1)).unwrap();
+
+    sim.press_hall_button(middle, CallDirection::Up).unwrap();
+    sim.press_hall_button(middle, CallDirection::Down).unwrap();
+    sim.step();
+
+    assert_eq!(sim.assigned_car(middle, CallDirection::Up), Some(car));
+    assert_eq!(sim.assigned_car(middle, CallDirection::Down), None);
 }

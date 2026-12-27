@@ -14,6 +14,8 @@
  *     cbindgen reorder fails CI before the GML decoder breaks.
  *   - Lazy log polling activation behaves as documented (count call
  *     trips the flag; subsequent steps queue records).
+ *   - `ev_set_log_callback` takes a plain C function pointer.
+ *     GameMaker cannot pass one, but other C hosts can.
  *
  * What this *doesn't* cover:
  *   - GameMaker's actual `external_define` dispatcher. We emulate the
@@ -105,6 +107,15 @@ static double handle_to_real(void *p) {
     double r;
     memcpy(&r, &u, sizeof(r));
     return r;
+}
+
+static uint32_t log_callback_calls = 0;
+
+static void count_log_message(uint8_t level, const char *msg) {
+    (void)level;
+    if (msg != NULL && msg[0] != '\0') {
+        ++log_callback_calls;
+    }
 }
 
 int main(int argc, char **argv) {
@@ -281,6 +292,29 @@ int main(int argc, char **argv) {
         printf("GMS shim ABI bridge: abi=%u step=Ok hall_calls=%u\n",
                (uint32_t)abi_bits, count_direct);
     }
+
+    ev_set_log_callback(count_log_message);
+    uint64_t rider = 0;
+    if (ev_sim_spawn_rider(roundtrip, ev_sim_stop_entity(roundtrip, 0),
+                           ev_sim_stop_entity(roundtrip, 1), 70.0,
+                           &rider) != EvStatus_Ok ||
+        ev_sim_step(roundtrip) != EvStatus_Ok) {
+        ev_sim_destroy(roundtrip);
+        return fail("step with a log callback");
+    }
+    ev_set_log_callback(NULL);
+    uint32_t calls_while_set = log_callback_calls;
+    if (ev_sim_step(roundtrip) != EvStatus_Ok) {
+        ev_sim_destroy(roundtrip);
+        return fail("step without a log callback");
+    }
+    if (calls_while_set == 0 || log_callback_calls != calls_while_set) {
+        fprintf(stderr, "FAIL: log callback ran %u times while set, %u times after\n",
+                calls_while_set, log_callback_calls - calls_while_set);
+        ev_sim_destroy(roundtrip);
+        return 1;
+    }
+    printf("log callback calls: %u\n", calls_while_set);
 
     ev_sim_destroy(roundtrip);
     printf("OK: GMS-shaped harness passed\n");

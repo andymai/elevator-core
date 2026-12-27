@@ -1145,11 +1145,12 @@ impl Simulation {
     }
 
     /// Find the shortest route between two stops, possibly spanning multiple groups.
+    /// The route uses no disabled stop.
     pub fn shortest_route(&self, from: EntityId, to: EntityId) -> Option<Route> {
         self.ensure_graph_built();
         self.topo_graph
             .lock()
             .ok()
-            .and_then(|g| g.shortest_route(from, to))
+            .and_then(|g| g.shortest_route_through(from, to, |s| !self.world.is_disabled(s)))
     }
 }

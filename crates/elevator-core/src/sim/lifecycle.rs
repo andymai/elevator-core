@@ -9,11 +9,12 @@ use std::collections::HashSet;
 use crate::components::{
     CallDirection, Elevator, ElevatorPhase, RiderPhase, RiderPhaseKind, Route, TransportMode,
 };
-use crate::dispatch::ElevatorGroup;
+use crate::dispatch::{ElevatorGroup, LineInfo};
 use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event;
 use crate::ids::GroupId;
+use crate::stop::StopRef;
 
 use super::Simulation;
 
@@ -96,21 +97,23 @@ impl Simulation {
     /// For Walk legs, looks ahead to the next leg to find the group.
     /// Falls back to `GroupId(0)` when no route exists or no group leg is found.
     pub(super) fn group_from_route(&self, route: Option<&Route>) -> GroupId {
-        if let Some(route) = route {
-            // Scan forward from current_leg looking for a Group or Line transport mode.
-            for leg in route.legs.iter().skip(route.current_leg) {
-                match leg.via {
-                    crate::components::TransportMode::Group(g) => return g,
-                    crate::components::TransportMode::Line(l) => {
-                        if let Some(line) = self.world.line(l) {
-                            return line.group();
-                        }
-                    }
-                    crate::components::TransportMode::Walk => {}
-                }
+        route
+            .and_then(|route| self.first_group(route.legs.iter().skip(route.current_leg)))
+            .unwrap_or(GroupId(0))
+    }
+
+    /// The group of the first leg that uses one. Walk legs have none.
+    fn first_group<'a>(
+        &self,
+        mut legs: impl Iterator<Item = &'a crate::components::RouteLeg>,
+    ) -> Option<GroupId> {
+        legs.find_map(|leg| match leg.via {
+            crate::components::TransportMode::Group(g) => Some(g),
+            crate::components::TransportMode::Line(l) => {
+                self.world.line(l).map(crate::components::Line::group)
             }
-        }
-        GroupId(0)
+            crate::components::TransportMode::Walk => None,
+        })
     }
 
     // ── Re-routing ───────────────────────────────────────────────────
@@ -127,6 +130,9 @@ impl Simulation {
     ///   are recorded so dispatch sees the rider as fresh demand.
     /// - **Any other phase**: returns [`SimError::WrongRiderPhase`].
     ///
+    /// The rider also leaves the car that destination dispatch assigned to
+    /// the old trip, and moves to the hall call of the new first leg.
+    ///
     /// # Errors
     ///
     /// - [`SimError::EntityNotFound`] if `rider` does not exist.
@@ -138,26 +144,7 @@ impl Simulation {
     ///   does not match the rider's current stop.
     pub fn reroute(&mut self, rider: RiderId, route: Route) -> Result<(), SimError> {
         let id = rider.entity();
-        let r = self.world.rider(id).ok_or(SimError::EntityNotFound(id))?;
-        let phase = r.phase;
-
-        // Phase precondition takes priority over the missing-stop check —
-        // a non-Waiting/Resident rider is the more actionable error for
-        // callers, and `Riding` riders intentionally carry
-        // `current_stop = None`.
-        let was_resident = match phase {
-            RiderPhase::Waiting => false,
-            RiderPhase::Resident => true,
-            _ => {
-                return Err(SimError::WrongRiderPhase {
-                    rider: id,
-                    expected: RiderPhaseKind::Waiting,
-                    actual: phase.kind(),
-                });
-            }
-        };
-
-        let stop = r.current_stop.ok_or(SimError::RiderHasNoStop(id))?;
+        let (stop, was_resident) = self.reroutable_stop(id)?;
 
         let new_destination = route.final_destination().ok_or(SimError::EmptyRoute)?;
 
@@ -185,8 +172,6 @@ impl Simulation {
                 r.spawn_tick = self.tick;
             }
         }
-
-        self.world.set_route(id, route);
 
         if was_resident {
             // A rerouted resident is indistinguishable from a fresh arrival
@@ -218,7 +203,95 @@ impl Simulation {
             tag,
             tick: self.tick,
         });
+        self.replace_waiting_route(id, stop, route);
         Ok(())
+    }
+
+    /// Set the route of a rider who waits at `stop`, and drop what belongs
+    /// to the old trip: the car from destination dispatch and the place in
+    /// the hall calls.
+    fn replace_waiting_route(&mut self, id: EntityId, stop: EntityId, route: Route) {
+        let first_destination = route.current_destination();
+        let old_destination = self.world.route(id).and_then(Route::current_destination);
+        self.world.set_route(id, route);
+        self.world.remove_ext::<crate::dispatch::AssignedCar>(id);
+        for direction in [CallDirection::Up, CallDirection::Down] {
+            if let Some(call) = self.world.hall_call_mut(stop, direction) {
+                call.pending_riders.retain(|r| *r != id);
+                if call.pending_riders.is_empty() && call.destination == old_destination {
+                    call.destination = None;
+                }
+            }
+        }
+        if let Some(destination) = first_destination {
+            self.press_hall_button_for_rider(id, stop, destination);
+        }
+    }
+
+    /// Send a `Waiting` or `Resident` rider to `destination` and let the
+    /// simulation pick the route.
+    ///
+    /// The rider keeps its current dispatch group when a line of that group
+    /// serves both the rider's stop and `destination`. Otherwise the route
+    /// is picked the same way as in
+    /// [`RiderBuilder::spawn`](super::RiderBuilder::spawn): a direct leg
+    /// through the one group that connects both stops, or else the
+    /// [`shortest_route`](Self::shortest_route). Use
+    /// [`reroute`](Self::reroute) to choose the legs yourself.
+    ///
+    /// If this returns an error, the rider keeps its phase and its route.
+    ///
+    /// # Errors
+    ///
+    /// - [`SimError::EntityNotFound`] if `rider` does not exist.
+    /// - [`SimError::WrongRiderPhase`] if the rider is not `Waiting` or
+    ///   `Resident`.
+    /// - [`SimError::RiderHasNoStop`] if the rider has no current stop.
+    /// - [`SimError::StopNotFound`] if `destination` is an unknown
+    ///   [`StopId`](crate::stop::StopId).
+    /// - [`SimError::InvalidConfig`] if `destination` is the rider's stop.
+    /// - [`SimError::NoRoute`] if no route connects the rider's stop to
+    ///   `destination`, or if one of the two stops is disabled.
+    pub fn reroute_to(
+        &mut self,
+        rider: RiderId,
+        destination: impl Into<StopRef>,
+    ) -> Result<(), SimError> {
+        let id = rider.entity();
+        let destination = self.resolve_stop(destination.into())?;
+        let (origin, _) = self.reroutable_stop(id)?;
+
+        // A rider that arrived has no current leg, so the last leg gives its group.
+        let current_group = self.world.route(id).and_then(|route| {
+            self.first_group(route.legs.iter().skip(route.current_leg))
+                .or_else(|| self.first_group(route.legs.iter().rev()))
+        });
+        let route = self.auto_route(origin, destination, current_group)?;
+        self.reroute(rider, route)
+    }
+
+    /// The stop a rider can be rerouted from, and whether the rider is a
+    /// `Resident` there.
+    fn reroutable_stop(&self, id: EntityId) -> Result<(EntityId, bool), SimError> {
+        let r = self.world.rider(id).ok_or(SimError::EntityNotFound(id))?;
+
+        // Phase precondition takes priority over the missing-stop check —
+        // a non-Waiting/Resident rider is the more actionable error for
+        // callers, and `Riding` riders intentionally carry
+        // `current_stop = None`.
+        let is_resident = match r.phase {
+            RiderPhase::Waiting => false,
+            RiderPhase::Resident => true,
+            phase => {
+                return Err(SimError::WrongRiderPhase {
+                    rider: id,
+                    expected: RiderPhaseKind::Waiting,
+                    actual: phase.kind(),
+                });
+            }
+        };
+        let stop = r.current_stop.ok_or(SimError::RiderHasNoStop(id))?;
+        Ok((stop, is_resident))
     }
 
     // ── Rider settlement & population ─────────────────────────────
@@ -667,7 +740,9 @@ impl Simulation {
                 rid,
                 crate::components::rider_state::InternalRiderPhase::Abandoned { stop: id },
             );
-            self.events.emit(Event::RiderAbandoned {
+            // The trip of a resident ended before, and the metrics counted
+            // its result then.
+            self.events.emit_uncounted(Event::RiderAbandoned {
                 rider: rid,
                 stop: id,
                 tag,
@@ -700,7 +775,8 @@ impl Simulation {
     /// Invalidate routes for all riders referencing a disabled stop.
     ///
     /// Reroutes Waiting and in-car riders to the nearest enabled
-    /// alternative stop in the same group. If no alternative exists, a
+    /// alternative stop that they reach without a transfer: on a line of
+    /// their group, or on the line of their car. If no alternative exists, a
     /// Waiting rider is abandoned in place; an in-car rider is ejected at
     /// the car's nearest enabled stop (mirrors elevator-disable behavior
     /// at `lifecycle.rs:583-598`).
@@ -716,16 +792,8 @@ impl Simulation {
             RouteInvalidReason::StopDisabled
         };
 
-        let group_stops: Vec<EntityId> = self
-            .groups
-            .iter()
-            .filter(|g| g.stop_entities().contains(&disabled_stop))
-            .flat_map(|g| g.stop_entities().iter().copied())
-            .filter(|&s| s != disabled_stop && !self.world.is_disabled(s))
-            .collect();
-
         for rid in self.world.rider_ids() {
-            self.invalidate_route_for_rider(rid, disabled_stop, &group_stops, reroute_reason);
+            self.invalidate_route_for_rider(rid, disabled_stop, reroute_reason);
         }
     }
 
@@ -735,7 +803,6 @@ impl Simulation {
         &mut self,
         rid: EntityId,
         disabled_stop: EntityId,
-        group_stops: &[EntityId],
         reroute_reason: crate::events::RouteInvalidReason,
     ) {
         let Some(phase) = self.world.rider(rid).map(|r| r.phase) else {
@@ -763,10 +830,24 @@ impl Simulation {
 
         let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         let disabled_stop_pos = self.world.stop(disabled_stop).map_or(0.0, |s| s.position);
-        let alternative = group_stops
+        let group = self.group_from_route(self.world.route(rid));
+        let car_line = aboard_car
+            .and_then(|c| self.world.elevator(c))
+            .map(|c| c.line);
+        let is_usable = |g: &ElevatorGroup, line: &LineInfo| match (car_line, rider_current_stop) {
+            (Some(own), _) => line.entity() == own,
+            (None, Some(from)) => g.id() == group && line.serves().contains(&from),
+            (None, None) => false,
+        };
+        let alternative = self
+            .groups
             .iter()
-            .filter(|&&s| Some(s) != rider_current_stop)
-            .filter_map(|&s| {
+            .flat_map(|g| g.lines().iter().filter(move |line| is_usable(g, line)))
+            .flat_map(|line| line.serves().iter().copied())
+            .filter(|&s| {
+                s != disabled_stop && Some(s) != rider_current_stop && !self.world.is_disabled(s)
+            })
+            .filter_map(|s| {
                 self.world
                     .stop(s)
                     .map(|stop| (s, (stop.position - disabled_stop_pos).abs()))
@@ -796,8 +877,7 @@ impl Simulation {
         let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         let origin = rider_current_stop.unwrap_or(alt_stop);
         let group = self.group_from_route(self.world.route(rid));
-        self.world
-            .set_route(rid, Route::direct(origin, alt_stop, group));
+        let route = Route::direct(origin, alt_stop, group);
         let tag = self
             .world
             .rider(rid)
@@ -809,14 +889,18 @@ impl Simulation {
             tag,
             tick: self.tick,
         });
+        let Some(car_eid) = aboard_car else {
+            self.replace_waiting_route(rid, origin, route);
+            return;
+        };
+        self.world.set_route(rid, route);
         // For in-car riders, the car's target_stop was just nulled by
         // `scrub_stop_from_elevators`. Re-point it at the new destination
         // so the car resumes movement on the next tick; dispatch picks
         // it up via `riding_to_stop` regardless, but setting target_stop
         // avoids one tick of idle drift. Phase is left untouched — a
         // car mid-travel keeps `MovingToStop` and decelerates naturally.
-        if let Some(car_eid) = aboard_car
-            && let Some(car) = self.world.elevator_mut(car_eid)
+        if let Some(car) = self.world.elevator_mut(car_eid)
             && car.target_stop.is_none()
         {
             car.target_stop = Some(alt_stop);
