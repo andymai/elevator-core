@@ -123,6 +123,20 @@ describe("quest: stage runner limits", () => {
     expect(FakeWorker.last.terminated).toBe(true);
   });
 
+  it("stops the worker when the signal aborts", async () => {
+    FakeWorker.silentKind = "tick";
+    const controller = new AbortController();
+    const outcome = runStage(STAGE, "", { signal: controller.signal }).catch(
+      (err: unknown) => (err as Error).message,
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    expect(FakeWorker.last.terminated).toBe(false);
+
+    controller.abort();
+    expect(FakeWorker.last.terminated).toBe(true);
+    expect(await outcome).toBe("WorkerSim disposed");
+  });
+
   it("stops the worker when the sim does not start", async () => {
     FakeWorker.initError = "sim build: bad config";
     await expect(runStage(STAGE, "")).rejects.toThrow("sim build: bad config");

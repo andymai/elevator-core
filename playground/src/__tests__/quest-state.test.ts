@@ -7,6 +7,7 @@ import {
   setActiveStage,
   setCurrentView,
   stageHandleFor,
+  startRunLoop,
   stopRunLoop,
 } from "../features/quest/quest-state";
 
@@ -17,11 +18,11 @@ if (!firstStage || !secondStage) {
 }
 
 describe("quest-state", () => {
-  it("createQuestState seeds a fresh, inactive run loop", () => {
+  it("createQuestState seeds a state with no run in flight", () => {
     const state = createQuestState(firstStage, "grid");
     expect(state.activeStage.id).toBe(firstStage.id);
     expect(state.currentView).toBe("grid");
-    expect(state.runLoop.active).toBe(false);
+    expect(state.run).toBeNull();
   });
 
   it("setActiveStage swaps the bound stage in place", () => {
@@ -40,11 +41,21 @@ describe("quest-state", () => {
     expect(state.currentView).toBe("grid");
   });
 
-  it("stopRunLoop flips the rAF kill switch", () => {
+  it("stopRunLoop aborts the run in flight", () => {
     const state = createQuestState(firstStage, "stage");
-    state.runLoop.active = true;
+    const run = startRunLoop(state);
+    expect(run.aborted).toBe(false);
     stopRunLoop(state);
-    expect(state.runLoop.active).toBe(false);
+    expect(run.aborted).toBe(true);
+    expect(state.run).toBeNull();
+  });
+
+  it("startRunLoop aborts the run before it", () => {
+    const state = createQuestState(firstStage, "stage");
+    const first = startRunLoop(state);
+    const second = startRunLoop(state);
+    expect(first.aborted).toBe(true);
+    expect(second.aborted).toBe(false);
   });
 
   it("isRunStillBound is true when both view and stage match", () => {

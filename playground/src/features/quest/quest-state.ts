@@ -1,7 +1,7 @@
 /**
  * Quest-mode runtime state — extracted from `quest-pane.ts` so the
  * mutable bindings that used to live in the `bootQuestPane` closure
- * (`activeStage`, `currentView`, the in-flight rAF loop flag) have
+ * (`activeStage`, `currentView`, the run in flight) have
  * an explicit, testable surface instead of being smuggled across
  * event handlers via captured-`let` bindings.
  *
@@ -18,16 +18,6 @@ import type { Stage } from "./stages";
 export type QuestView = "grid" | "stage";
 
 /**
- * Shared mutable flag the navigation handlers and the run-button
- * handler both look at. The rAF loop checks `active` every frame so
- * a navigation away from the stage during an in-flight run cancels
- * the redraw without waiting for the worker to settle.
- */
-export interface RunLoop {
-  active: boolean;
-}
-
-/**
  * Runtime state for the Quest pane. Owned by `bootQuestPane`,
  * passed by reference to handlers and the runner so they read/write
  * a single source of truth.
@@ -37,8 +27,8 @@ export interface QuestState {
   activeStage: Stage;
   /** Visible view (grid vs. stage). */
   currentView: QuestView;
-  /** Run-loop kill switch shared with the rAF redraw closure. */
-  readonly runLoop: RunLoop;
+  /** The run in flight. An abort stops its worker and its rAF redraws. */
+  run: AbortController | null;
 }
 
 /**
@@ -57,7 +47,7 @@ export function createQuestState(activeStage: Stage, currentView: QuestView): Qu
   return {
     activeStage,
     currentView,
-    runLoop: { active: false },
+    run: null,
   };
 }
 
@@ -71,9 +61,17 @@ export function setCurrentView(state: QuestState, view: QuestView): void {
   state.currentView = view;
 }
 
-/** Cancel any in-flight rAF redraw. */
+/** Stop the run in flight and start the next one. The signal aborts when it stops. */
+export function startRunLoop(state: QuestState): AbortSignal {
+  stopRunLoop(state);
+  state.run = new AbortController();
+  return state.run.signal;
+}
+
+/** Stop the run in flight, if there is one. */
 export function stopRunLoop(state: QuestState): void {
-  state.runLoop.active = false;
+  state.run?.abort();
+  state.run = null;
 }
 
 /** Project a `Stage` to a `StageHandle`. */

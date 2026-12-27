@@ -19,6 +19,7 @@ import {
   isRunStillBound,
   setActiveStage,
   setCurrentView,
+  startRunLoop,
   stopRunLoop,
   type QuestState,
   type QuestView,
@@ -161,8 +162,8 @@ export async function bootQuestPane(opts: {
     return fallback;
   };
 
-  // QuestState owns `activeStage`, `currentView`, and the rAF kill
-  // switch — the trio of mutable bindings that used to live as
+  // QuestState owns `activeStage`, `currentView`, and the run in
+  // flight — the trio of mutable bindings that used to live as
   // closure-captured `let` variables in this function. Centralising
   // them lets handlers/runner read and write through one record
   // instead of stacking captures.
@@ -269,9 +270,12 @@ export async function bootQuestPane(opts: {
     handles.result.textContent = idleMessage;
   };
 
-  /** Snap any in-flight run's rAF loop and reset the canvas to idle. */
+  /** Stop the run in flight, if there is one, and reset the canvas to idle. */
   const stopLoopAndResetCanvas = (): void => {
-    stopRunLoop(state);
+    if (state.run !== null) {
+      stopRunLoop(state);
+      handles.runBtn.disabled = false;
+    }
     handles.shaftIdle.hidden = false;
     const ctx = handles.shaft.getContext("2d");
     if (ctx) ctx.clearRect(0, 0, handles.shaft.width, handles.shaft.height);
@@ -355,10 +359,10 @@ export async function bootQuestPane(opts: {
     // every animation frame so the renderer's tweens fill the gaps
     // between server-side updates.
     let latestSnap: Snapshot | null = null;
-    let snapshotsRendered = 0;
-    state.runLoop.active = true;
+    let snapshotsReceived = 0;
+    const run = startRunLoop(state);
     const renderTick = (): void => {
-      if (!state.runLoop.active) return;
+      if (run.aborted) return;
       if (latestSnap !== null) {
         shaftRenderer.draw(latestSnap, 1);
       }
@@ -369,13 +373,14 @@ export async function bootQuestPane(opts: {
 
     try {
       const result = await runStage(stage, activeEditor.getValue(), {
+        signal: run,
         onProgress: (grade) => {
           if (!isRunStillBound(state, stage)) return;
           handles.progress.textContent = formatProgress(grade);
         },
         onSnapshot: (snap) => {
           latestSnap = snap;
-          snapshotsRendered += 1;
+          snapshotsReceived += 1;
         },
       });
       if (result.passed) {
@@ -383,8 +388,7 @@ export async function bootQuestPane(opts: {
         if (result.stars > previous) {
           saveBestStars(stage.id, result.stars);
           // Re-render the grid (progress meter + per-card stars) so
-          // that backing out to it later reflects the new score —
-          // even if the player has already navigated away.
+          // that backing out to it later reflects the new score.
           renderQuestGrid(grid, (stageId) => {
             enterStage(resolveStage(stageId), { fromGrid: true });
           });
@@ -408,7 +412,7 @@ export async function bootQuestPane(opts: {
         showResults(modal, result, () => void runOnce(), stage.failHint, onNext);
       }
     } catch (err) {
-      if (isRunStillBound(state, stage)) {
+      if (!run.aborted) {
         const msg = err instanceof Error ? err.message : String(err);
         // Errors stay inline — the modal is for graded outcomes.
         handles.result.textContent = `Error: ${msg}`;
@@ -427,18 +431,21 @@ export async function bootQuestPane(opts: {
         }
       }
     } finally {
-      handles.runBtn.disabled = false;
-      // Stop the rAF loop. The canvas keeps its last drawn frame so
-      // the player can study the final state.
-      stopRunLoop(state);
-      // Bring the idle overlay back only if no snapshot ever
-      // rendered (e.g. controller threw before the first batch).
-      // Clear the canvas in that branch so a previous run's frozen
-      // frame doesn't show through the transparent overlay.
-      if (snapshotsRendered === 0) {
-        const ctx = handles.shaft.getContext("2d");
-        if (ctx) ctx.clearRect(0, 0, handles.shaft.width, handles.shaft.height);
-        handles.shaftIdle.hidden = false;
+      // After an abort, the pane belongs to the next stage or run.
+      if (!run.aborted) {
+        handles.runBtn.disabled = false;
+        // Stop the rAF loop. The canvas keeps its last drawn frame so
+        // the player can study the final state.
+        stopRunLoop(state);
+        // Bring the idle overlay back only if no snapshot arrived
+        // (e.g. controller threw before the first batch). Clear the
+        // canvas in that branch so a previous run's frozen frame
+        // doesn't show through the transparent overlay.
+        if (snapshotsReceived === 0) {
+          const ctx = handles.shaft.getContext("2d");
+          if (ctx) ctx.clearRect(0, 0, handles.shaft.width, handles.shaft.height);
+          handles.shaftIdle.hidden = false;
+        }
       }
     }
   };

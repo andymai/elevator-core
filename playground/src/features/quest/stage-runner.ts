@@ -93,6 +93,8 @@ export interface StageResult {
 }
 
 export interface RunStageOptions {
+  /** Aborting this stops the worker, and the run rejects. */
+  readonly signal?: AbortSignal;
   /** Hard cap on simulation ticks. Defaults to the stage's own `maxTicks`. */
   readonly maxTicks?: number;
   /**
@@ -128,7 +130,7 @@ export interface RunStageOptions {
  *
  * The promise rejects if the worker fails to spawn, the controller
  * source fails to compile, the controller, its rank function or an event
- * handler throws, or one of them does not return in time.
+ * handler throws, one of them does not return in time, or `signal` aborts.
  * A `passFn === false` result resolves with `passed: false, stars: 0`
  * — that's a graded outcome, not an error.
  */
@@ -150,8 +152,13 @@ export async function runStage(
     // forgets to set its own strategy still makes progress.
     strategy: "scan",
   });
+  const stop = (): void => {
+    sim.dispose();
+  };
+  opts.signal?.addEventListener("abort", stop);
 
   try {
+    opts.signal?.throwIfAborted();
     // Sort seeds by arrival tick so the runner can walk a single
     // cursor as the sim advances. The stable, immutable input is
     // copied to a local list so callers can keep their `readonly`
@@ -227,6 +234,7 @@ export async function runStage(
     // `false` — pass that through so `finalize` doesn't re-evaluate.
     return finalize(stage, makeGrade(lastMetrics, endTick), false);
   } finally {
+    opts.signal?.removeEventListener("abort", stop);
     sim.dispose();
   }
 }
