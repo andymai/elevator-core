@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::arrival_log::{ArrivalLog, CurrentTick, DEFAULT_ARRIVAL_WINDOW_TICKS};
 use crate::entity::EntityId;
@@ -159,6 +159,7 @@ impl RepositionStrategy for SpreadEvenly {
 ///
 /// Classic lobby-return strategy. All idle elevators converge on a single
 /// designated stop, typically the ground floor or main lobby.
+#[derive(Serialize, Deserialize)]
 pub struct ReturnToLobby {
     /// Index into the group's stop list for the home stop.
     /// Defaults to 0 (first stop).
@@ -210,6 +211,15 @@ impl RepositionStrategy for ReturnToLobby {
 
     fn builtin_id(&self) -> Option<super::BuiltinReposition> {
         Some(super::BuiltinReposition::ReturnToLobby)
+    }
+
+    fn snapshot_config(&self) -> Option<String> {
+        ron::to_string(self).ok()
+    }
+
+    fn restore_config(&mut self, serialized: &str) -> Result<(), String> {
+        *self = ron::from_str(serialized).map_err(|e| e.to_string())?;
+        Ok(())
     }
 }
 
@@ -273,10 +283,21 @@ impl RepositionStrategy for DemandWeighted {
 /// Parallels the headline feature of Otis Compass Infinity — forecast
 /// demand from recent traffic, pre-position cars accordingly. Falls
 /// back to no-op when no arrivals have been logged.
+#[derive(Serialize, Deserialize)]
 pub struct PredictiveParking {
     /// Rolling window (ticks) used to compute per-stop arrival counts.
     /// Shorter windows react faster; longer windows smooth noise.
+    #[serde(deserialize_with = "positive_window")]
     window_ticks: u64,
+}
+
+/// Reject a saved window of zero, as [`PredictiveParking::with_window_ticks`]
+/// does.
+fn positive_window<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+    match u64::deserialize(deserializer)? {
+        0 => Err(serde::de::Error::custom("window_ticks must be positive")),
+        ticks => Ok(ticks),
+    }
 }
 
 impl PredictiveParking {
@@ -354,6 +375,15 @@ impl RepositionStrategy for PredictiveParking {
         Some(super::BuiltinReposition::PredictiveParking)
     }
 
+    fn snapshot_config(&self) -> Option<String> {
+        ron::to_string(self).ok()
+    }
+
+    fn restore_config(&mut self, serialized: &str) -> Result<(), String> {
+        *self = ron::from_str(serialized).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     fn min_arrival_log_window(&self) -> u64 {
         self.window_ticks
     }
@@ -382,6 +412,7 @@ impl RepositionStrategy for PredictiveParking {
 /// without needing a destination-aware variant. Falls back to
 /// `InterFloor` routing if the detector is missing from `World`
 /// (e.g. hand-built tests bypassing `Simulation`).
+#[derive(Serialize, Deserialize)]
 pub struct AdaptiveParking {
     /// Inner strategy used in up-peak mode. Configurable so games
     /// can pin a different home stop (sky-lobby buildings, e.g.).
@@ -459,6 +490,15 @@ impl RepositionStrategy for AdaptiveParking {
 
     fn builtin_id(&self) -> Option<super::BuiltinReposition> {
         Some(super::BuiltinReposition::Adaptive)
+    }
+
+    fn snapshot_config(&self) -> Option<String> {
+        ron::to_string(self).ok()
+    }
+
+    fn restore_config(&mut self, serialized: &str) -> Result<(), String> {
+        *self = ron::from_str(serialized).map_err(|e| e.to_string())?;
+        Ok(())
     }
 
     fn min_arrival_log_window(&self) -> u64 {

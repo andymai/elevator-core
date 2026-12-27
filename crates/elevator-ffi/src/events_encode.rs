@@ -817,3 +817,12 @@ pub fn dispatch_config_not_restored(event: Event) -> EvEvent {
     e.group = group.0;
     e
 }
+
+pub fn reposition_config_not_restored(event: Event) -> EvEvent {
+    let Event::RepositionConfigNotRestored { group, .. } = event else {
+        wrong_variant!("reposition_config_not_restored");
+    };
+    let mut e = ev_event_skeleton(ev_event_kind::REPOSITION_CONFIG_NOT_RESTORED, 0);
+    e.group = group.0;
+    e
+}

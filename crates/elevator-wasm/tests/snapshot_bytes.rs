@@ -12,7 +12,7 @@
 //! materialized on restore but not on `Simulation::new`) was fixed by
 //! registering the type on both paths.
 
-use elevator_wasm::{WasmBytesResult, WasmSim};
+use elevator_wasm::{WasmBytesResult, WasmSim, WasmU64Result, WasmVoidResult};
 
 const SCENARIO: &str = r#"SimConfig(
     schema_version: 1,
@@ -124,4 +124,38 @@ fn restored_sim_advances_tick_counter() {
         initial_tick + 100,
         "stepping post-restore must advance the tick counter"
     );
+}
+
+/// The parking window set through `setRepositionPredictiveParking`
+/// must survive the round trip. The only riders arrived 20 000 ticks
+/// ago, so the default window of 18 000 ticks does not see them.
+#[test]
+#[allow(clippy::float_cmp)]
+fn restored_sim_keeps_the_predictive_parking_window() {
+    let mut original = WasmSim::new(SCENARIO, "look", None).expect("construct sim");
+    original.set_reposition_predictive_parking(36_000);
+    for _ in 0..3 {
+        assert!(matches!(
+            original.spawn_rider(3, 0, 70.0, None),
+            WasmU64Result::Ok { .. }
+        ));
+    }
+    original.step_many(20_000);
+
+    let bytes = unwrap_bytes(original.snapshot_bytes());
+    let mut restored =
+        WasmSim::from_snapshot_bytes(&bytes, "look".to_string(), None).expect("restore");
+
+    for sim in [&mut original, &mut restored] {
+        let car = sim.elevator_entity(0);
+        let lobby = sim.stop_entity(0);
+        assert!(matches!(
+            sim.push_destination(car, lobby),
+            WasmVoidResult::Ok { .. }
+        ));
+        sim.step_many(2_000);
+    }
+
+    assert_eq!(original.snapshot().cars[0].y, 12.0);
+    assert_eq!(restored.snapshot().cars[0].y, 12.0);
 }
