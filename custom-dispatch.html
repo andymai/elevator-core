@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e8bc6e16.js";
+            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -372,6 +372,7 @@ impl DispatchStrategy for PriorityDispatch {
 <li><strong><code>builtin_id()</code></strong> advertises the snapshot name. Override it to return <code>BuiltinStrategy::Custom("name")</code> so <code>Simulation::new</code> / the builder / <code>set_dispatch</code> all record the right identity, regardless of which entry point the caller uses.</li>
 <li><strong><code>snapshot_config()</code> / <code>restore_config()</code></strong> (optional) round-trip any tunable configuration. Without overriding, the restored instance runs with whatever defaults the factory produces. Override them if your strategy has runtime-tunable weights or other state that should survive a save.</li>
 </ul>
+<p>The example uses <code>ron</code> and <code>serde</code>. Add them to your dependencies (<code>cargo add ron</code> and <code>cargo add serde --features derive</code>):</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>use elevator_core::prelude::*;

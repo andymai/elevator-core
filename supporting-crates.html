@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e8bc6e16.js";
+            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -188,8 +188,8 @@
 </blockquote>
 <h2 id="elevator-tui"><a class="header" href="#elevator-tui">elevator-tui</a></h2>
 <p>A terminal viewer with pause / step / strategy-swap controls, doubling as a headless smoke runner. The TUI never mutates state outside the simulation it owns, so it is also the canonical example of a “read-only host” — its column in <code>bindings.toml</code> shows the inverse pattern from a write-heavy host like GMS.</p>
-<pre><code class="language-bash">cargo run -p elevator-tui                # interactive viewer
-cargo run -p elevator-tui -- --headless  # smoke run (CI uses this)
+<pre><code class="language-bash">cargo run -p elevator-tui                                          # interactive viewer
+cargo run -p elevator-tui -- assets/config/default.ron --headless  # smoke run
 </code></pre>
 <p>See <a href="tui-debugger.html">TUI Debugger</a> for the full key map and panel layout.</p>
 <h2 id="elevator-contract"><a class="header" href="#elevator-contract">elevator-contract</a></h2>

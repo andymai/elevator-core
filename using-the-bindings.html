@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e8bc6e16.js";
+            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -240,7 +240,7 @@
 <pre><code class="language-ts">import init, { WasmSim } from "./pkg/elevator_wasm.js";
 
 await init();
-const sim = WasmSim.fromConfigJson(myConfigJson);
+const sim = new WasmSim(myConfigRon, "look");
 
 for (let i = 0; i &lt; 60; i++) {
     sim.stepMany(1);
@@ -250,7 +250,7 @@ const snapshot = sim.snapshot();
 console.log(`tick ${snapshot.tick}, ${snapshot.cars.length} cars`);
 </code></pre>
 <h3 id="dto-shape-and-naming"><a class="header" href="#dto-shape-and-naming">DTO shape and naming</a></h3>
-<p>Every method that returns structured data returns a <code>tsify</code>-generated DTO. The naming convention is <code>*Dto</code> on the Rust side, and the same struct name without the <code>Dto</code> suffix on the TS side is <em>not</em> used — TypeScript consumers see the full Rust name (<code>CarDto</code>, <code>StopDto</code>, <code>MetricsDto</code>, <code>RouteDto</code>, <code>HallCallDto</code>, <code>CarCallDto</code>, <code>TaggedMetricDto</code>, <code>EventDto</code>).</p>
+<p>Every method that returns structured data returns a <code>tsify</code>-generated type. The TypeScript name is the same as the Rust name. Most names end in <code>Dto</code> (<code>CarDto</code>, <code>StopDto</code>, <code>MetricsDto</code>, <code>RouteDto</code>, <code>HallCallDto</code>, <code>CarCallDto</code>, <code>TaggedMetricDto</code>, <code>EventDto</code>). Some do not, for example <code>Snapshot</code> and <code>WorldView</code>. The generated <code>elevator_wasm.d.ts</code> lists every type.</p>
 <p>Method names are camelCase via <code>#[wasm_bindgen(js_name = ...)]</code>. Every getter has the same shape on both sides:</p>
 <div class="table-wrapper">
 <table>
@@ -265,7 +265,7 @@ console.log(`tick ${snapshot.tick}, ${snapshot.cars.length} cars`);
 </table>
 </div>
 <h3 id="errors"><a class="header" href="#errors">Errors</a></h3>
-<p>Most fallible methods return a Result-shaped object — a discriminated union with a string <code>kind</code> discriminator — instead of throwing. Three concrete result types cover the surface:</p>
+<p>Most fallible methods return a Result-shaped object — a discriminated union with a string <code>kind</code> discriminator — instead of throwing. Four concrete result types cover the surface:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -275,14 +275,16 @@ console.log(`tick ${snapshot.tick}, ${snapshot.cars.length} cars`);
 <tr><td><code>WasmVoidResult</code></td><td>Mutators that return <code>()</code> on success (most methods)</td></tr>
 <tr><td><code>WasmU64Result</code></td><td>Methods that return an entity id</td></tr>
 <tr><td><code>WasmU32Result</code></td><td>Methods that return a count or code</td></tr>
+<tr><td><code>WasmBytesResult</code></td><td><code>snapshotBytes</code></td></tr>
 </tbody>
 </table>
 </div>
 <p>Each materializes on the TS side as:</p>
 <pre><code class="language-ts">type WasmU64Result =
-  | { kind: "ok"; value: bigint }
+  | { kind: "ok"; value: number }
   | { kind: "err"; error: string }
 </code></pre>
+<p>An id comes back as a <code>number</code>, but the methods take a <code>bigint</code>, so pass <code>BigInt(r.value)</code> to them.</p>
 <p>Usage:</p>
 <pre><code class="language-ts">const r = sim.spawnRider(originId, destId, 75);
 if (r.kind === "err") {
@@ -293,7 +295,7 @@ if (r.kind === "err") {
 <p>A small set of methods still throw rather than returning a Result-shape:</p>
 <ul>
 <li>The <code>WasmSim</code> constructor (matches the JS-idiomatic “constructors throw” pattern)</li>
-<li><code>sim.assignedCarsByLine(stop, direction)</code> and <code>sim.bestEta(stop, direction)</code> — these return <code>bigint[]</code> and reusing the Result-shape would require introducing a fourth result type for one call site each. They throw on bad direction strings; wrap in <code>try/catch</code> if you can’t statically guarantee <code>"up" / "down"</code>.</li>
+<li><code>sim.assignedCarsByLine(stop, direction)</code> and <code>sim.bestEta(stop, direction)</code> — these return <code>bigint[]</code> and reusing the Result-shape would require one more result type for one call site each. They throw on bad direction strings; wrap in <code>try/catch</code> if you can’t statically guarantee <code>"up" / "down"</code>.</li>
 </ul>
 <h3 id="events"><a class="header" href="#events">Events</a></h3>
 <p><code>sim.drainEvents()</code> returns an array of <code>EventDto</code> objects. Each has a <code>kind</code> discriminator (<code>"rider-spawned"</code>, <code>"door-opened"</code>, etc., kebab-case) plus the variant-specific fields:</p>
@@ -388,6 +390,17 @@ free(stops);
 </div>
 <p><code>ev_sim_all_tags</code> has two buffers, one for the tag pointers and one for the text. Probe with both capacities set to 0.</p>
 <p><code>ev_sim_drain_events</code> does not use this pattern. <a href="#evevent-and-the-event-mirror">EvEvent and the event mirror</a> shows how to read events.</p>
+<h3 id="reading-a-frame"><a class="header" href="#reading-a-frame">Reading a frame</a></h3>
+<p><code>ev_sim_frame</code> fills an <code>EvFrame</code> with every elevator, stop and rider plus the metrics, in one call. Use it to draw a frame. No probe is necessary, because the handle owns the arrays:</p>
+<pre><code class="language-c">EvFrame frame;
+if (ev_sim_frame(sim, &amp;frame) == EvStatus_Ok) {
+    for (uintptr_t i = 0; i &lt; frame.elevator_count; i++) {
+        const EvElevatorView* car = &amp;frame.elevators[i];
+        draw_car(car-&gt;entity_id, car-&gt;position, car-&gt;door_state);
+    }
+}
+</code></pre>
+<p>The array pointers are valid only until the next call to <code>ev_sim_frame</code> on the same handle. Copy what you need, and do not free them.</p>
 <h3 id="sentinel-encoding-for-optional-values"><a class="header" href="#sentinel-encoding-for-optional-values">Sentinel encoding for optional values</a></h3>
 <p>Where the Rust API returns <code>Option&lt;T&gt;</code>, the FFI flat layout uses sentinels chosen to round-trip safely:</p>
 <div class="table-wrapper">

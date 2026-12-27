@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e8bc6e16.js";
+            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -182,7 +182,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="host-binding-parity"><a class="header" href="#host-binding-parity">Host Binding Parity</a></h1>
-<p>This page is the cross-host contract for <code>elevator-core</code>’s binding crates: the non-method surfaces that every host (FFI, wasm, gdext, Bevy, GameMaker) is expected to expose, and the agreed semantics for each. It is the counterpart to the <a href="binding-coverage.html">Binding Coverage Manifest</a> — the manifest tracks every <code>Simulation::*</code> method one-by-one; this page tracks the snapshot, event, error, and ABI-version concerns that don’t live on <code>Simulation</code> but still have to align across hosts.</p>
+<p>This page is the cross-host contract for <code>elevator-core</code>’s binding crates: the non-method surfaces that every host (FFI, wasm, gdext, Bevy) is expected to expose, and the agreed semantics for each. Unity, .NET and GameMaker use the FFI crate. It is the counterpart to the <a href="binding-coverage.html">Binding Coverage Manifest</a> — the manifest tracks every <code>Simulation::*</code> method one-by-one; this page tracks the snapshot, event, error, and ABI-version concerns that don’t live on <code>Simulation</code> but still have to align across hosts.</p>
 <h2 id="the-parity-surface"><a class="header" href="#the-parity-surface">The parity surface</a></h2>
 <div class="table-wrapper">
 <table>
@@ -194,31 +194,30 @@
 <tr><td>Event drain (consume)</td><td><code>Simulation::drain_events</code></td><td><code>ev_sim_drain_events</code></td><td><code>drainEvents</code></td><td><code>drain_events</code></td><td><code>EventWrapper</code> messages</td><td>All four route through <code>Simulation::drain_events</code>.</td></tr>
 <tr><td>Event peek (non-consuming)</td><td><code>Simulation::pending_events</code></td><td>(internal, used by log forwarder)</td><td><code>pendingEvents</code></td><td>(none yet)</td><td>(none yet)</td><td>gdext / Bevy parity is a follow-up.</td></tr>
 <tr><td>Log drain (formatted)</td><td><code>events::log_format::format_event</code></td><td><code>ev_drain_log_messages</code></td><td><code>peekLogMessages</code> (#656)</td><td><code>peek_log_messages</code> (#656)</td><td><em>skip — uses <code>tracing</code></em></td><td>Severity constants in <code>events::log_format</code>.</td></tr>
-<tr><td>Error marshalling</td><td><code>host_error::ErrorKind</code></td><td><code>EvStatus</code> (<code>From&lt;ErrorKind&gt;</code>) + <code>ev_last_error</code></td><td>thrown <code>Error</code></td><td>Godot exception</td><td>Rust panic</td><td>Shared classification lives in <code>elevator_core::host_error</code>; FFI maps it to <code>EvStatus</code>. wasm / gdext consume <code>ErrorKind::label()</code> for kebab-case classification strings.</td></tr>
+<tr><td>Error marshalling</td><td><code>host_error::ErrorKind</code></td><td><code>EvStatus</code> (<code>From&lt;ErrorKind&gt;</code>) + <code>ev_last_error</code></td><td><code>Wasm*Result</code> or thrown <code>Error</code></td><td><code>godot_error!</code> log entry or a sentinel value</td><td>Rust panic</td><td>Shared classification lives in <code>elevator_core::host_error</code>; FFI maps it to <code>EvStatus</code>. <code>ErrorKind::label()</code> gives a kebab-case string for hosts without a status code.</td></tr>
 <tr><td>ABI / wire version</td><td><code>elevator_core::HOST_PROTOCOL_VERSION</code></td><td><code>EV_ABI_VERSION</code> (literal, asserted equal to core)</td><td><code>ABI_VERSION</code> (refs core)</td><td><code>ABI_VERSION</code> (refs core)</td><td>crate semver</td><td>FFI keeps a literal so cbindgen can emit <code>#define EV_ABI_VERSION</code> in the generated C header; a compile-time <code>assert!</code> ties the literal to core.</td></tr>
 </tbody>
 </table>
 </div>
 <h2 id="error-vocabulary"><a class="header" href="#error-vocabulary">Error vocabulary</a></h2>
-<p>The FFI’s <code>EvStatus</code> enum classifies failure modes in a way that
-non-FFI hosts also need (e.g. <em>which kind of error did the wasm
-binding throw?</em>). The intended classification:</p>
+<p><code>elevator_core::host_error::ErrorKind</code> classifies the failures of a
+host call. <code>EvStatus</code> in the FFI crate has the same names, plus <code>Ok</code>
+for success:</p>
 <ul>
-<li><code>Ok</code> — success.</li>
-<li><code>NullArg</code> — required pointer / handle was null.</li>
-<li><code>InvalidArg</code> — argument is not null but is malformed (bad utf-8,
-invalid entity id, out-of-range value).</li>
-<li><code>NotFound</code> — referenced entity does not exist (or has been
-removed) at the time of the call.</li>
-<li><code>Capacity</code> — operation would exceed a configured limit (rider
-weight, line size, …).</li>
-<li><code>Panic</code> — internal panic recovered at the host boundary; the
-callable is unsafe to retry without recreating the handle.</li>
+<li><code>NullArg</code>: a required pointer or handle was null.</li>
+<li><code>InvalidUtf8</code>: a C string argument was not valid UTF-8.</li>
+<li><code>ConfigLoad</code>: the config file could not be read from disk.</li>
+<li><code>ConfigParse</code>: the config file could not be parsed.</li>
+<li><code>BuildFailed</code>: the config parsed, but the simulation refused it.</li>
+<li><code>NotFound</code>: the referenced entity, group, or resource does not exist.</li>
+<li><code>InvalidArg</code>: the argument is well formed, but the call refused it (an
+invalid entity id, a value out of range, a full buffer).</li>
+<li><code>Panic</code>: the host boundary caught a Rust panic. Create a new handle
+before you make more calls.</li>
 </ul>
-<p>Today only the FFI lifts this vocabulary into a typed enum. Future
-PRs will lift these to a shared module so wasm / gdext error
-constructors map their underlying language errors onto the same
-classification.</p>
+<p>The FFI crate returns the kind as a status code. The other hosts do
+not use this enum yet: wasm returns only the error message, and gdext
+writes it to the Godot error log.</p>
 <h2 id="next-steps"><a class="header" href="#next-steps">Next steps</a></h2>
 <ul>
 <li><a href="binding-coverage.html">Binding Coverage Manifest</a> — the per-method coverage view that complements this page.</li>

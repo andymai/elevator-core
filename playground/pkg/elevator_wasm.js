@@ -1048,10 +1048,10 @@ export class WasmSim {
         return ret;
     }
     /**
-     * Sub-tick interpolated position of `entity_ref` for smooth render
-     * frames. `alpha` is in `[0.0, 1.0]` — `0.0` = current tick,
-     * `1.0` = next tick. Returns `undefined` if the entity has no
-     * position component.
+     * Position of `entity_ref` between the previous tick and the current
+     * tick, for smooth render frames. `alpha` is clamped to `[0.0, 1.0]`:
+     * `0.0` = previous tick, `1.0` = current tick. Returns `undefined` if
+     * the entity has no position component.
      * @param {bigint} entity_ref
      * @param {number} alpha
      * @returns {number | undefined}
@@ -1398,14 +1398,18 @@ export class WasmSim {
     }
     /**
      * Step the simulation forward up to `max_ticks` ticks, stopping
-     * early if the world becomes "quiet" (no in-flight riders, no
-     * pending hall calls, all cars idle). Returns the number of ticks
-     * actually run.
+     * when every rider is `Arrived`, `Abandoned` or `Resident`. Cars can
+     * still move at that point. Returns the number of ticks actually run,
+     * which is `0` if no rider is under way.
+     *
+     * A run of one tick or more discards its events, and also the events
+     * that wait for `drainEvents`. Call `drainEvents` first if you need
+     * those.
      *
      * # Errors
      *
-     * Returns a JS error if the world fails to quiet within `max_ticks`
-     * (infinite-loop guard).
+     * The result has the kind `err` if a rider is still under way after
+     * `max_ticks` (infinite-loop guard).
      * @param {bigint} max_ticks
      * @returns {WasmU64Result}
      */

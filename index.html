@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e8bc6e16.js";
+            window.path_to_searchindex_js = "searchindex-2f8465cf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -253,7 +253,7 @@
 <p>Given the same initial config and the same sequence of API calls, the simulation is byte-for-byte deterministic. The core loop contains no internal randomness; every tick phase is pure over the world state. The built-in <code>PoissonSource</code> traffic generator uses an OS-seeded RNG and is <em>not</em> deterministic — for reproducible traffic, plug in a seeded <code>TrafficSource</code>. See <a href="snapshots-determinism.html">Snapshots and Determinism</a> for the contract, save/load, and replay patterns.</p>
 <h2 id="stability-and-msrv"><a class="header" href="#stability-and-msrv">Stability and MSRV</a></h2>
 <ul>
-<li><strong>MSRV:</strong> Rust 1.88 (uses let-chains, stabilised in 1.88; a CI job pinned to the exact MSRV keeps this honest).</li>
+<li><strong>MSRV:</strong> Rust 1.90. A CI job builds <code>elevator-core</code> with this exact version.</li>
 <li><strong>Versioning:</strong> Semver. Breaking changes bump the major version. Adding variants to <code>#[non_exhaustive]</code> enums (events, errors) is <em>not</em> breaking.</li>
 <li><strong>Release cadence:</strong> managed via release-please; per-crate changelogs live under <a href="https://github.com/andymai/elevator-core/tree/main/crates"><code>crates/*/CHANGELOG.md</code></a>.</li>
 <li><strong>Per-item classification:</strong> see <a href="stability.html">Stability and Versioning</a>.</li>
