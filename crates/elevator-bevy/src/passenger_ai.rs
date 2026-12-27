@@ -29,6 +29,18 @@ fn weight_range(min: f64, max: f64) -> Option<RangeInclusive<f64>> {
     (0.0 <= min && min <= max && max.is_finite()).then_some(min..=max)
 }
 
+/// Whether the weight range is not valid and differs from the last one that
+/// was `reported`.
+///
+/// `reported` holds the bits, because a NaN is not equal to itself.
+fn is_new_bad_range(min: f64, max: f64, reported: &mut Option<[u64; 2]>) -> bool {
+    let bits = [min.to_bits(), max.to_bits()];
+    let bad = weight_range(min, max).is_none().then_some(bits);
+    let is_new = bad.is_some() && bad != *reported;
+    *reported = bad;
+    is_new
+}
+
 /// Ticks until the next spawn. The delay is at least one tick.
 fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
     (f64::from(mean_interval) * jitter).round().max(1.0) as u32
@@ -40,19 +52,17 @@ pub fn spawn_ai_passengers(
     mut sim: ResMut<SimulationRes>,
     mut timer: ResMut<PassengerSpawnTimer>,
     speed: Res<SimSpeed>,
-    mut weight_error_printed: Local<bool>,
+    mut reported_range: Local<Option<[u64; 2]>>,
 ) {
     if speed.multiplier == 0 {
         return;
     }
-    let bad_weights = weight_range(timer.weight_min, timer.weight_max).is_none();
-    if bad_weights && !*weight_error_printed {
+    if is_new_bad_range(timer.weight_min, timer.weight_max, &mut reported_range) {
         error!(
             "the auto-spawn stops, because weight_min ({}) and weight_max ({}) are not a valid range",
             timer.weight_min, timer.weight_max
         );
     }
-    *weight_error_printed = bad_weights;
 
     spawn_due_riders(&mut sim.sim, &mut timer, speed.multiplier);
 }
@@ -146,6 +156,21 @@ mod tests {
             .map(|(_, rider)| rider.weight().value())
             .collect();
         assert_eq!(weights, [75.0; 10]);
+    }
+
+    #[test]
+    fn each_bad_weight_range_is_reported_one_time() {
+        let mut reported = None;
+        let ranges = [
+            (100.0, 50.0),
+            (100.0, 50.0),
+            (f64::NAN, 50.0),
+            (f64::NAN, 50.0),
+            (50.0, 100.0),
+            (f64::NAN, 50.0),
+        ];
+        let is_new = ranges.map(|(min, max)| is_new_bad_range(min, max, &mut reported));
+        assert_eq!(is_new, [true, false, true, false, false, true]);
     }
 
     #[test]
