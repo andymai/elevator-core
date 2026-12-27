@@ -229,6 +229,7 @@ function registerWarmDarkTheme(monaco: typeof Monaco): void {
       "editorSuggestWidget.border": "#3a3a45",
       "editorSuggestWidget.foreground": "#fafafa",
       "editorSuggestWidget.selectedBackground": "#323240",
+      "editorSuggestWidget.selectedForeground": "#fafafa",
       "editorSuggestWidget.highlightForeground": "#f59e0b",
       // Monaco draws the matched-prefix highlight in two states:
       // `highlightForeground` for unfocused rows, and a separate
