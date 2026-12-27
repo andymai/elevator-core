@@ -235,14 +235,14 @@ export class WasmSim {
     /**
      * Best ETA (ticks) to `stop_ref` across every dispatch-eligible
      * elevator, optionally filtered by indicator-lamp `direction`
-     * (`"up"` / `"down"` / `"either"`). Returns a flat
+     * (`"up"` / `"down"` / `"forward"` / `"either"`). Returns a flat
      * `[elevator_ref, eta_ticks]` pair, or an empty array if no
      * eligible car has the stop queued.
      *
      * # Errors
      *
      * Returns a JS error if `direction` is not `"up"` / `"down"` /
-     * `"either"`.
+     * `"forward"` / `"either"`.
      * @param {bigint} stop_ref
      * @param {string} direction
      * @returns {BigUint64Array}
@@ -408,9 +408,9 @@ export class WasmSim {
         return ret;
     }
     /**
-     * Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`, or
-     * `"either"` (idle / no committed direction). Returns `undefined`
-     * for missing entities.
+     * Indicator-lamp direction of `elevator_ref`: `"up"`, `"down"`,
+     * `"forward"` (a car on a one-way Loop line) or `"either"` (idle / no
+     * committed direction). Returns `undefined` for missing entities.
      * @param {bigint} elevator_ref
      * @returns {string | undefined}
      */

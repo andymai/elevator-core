@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2f4b02ac.js";
+            window.path_to_searchindex_js = "searchindex-7f97098e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -4955,7 +4955,7 @@ if (r.kind === "err") {
 <p>A small set of methods still throw rather than returning a Result-shape:</p>
 <ul>
 <li>The <code>WasmSim</code> constructor (matches the JS-idiomatic “constructors throw” pattern)</li>
-<li><code>sim.assignedCarsByLine(stop, direction)</code> and <code>sim.bestEta(stop, direction)</code> — these return <code>bigint[]</code> and reusing the Result-shape would require one more result type for one call site each. They throw on bad direction strings; wrap in <code>try/catch</code> if you can’t statically guarantee <code>"up" / "down"</code>.</li>
+<li><code>sim.assignedCarsByLine(stop, direction)</code> and <code>sim.bestEta(stop, direction)</code> — these return <code>bigint[]</code> and reusing the Result-shape would require one more result type for one call site each. They throw on bad direction strings, so wrap them in <code>try/catch</code> if the string can be wrong. <code>assignedCarsByLine</code> takes <code>"up"</code> and <code>"down"</code>. <code>bestEta</code> also takes <code>"forward"</code>, the direction of a car on a loop line, and <code>"either"</code>.</li>
 </ul>
 <h3 id="events-1"><a class="header" href="#events-1">Events</a></h3>
 <p><code>sim.drainEvents()</code> returns an array of <code>EventDto</code> objects. Each has a <code>kind</code> discriminator (<code>"rider-spawned"</code>, <code>"door-opened"</code>, etc., kebab-case) plus the variant-specific fields:</p>
