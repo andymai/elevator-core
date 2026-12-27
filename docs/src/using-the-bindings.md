@@ -111,6 +111,8 @@ Usage:
 const r = sim.spawnRider(originId, destId, 75);
 if (r.kind === "err") {
     console.error("spawn failed:", r.error);
+} else {
+    const riderId = BigInt(r.value); // the methods take a bigint id
 }
 ```
 

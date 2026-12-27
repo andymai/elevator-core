@@ -1529,6 +1529,27 @@ fn remove_elevator_emits_elevator_removed_event() {
 }
 
 #[test]
+fn remove_elevator_of_a_removed_line_emits_no_event() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let line = sim.lines_in_group(GroupId(0))[0];
+    let elevator = sim.groups()[0].elevator_entities()[0];
+    sim.remove_line(line).unwrap();
+    assert!(sim.world().is_alive(elevator));
+    sim.drain_events();
+
+    sim.remove_elevator(elevator).unwrap();
+
+    assert!(!sim.world().is_alive(elevator));
+    let events = sim.drain_events();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, Event::ElevatorRemoved { .. })),
+        "the car has no group that the event can name; got {events:?}"
+    );
+}
+
+#[test]
 fn remove_stop_emits_stop_removed_event() {
     let config = default_config();
     let mut sim = Simulation::new(&config, scan()).unwrap();

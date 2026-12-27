@@ -15,6 +15,7 @@
 //! for the wider cross-host contract this enum is part of.
 
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// Classification of failures every host binding can surface.
 ///
@@ -70,6 +71,12 @@ impl ErrorKind {
     }
 }
 
+impl fmt::Display for ErrorKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.label())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ErrorKind;
@@ -85,6 +92,11 @@ mod tests {
         assert_eq!(ErrorKind::NotFound.label(), "not-found");
         assert_eq!(ErrorKind::InvalidArg.label(), "invalid-arg");
         assert_eq!(ErrorKind::Panic.label(), "panic");
+    }
+
+    #[test]
+    fn display_writes_the_label() {
+        assert_eq!(ErrorKind::ConfigParse.to_string(), "config-parse");
     }
 
     #[test]

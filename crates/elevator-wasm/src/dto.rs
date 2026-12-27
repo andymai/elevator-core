@@ -395,12 +395,7 @@ impl From<&elevator_core::components::HallCall> for HallCallDto {
     fn from(c: &elevator_core::components::HallCall) -> Self {
         Self {
             stop: entity_to_u32(c.stop),
-            direction: match c.direction {
-                elevator_core::components::CallDirection::Up => "up",
-                elevator_core::components::CallDirection::Down => "down",
-                _ => "either",
-            }
-            .to_string(),
+            direction: elevator_core::host_label::call_direction(c.direction).to_string(),
             press_tick: c.press_tick,
             acknowledged_at: c.acknowledged_at,
             ack_latency_ticks: c.ack_latency_ticks,
@@ -1264,7 +1259,7 @@ impl From<Event> for EventDto {
             } => Self::HallButtonPressed {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
             },
             Event::HallCallAcknowledged {
                 tick,
@@ -1273,7 +1268,7 @@ impl From<Event> for EventDto {
             } => Self::HallCallAcknowledged {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
             },
             Event::HallCallCleared {
                 tick,
@@ -1283,7 +1278,7 @@ impl From<Event> for EventDto {
             } => Self::HallCallCleared {
                 tick,
                 stop: entity_to_u32(stop),
-                direction: call_direction_label(direction).to_string(),
+                direction: elevator_core::host_label::call_direction(direction).to_string(),
                 car: entity_to_u32(car),
             },
             Event::CarButtonPressed {
@@ -1519,16 +1514,6 @@ impl From<Event> for EventDto {
                     .to_string(),
             },
         }
-    }
-}
-
-/// Map [`CallDirection`] to its kebab-case wire label.
-fn call_direction_label(d: elevator_core::components::CallDirection) -> &'static str {
-    use elevator_core::components::CallDirection;
-    match d {
-        CallDirection::Up => "up",
-        CallDirection::Down => "down",
-        _ => "either",
     }
 }
 
