@@ -300,10 +300,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Pinned to the rust-version declared in the workspace Cargo.toml.
       # Only elevator-core commits to an MSRV; elevator-bevy depends on a
       # newer toolchain via bevy and is intentionally excluded.
-      - uses: dtolnay/rust-toolchain@1.90
+      - name: Read the declared rust-version
+        id: msrv
+        run: |
+          MSRV=$(cargo metadata --no-deps --format-version 1 \
+            | jq -er '.packages[] | select(.name == "elevator-core") | .rust_version')
+          echo "version=${MSRV}" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
       - uses: Swatinem/rust-cache@v2
 
       - name: Build elevator-core on MSRV
