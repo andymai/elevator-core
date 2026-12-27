@@ -66,7 +66,7 @@ Commands are queued on the target elevator and processed at the start of the Doo
 
 A hold applies to one stop only, and the doors close when it ends. `close_door()` ends a hold on open doors, but it does not remove a hold that waits. A hold also stays when you disable the car and enable it again. `eta()` and `best_eta()` do not count a hold that waits.
 
-A car keeps 16 commands in its queue. Over that limit, it drops the oldest hold, or the oldest command when no hold is in the queue. A game can thus call `hold_door()` on each tick and not lose an `open_door()` that waits for the next stop.
+A car keeps 16 commands in its queue. Over that limit, it drops the oldest hold, or the oldest command when no hold is in the queue. A game can thus call `open_door()` and `hold_door()` on each tick. The `open_door()` that waits for the next stop stays, with the newest 15 holds.
 
 Here is a practical example -- hold doors for a late arrival, then force them shut:
 
@@ -93,7 +93,7 @@ sim.close_door(elev).unwrap();
 
 The `Queued`/`Applied` pair is useful for driving UI feedback (button flash, sound effect) without polling the elevator every tick. A command is queued immediately when you call `open_door()` etc., but may not be applied until a later tick when the door state is compatible.
 
-Some commands get no `DoorCommandApplied`: a command that repeats the last one in the queue (each hold counts, so this is never a hold), a hold that `cancel_door_hold()` removes, a command that the queue drops, and a command that still waits when the car leaves Manual mode.
+Some commands get no `DoorCommandApplied`: an `open_door()` or a `close_door()` when only holds follow the last equal command in the queue, a `cancel_door_hold()` that directly follows an equal one, a hold that `cancel_door_hold()` removes, a command that the queue drops, and a command that still waits when the car leaves Manual mode.
 
 ## Interaction with Loading
 

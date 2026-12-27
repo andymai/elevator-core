@@ -10,9 +10,12 @@ use crate::entity::EntityId;
 /// Maximum number of manual door commands queued per elevator.
 ///
 /// Beyond this cap, the oldest [`DoorCommand::HoldOpen`] is dropped, or the
-/// oldest entry when no hold is queued (after adjacent-duplicate
-/// collapsing). Prevents runaway growth if a game submits commands faster
-/// than the sim can apply them.
+/// oldest entry when no hold is queued. Prevents runaway growth if a game
+/// submits commands faster than the sim can apply them.
+///
+/// A repeated command does not enter the queue: an `Open` or a `Close` when
+/// only holds follow the last equal command, and a `CancelHold` when it
+/// follows directly.
 pub const DOOR_COMMAND_QUEUE_CAP: usize = 16;
 
 /// Direction an elevator's indicator lamps are signalling.

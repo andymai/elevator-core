@@ -261,29 +261,31 @@ impl super::Simulation {
         Ok(())
     }
 
-    /// Internal: push a command onto the queue, collapsing adjacent
-    /// duplicates, capping length, and emitting `DoorCommandQueued`.
+    /// Internal: push a command onto the queue, collapsing repeats, capping
+    /// length, and emitting `DoorCommandQueued`.
     fn enqueue_door_command(&mut self, elevator: EntityId, command: crate::door::DoorCommand) {
         if let Some(car) = self.world.elevator_mut(elevator) {
             let q = &mut car.door_command_queue;
-            // Collapse adjacent duplicates for idempotent commands
-            // (Open/Close/CancelHold) — repeating them adds nothing.
-            // HoldOpen is explicitly cumulative, so never collapsed.
-            let collapse = matches!(
-                command,
-                crate::door::DoorCommand::Open
-                    | crate::door::DoorCommand::Close
-                    | crate::door::DoorCommand::CancelHold
-            ) && q.last().copied() == Some(command);
+            // A repeat of Open or Close adds nothing. A hold between the two
+            // does not change that, because a hold does not change the phase.
+            // CancelHold acts on the holds before it, so it is a repeat only
+            // when it is the last command. HoldOpen is cumulative.
+            let is_hold = |c: &crate::door::DoorCommand| {
+                matches!(c, crate::door::DoorCommand::HoldOpen { .. })
+            };
+            let collapse = match command {
+                crate::door::DoorCommand::Open | crate::door::DoorCommand::Close => {
+                    q.iter().rev().find(|c| !is_hold(c)) == Some(&command)
+                }
+                crate::door::DoorCommand::CancelHold => q.last() == Some(&command),
+                crate::door::DoorCommand::HoldOpen { .. } => false,
+            };
             if !collapse {
                 q.push(command);
                 if q.len() > crate::components::DOOR_COMMAND_QUEUE_CAP {
                     // A game can hold the doors on each tick of a trip. Those
                     // holds must not push out an `Open` for the next stop.
-                    let oldest_hold = q
-                        .iter()
-                        .position(|c| matches!(c, crate::door::DoorCommand::HoldOpen { .. }));
-                    q.remove(oldest_hold.unwrap_or(0));
+                    q.remove(q.iter().position(is_hold).unwrap_or(0));
                 }
             }
         }

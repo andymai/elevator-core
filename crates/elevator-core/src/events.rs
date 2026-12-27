@@ -514,7 +514,9 @@ pub enum Event {
     /// [`Event::DoorCommandApplied`] follows when the command acts on the
     /// doors. It does not follow when the command never does so:
     ///
-    /// - it is not a hold, and it repeats the last command in the queue,
+    /// - it is an `Open` or a `Close`, and only holds follow the last equal
+    ///   command in the queue,
+    /// - it is a `CancelHold`, and the last command in the queue is one too,
     /// - it is a hold, and a later `cancel_door_hold` removes it,
     /// - the queue is over its [limit](crate::components::DOOR_COMMAND_QUEUE_CAP)
     ///   and drops it,

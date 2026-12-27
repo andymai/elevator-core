@@ -657,6 +657,30 @@ fn a_full_queue_drops_the_oldest_hold_first() {
 }
 
 #[test]
+fn open_and_hold_on_each_tick_of_a_trip_keep_the_holds() {
+    for (ticks, holds) in [(8, 8), (40, 15)] {
+        let (mut sim, elev) = make_sim();
+        start_trip(&mut sim, elev);
+        for _ in 0..ticks {
+            sim.open_door(elev).unwrap();
+            sim.hold_door(elev, 20).unwrap();
+            sim.step();
+        }
+        assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20 * holds);
+    }
+}
+
+#[test]
+fn a_cancel_after_a_hold_is_not_a_repeat() {
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.cancel_door_hold(elev).unwrap();
+    sim.hold_door(elev, 20).unwrap();
+    sim.cancel_door_hold(elev).unwrap();
+    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
+}
+
+#[test]
 fn close_keeps_a_hold_that_waits() {
     let (mut sim, elev) = make_sim();
     start_trip(&mut sim, elev);
