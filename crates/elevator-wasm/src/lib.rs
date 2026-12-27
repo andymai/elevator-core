@@ -1311,7 +1311,8 @@ impl WasmSim {
     /// If the doors are not fully open, the hold waits and applies when
     /// they are next fully open. `cancelDoorHold` and a change out of
     /// Manual mode remove a hold that waits. `closeDoor` does not. A car
-    /// keeps the last 16 door commands.
+    /// keeps 16 door commands. Over that limit, it drops the oldest hold
+    /// first. The ETA calls do not count a hold that waits.
     ///
     /// # Errors
     ///

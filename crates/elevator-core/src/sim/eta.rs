@@ -37,7 +37,8 @@ impl super::Simulation {
     /// The estimate is best-effort. It assumes the queue is served in order
     /// with no mid-trip insertions; dispatch decisions, manual door commands,
     /// and rider boarding/exiting beyond the configured dwell will perturb
-    /// the actual arrival.
+    /// the actual arrival. A [`hold_door`](Self::hold_door) that still waits
+    /// for the doors to open is not in the estimate.
     pub fn eta(&self, elev: ElevatorId, stop: EntityId) -> Result<Duration, EtaError> {
         let elev = elev.entity();
         let elevator = self
@@ -174,6 +175,9 @@ impl super::Simulation {
     /// consider every car. Otherwise, only cars whose committed direction is
     /// `Either` or matches the requested direction are considered — useful
     /// for hall-call assignment ("which up-going car arrives first?").
+    ///
+    /// The times are those of [`eta`](Self::eta). A car with a long hold that
+    /// waits can thus win, although a different car arrives first.
     ///
     /// Returns the entity ID of the winning elevator and its ETA, or `None`
     /// if no eligible car has `stop` queued.

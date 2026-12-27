@@ -2463,7 +2463,8 @@ enum EvStatus ev_sim_close_door(struct EvSim *handle, uint64_t elevator_entity_i
  * If the doors are not fully open, the hold waits and applies when they
  * are next fully open. [`ev_sim_cancel_door_hold`] and a change out of
  * Manual mode remove a hold that waits. [`ev_sim_close_door`] does not.
- * A car keeps the last 16 door commands.
+ * A car keeps 16 door commands. Over that limit, it drops the oldest hold
+ * first. The ETA calls do not count a hold that waits.
  *
  * # Safety
  *

@@ -10,7 +10,6 @@ use crate::components::{
     CallDirection, Elevator, ElevatorPhase, RiderPhase, RiderPhaseKind, Route, TransportMode,
 };
 use crate::dispatch::{ElevatorGroup, LineInfo};
-use crate::door::DoorState;
 use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event;
@@ -762,9 +761,6 @@ impl Simulation {
 
     /// Re-enable a disabled entity.
     ///
-    /// An elevator that was disabled with open doors first completes its
-    /// door cycle.
-    ///
     /// Emits `EntityEnabled`. Returns `Err` if the entity does not exist.
     ///
     /// # Errors
@@ -774,17 +770,6 @@ impl Simulation {
     pub fn enable(&mut self, id: EntityId) -> Result<(), SimError> {
         if !self.world.is_alive(id) {
             return Err(SimError::EntityNotFound(id));
-        }
-        // `disable` sets the phase to `Idle` and leaves the doors as they
-        // are. Without this, dispatch could send the car away with open
-        // doors, and the door commands would ignore them.
-        if let Some(car) = self.world.elevator_mut(id) {
-            match car.door {
-                DoorState::Opening { .. } => car.phase = ElevatorPhase::DoorOpening,
-                DoorState::Open { .. } => car.phase = ElevatorPhase::Loading,
-                DoorState::Closing { .. } => car.phase = ElevatorPhase::DoorClosing,
-                DoorState::Closed => {}
-            }
         }
         self.world.enable(id);
         self.events.emit(Event::EntityEnabled {

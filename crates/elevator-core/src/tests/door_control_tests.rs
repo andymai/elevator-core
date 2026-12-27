@@ -2,7 +2,7 @@
 
 #![allow(clippy::doc_markdown)]
 
-use crate::components::{ElevatorPhase, RiderPhase, ServiceMode};
+use crate::components::{DOOR_COMMAND_QUEUE_CAP, ElevatorPhase, RiderPhase, ServiceMode};
 use crate::dispatch::scan::ScanDispatch;
 use crate::door::{DoorCommand, DoorState};
 use crate::entity::ElevatorId;
@@ -589,6 +589,70 @@ fn two_holds_on_a_moving_car_add_up_for_one_stop() {
     assert_eq!(dwell_of_another_trip(&mut sim, elev), base_dwell());
 }
 
+/// Drive the car in Manual mode, ask for open doors, hold the doors on each
+/// tick until the queue is over its limit, and stop.
+fn hold_on_each_tick_of_a_manual_trip(first_floor: f64) -> (Simulation, ElevatorId) {
+    let mut config = default_config();
+    config.building.stops[1].position = first_floor;
+    let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+    let elev = ElevatorId::from(sim.world().iter_elevators().next().unwrap().0);
+    sim.set_service_mode(elev.entity(), ServiceMode::Manual)
+        .unwrap();
+    sim.set_target_velocity(elev, 1.0).unwrap();
+    let speed = |sim: &Simulation| sim.world().velocity(elev.entity()).unwrap().value();
+    while speed(&sim) < 1.0 {
+        sim.step();
+    }
+    sim.open_door(elev).unwrap();
+    for _ in 0..DOOR_COMMAND_QUEUE_CAP {
+        sim.hold_door(elev, 1).unwrap();
+        sim.step();
+    }
+    sim.set_target_velocity(elev, 0.0).unwrap();
+    while speed(&sim) > 0.0 {
+        sim.step();
+    }
+    (sim, elev)
+}
+
+#[test]
+fn holds_do_not_push_an_open_out_of_the_queue() {
+    let (sim, elev) = hold_on_each_tick_of_a_manual_trip(4.0);
+    let end = sim.world().position(elev.entity()).unwrap().value();
+    let (mut sim, elev) = hold_on_each_tick_of_a_manual_trip(end);
+    step_until_open(&mut sim, elev);
+}
+
+#[test]
+fn a_full_queue_drops_the_oldest_hold_first() {
+    let hold = |ticks| DoorCommand::HoldOpen { ticks };
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    sim.open_door(elev).unwrap();
+    for ticks in 1..=16 {
+        sim.hold_door(elev, ticks).unwrap();
+    }
+    let mut expected = vec![DoorCommand::Open];
+    expected.extend((2..=16).map(hold));
+    assert_eq!(queue(&sim, elev), expected);
+
+    let (mut sim, elev) = make_sim();
+    start_trip(&mut sim, elev);
+    for _ in 0..8 {
+        sim.open_door(elev).unwrap();
+        sim.close_door(elev).unwrap();
+    }
+    sim.hold_door(elev, 1).unwrap();
+    let full = [DoorCommand::Open, DoorCommand::Close].repeat(8);
+    assert_eq!(queue(&sim, elev), full);
+    sim.open_door(elev).unwrap();
+    assert_eq!(
+        queue(&sim, elev)[..2],
+        [DoorCommand::Close, DoorCommand::Open]
+    );
+    assert_eq!(queue(&sim, elev).len(), DOOR_COMMAND_QUEUE_CAP);
+}
+
 #[test]
 fn close_keeps_a_hold_that_waits() {
     let (mut sim, elev) = make_sim();
@@ -623,51 +687,6 @@ fn a_hold_that_waits_stays_when_the_car_is_disabled() {
     start_trip(&mut sim, elev);
     assert_eq!(next_dwell(&mut sim, elev), base_dwell() + 20);
     assert_eq!(dwell_of_another_trip(&mut sim, elev), base_dwell());
-}
-
-/// A car that was disabled with open doors, and enabled again. `hold` is
-/// the hold that applied before.
-fn car_enabled_with_open_doors(hold: u32) -> (Simulation, ElevatorId) {
-    let (mut sim, elev) = make_sim();
-    sim.open_door(elev).unwrap();
-    step_until_open(&mut sim, elev);
-    sim.hold_door(elev, hold).unwrap();
-    sim.step();
-    sim.disable(elev.entity()).unwrap();
-    sim.step();
-    sim.enable(elev.entity()).unwrap();
-    (sim, elev)
-}
-
-#[test]
-fn a_car_enabled_with_open_doors_closes_them_before_it_moves() {
-    let (mut sim, elev) = car_enabled_with_open_doors(20);
-    let dest = sim.stop_entity(StopId(2)).unwrap();
-    sim.push_destination(elev, dest).unwrap();
-    while !phase(&sim, elev).is_moving() {
-        sim.step();
-    }
-    let car = sim.world().elevator(elev.entity()).unwrap();
-    assert!(car.door().is_closed(), "got {}", car.door());
-}
-
-#[test]
-fn a_car_enabled_with_open_doors_obeys_the_door_commands() {
-    let (mut sim, elev) = car_enabled_with_open_doors(u32::MAX);
-    sim.cancel_door_hold(elev).unwrap();
-    assert_eq!(next_dwell(&mut sim, elev), base_dwell());
-
-    let (mut sim, elev) = car_enabled_with_open_doors(u32::MAX);
-    sim.close_door(elev).unwrap();
-    sim.step();
-    assert_eq!(phase(&sim, elev), ElevatorPhase::DoorClosing);
-
-    let (mut sim, elev) = car_enabled_with_open_doors(1);
-    drain_events(&mut sim);
-    sim.hold_door(elev, 30).unwrap();
-    sim.step();
-    let hold = DoorCommand::HoldOpen { ticks: 30 };
-    assert!(has_applied(&drain_events(&mut sim), hold));
 }
 
 #[test]

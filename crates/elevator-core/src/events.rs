@@ -516,7 +516,8 @@ pub enum Event {
     ///
     /// - it is not a hold, and it repeats the last command in the queue,
     /// - it is a hold, and a later `cancel_door_hold` removes it,
-    /// - later commands push it out of a full queue,
+    /// - the queue is over its [limit](crate::components::DOOR_COMMAND_QUEUE_CAP)
+    ///   and drops it,
     /// - the car leaves Manual mode first.
     DoorCommandQueued {
         /// The elevator targeted by the command.

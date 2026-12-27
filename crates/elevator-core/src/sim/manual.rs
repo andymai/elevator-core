@@ -85,9 +85,12 @@ impl super::Simulation {
     ///
     /// [`cancel_door_hold`](Self::cancel_door_hold) and a change out of
     /// Manual mode remove a hold that waits.
-    /// [`close_door`](Self::close_door) does not. A car keeps the last
-    /// [`DOOR_COMMAND_QUEUE_CAP`](crate::components::DOOR_COMMAND_QUEUE_CAP)
-    /// commands.
+    /// [`close_door`](Self::close_door) does not. The queue also has a
+    /// [limit](crate::components::DOOR_COMMAND_QUEUE_CAP), and the oldest
+    /// hold is the first command that it drops.
+    ///
+    /// [`eta`](Self::eta) and [`best_eta`](Self::best_eta) do not count a
+    /// hold that waits.
     ///
     /// # Errors
     ///
@@ -275,7 +278,12 @@ impl super::Simulation {
             if !collapse {
                 q.push(command);
                 if q.len() > crate::components::DOOR_COMMAND_QUEUE_CAP {
-                    q.remove(0);
+                    // A game can hold the doors on each tick of a trip. Those
+                    // holds must not push out an `Open` for the next stop.
+                    let oldest_hold = q
+                        .iter()
+                        .position(|c| matches!(c, crate::door::DoorCommand::HoldOpen { .. }));
+                    q.remove(oldest_hold.unwrap_or(0));
                 }
             }
         }
