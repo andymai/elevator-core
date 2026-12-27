@@ -62,7 +62,7 @@ For a non-playground consumer, copy `pkg/` into your project and import the cons
 import init, { WasmSim } from "./pkg/elevator_wasm.js";
 
 await init();
-const sim = WasmSim.fromConfigJson(myConfigJson);
+const sim = new WasmSim(myConfigRon, "look");
 
 for (let i = 0; i < 60; i++) {
     sim.stepMany(1);
@@ -74,7 +74,7 @@ console.log(`tick ${snapshot.tick}, ${snapshot.cars.length} cars`);
 
 ### DTO shape and naming
 
-Every method that returns structured data returns a `tsify`-generated DTO. The naming convention is `*Dto` on the Rust side, and the same struct name without the `Dto` suffix on the TS side is *not* used — TypeScript consumers see the full Rust name (`CarDto`, `StopDto`, `MetricsDto`, `RouteDto`, `HallCallDto`, `CarCallDto`, `TaggedMetricDto`, `EventDto`).
+Every method that returns structured data returns a `tsify`-generated type. The TypeScript name is the same as the Rust name. Most names end in `Dto` (`CarDto`, `StopDto`, `MetricsDto`, `RouteDto`, `HallCallDto`, `CarCallDto`, `TaggedMetricDto`, `EventDto`). Some do not, for example `Snapshot` and `WorldView`. The generated `elevator_wasm.d.ts` lists every type.
 
 Method names are camelCase via `#[wasm_bindgen(js_name = ...)]`. Every getter has the same shape on both sides:
 
@@ -86,13 +86,14 @@ Method names are camelCase via `#[wasm_bindgen(js_name = ...)]`. Every getter ha
 
 ### Errors
 
-Most fallible methods return a Result-shaped object — a discriminated union with a string `kind` discriminator — instead of throwing. Three concrete result types cover the surface:
+Most fallible methods return a Result-shaped object — a discriminated union with a string `kind` discriminator — instead of throwing. Four concrete result types cover the surface:
 
 | Type | Used by |
 |---|---|
 | `WasmVoidResult` | Mutators that return `()` on success (most methods) |
 | `WasmU64Result` | Methods that return an entity id |
 | `WasmU32Result` | Methods that return a count or code |
+| `WasmBytesResult` | `snapshotBytes` |
 
 Each materializes on the TS side as:
 
@@ -223,6 +224,22 @@ Other functions use the same two steps, but they do not all treat a small buffer
 `ev_sim_all_tags` has two buffers, one for the tag pointers and one for the text. Probe with both capacities set to 0.
 
 `ev_sim_drain_events` does not use this pattern. [EvEvent and the event mirror](#evevent-and-the-event-mirror) shows how to read events.
+
+### Reading a frame
+
+`ev_sim_frame` fills an `EvFrame` with every elevator, stop and rider plus the metrics, in one call. Use it to draw a frame. No probe is necessary, because the handle owns the arrays:
+
+```c
+EvFrame frame;
+if (ev_sim_frame(sim, &frame) == EvStatus_Ok) {
+    for (uintptr_t i = 0; i < frame.elevator_count; i++) {
+        const EvElevatorView* car = &frame.elevators[i];
+        draw_car(car->entity_id, car->position, car->door_state);
+    }
+}
+```
+
+The array pointers are valid only until the next call to `ev_sim_frame` on the same handle. Copy what you need, and do not free them.
 
 ### Sentinel encoding for optional values
 
