@@ -189,16 +189,13 @@ fn inter_floor_uses_predictive_not_return_to_lobby() {
 #[test]
 fn missing_detector_falls_back_to_predictive() {
     let mut sim = sim_with_idle_cars(2);
-    // Forcibly remove the detector. The strategy should still
-    // produce no-panic output (PredictiveParking reads the arrival
-    // log and returns empty when the log is empty).
     sim.world_mut().remove_resource::<TrafficDetector>();
     let mut strat = AdaptiveParking::new();
     let moves = run_reposition(&sim, &mut strat);
-    // No arrivals logged → PredictiveParking is a no-op. We don't
-    // care about specific decisions, only that the missing-detector
-    // path doesn't panic or crash.
-    assert!(moves.is_empty() || moves.iter().all(|(_, _)| true));
+    assert!(
+        moves.is_empty(),
+        "predictive parking must not move a car while the arrival log is empty; moves={moves:?}"
+    );
 }
 
 // ── BuiltinReposition round-trip ────────────────────────────────────

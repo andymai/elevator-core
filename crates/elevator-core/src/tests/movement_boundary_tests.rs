@@ -114,17 +114,12 @@ fn tick_movement_sign_flip_negative_clamps_to_zero() {
 
 // ── tick_movement accelerate transition ─────────────────────────────
 
-/// Kills `replace > with >= in tick_movement` on the `v.abs() > max_speed`
-/// cap.
-///
 /// When `v.abs()` is strictly below `max_speed`, the cap must *not* fire.
-/// A mutant that flips this to `>=` would only diverge if `v.abs() ==
-/// max_speed` exactly — but at that boundary both branches produce
-/// `sign * max_speed`, which equals `v` itself. Equivalent mutant.
+/// Kills a mutant that drops the `else` arm or returns `sign * max_speed`
+/// unconditionally.
 ///
-/// Non-equivalent angle: assert that `v` passes through unchanged when
-/// it's strictly below `max_speed`. Kills a mutant that drops the `else`
-/// arm or returns `sign * max_speed` unconditionally.
+/// `replace > with >=` on `v.abs() > max_speed` is an equivalent mutant: at
+/// `v.abs() == max_speed` both branches give `sign * max_speed`.
 #[test]
 fn tick_movement_accelerate_does_not_cap_below_max_speed() {
     // vel 1, accel 1, dt 0.5, max 3, distant target. New vel = 1 + 1·0.5
@@ -168,15 +163,10 @@ fn tick_movement_opposing_velocity_decelerates() {
 
 // ── tick_movement already-arrived guard ─────────────────────────────
 
-/// Kills `replace < with <= in tick_movement` on the `displacement.abs()
-/// < EPSILON` half of the already-arrived guard. Shows the guard does
-/// **not** fire when displacement is non-zero (even if velocity is at
-/// EPSILON exactly), so mutants flipping the displacement check from
-/// `<` to `<=` would still need a separate displacement-equals-EPSILON
-/// case to diverge — and at exactly EPSILON the guard's velocity half
-/// (also `<`, not `<=`) keeps the mutant equivalent. The behavioural
-/// signal is "we did integrate, not short-circuit": post-tick position
-/// is no longer the start position when displacement is meaningful.
+/// The already-arrived guard must not fire while there is a displacement
+/// left: the position must move on this tick. `replace < with <=` on
+/// `displacement.abs() < EPSILON` differs only at exactly EPSILON, which this
+/// test does not cover.
 #[test]
 fn tick_movement_does_not_short_circuit_with_pending_displacement() {
     // displacement = 1.0 (well above EPSILON), velocity = 0.

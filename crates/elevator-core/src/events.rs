@@ -672,6 +672,16 @@ pub enum Event {
         /// [`DispatchStrategy::restore_config`](crate::dispatch::DispatchStrategy::restore_config).
         reason: String,
     },
+    /// A snapshot restore created the reposition strategy for a group,
+    /// but the saved settings (parking window, home stop) were not
+    /// valid. The strategy runs with its default settings.
+    RepositionConfigNotRestored {
+        /// The group whose reposition strategy runs with defaults.
+        group: GroupId,
+        /// The error from
+        /// [`RepositionStrategy::restore_config`](crate::dispatch::RepositionStrategy::restore_config).
+        reason: String,
+    },
     /// A stop was removed while resident riders were present.
     /// The game must relocate or despawn these riders.
     ResidentsAtRemovedStop {
@@ -797,6 +807,8 @@ pub enum EventKind {
     RepositionStrategyNotRestored,
     /// See [`Event::DispatchConfigNotRestored`].
     DispatchConfigNotRestored,
+    /// See [`Event::RepositionConfigNotRestored`].
+    RepositionConfigNotRestored,
     /// See [`Event::ResidentsAtRemovedStop`].
     ResidentsAtRemovedStop,
 }
@@ -865,6 +877,7 @@ impl Event {
             Self::SnapshotDanglingReference { .. } => EventKind::SnapshotDanglingReference,
             Self::RepositionStrategyNotRestored { .. } => EventKind::RepositionStrategyNotRestored,
             Self::DispatchConfigNotRestored { .. } => EventKind::DispatchConfigNotRestored,
+            Self::RepositionConfigNotRestored { .. } => EventKind::RepositionConfigNotRestored,
             Self::ResidentsAtRemovedStop { .. } => EventKind::ResidentsAtRemovedStop,
         }
     }
@@ -1003,9 +1016,9 @@ impl Event {
             } => *rider == id || *elevator == id || *at_stop == id,
             Self::SnapshotDanglingReference { stale_id, .. } => *stale_id == id,
             // GroupId-only payloads have no EntityId to match on.
-            Self::RepositionStrategyNotRestored { .. } | Self::DispatchConfigNotRestored { .. } => {
-                false
-            }
+            Self::RepositionStrategyNotRestored { .. }
+            | Self::DispatchConfigNotRestored { .. }
+            | Self::RepositionConfigNotRestored { .. } => false,
             Self::ResidentsAtRemovedStop {
                 stop, residents, ..
             } => *stop == id || residents.contains(&id),
@@ -1182,7 +1195,8 @@ impl Event {
             Self::RiderSkipped { .. } => EventCategory::Rider,
             Self::SnapshotDanglingReference { .. }
             | Self::RepositionStrategyNotRestored { .. }
-            | Self::DispatchConfigNotRestored { .. } => EventCategory::Observability,
+            | Self::DispatchConfigNotRestored { .. }
+            | Self::RepositionConfigNotRestored { .. } => EventCategory::Observability,
             Self::ResidentsAtRemovedStop { .. } => EventCategory::Topology,
         }
     }

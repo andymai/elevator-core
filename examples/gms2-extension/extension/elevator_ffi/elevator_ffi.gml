@@ -173,7 +173,7 @@ function ev_drain_log_messages_into_array(_handle) {
 // ── EvEvent decoder ─────────────────────────────────────────────────
 //
 // Layout (88 bytes, ABI v5+) consumed via EV_EVENT_*_OFFSET macros from
-// elevator_ffi_layout.gml. EvEventKind is a u8 discriminator (49 kinds);
+// elevator_ffi_layout.gml. EvEventKind is a u8 discriminator (50 kinds);
 // see the cbindgen header for the numeric mapping. Direction is i8.
 
 /// Decode a single EvEvent out of `_buf` at `_offset`.

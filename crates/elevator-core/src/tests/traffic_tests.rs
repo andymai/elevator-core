@@ -633,13 +633,13 @@ fn with_rng_mid_simulation_keeps_anchor() {
         "after generate(1000), next_arrival should be in the future"
     );
 
-    // Swap RNG mid-simulation. The new anchor must be >= anchor_before
+    // Swap RNG mid-simulation. The new anchor must be > anchor_before
     // (sampled forward from current), not < 1000 (which would burst).
     let source = source.with_rng(rand::rngs::StdRng::seed_from_u64(2));
     let anchor_after = source.next_arrival_tick();
     assert!(
-        anchor_after >= anchor_before,
-        "mid-sim with_rng must not rewind the anchor: before={anchor_before}, after={anchor_after}"
+        anchor_after > anchor_before,
+        "mid-sim with_rng must move the anchor forward: before={anchor_before}, after={anchor_after}"
     );
 }
 

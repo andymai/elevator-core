@@ -33,6 +33,8 @@ export class TrafficDriver {
   #state: bigint;
   #accumulator = 0; // fractional riders accumulated from rate * elapsed
   #phases: Phase[] = [];
+  /** End of each phase, in seconds from the start of the cycle. */
+  #phaseEndsSec: number[] = [];
   #totalDurationSec = 0;
   #maxRidersPerMin = 0;
   #elapsedInCycleSec = 0;
@@ -52,9 +54,12 @@ export class TrafficDriver {
    */
   setPhases(phases: Phase[]): void {
     this.#phases = phases;
-    this.#totalDurationSec = phases.reduce((acc, p) => acc + p.durationSec, 0);
+    this.#phaseEndsSec = [];
+    this.#totalDurationSec = 0;
     let maxRate = 0;
     for (const p of phases) {
+      this.#totalDurationSec += p.durationSec;
+      this.#phaseEndsSec.push(this.#totalDurationSec);
       if (p.ridersPerMin > maxRate) maxRate = p.ridersPerMin;
     }
     this.#maxRidersPerMin = maxRate;
@@ -78,9 +83,9 @@ export class TrafficDriver {
   }
 
   /**
-   * Advance the spawn schedule by `elapsedSeconds` and return any rider
-   * specs whose accumulated time has come due. Caller is responsible for
-   * dispatching the specs to one or more sims.
+   * Advance the spawn schedule by `elapsedSeconds` of simulated time and
+   * return any rider specs whose accumulated time has come due. Caller is
+   * responsible for dispatching the specs to one or more sims.
    */
   drainSpawns(snapshot: Snapshot, elapsedSeconds: number): RiderSpec[] {
     if (this.#phases.length === 0) return [];
@@ -91,21 +96,26 @@ export class TrafficDriver {
     // snapshot with &lt;2 addressable stops produces no specs at all.
     const addressable = snapshot.stops.filter((s) => s.stop_id !== 0xffffffff);
     if (addressable.length < 2) return [];
-    // Defensive safety net: even if a caller forgets to clamp wall-clock
-    // before passing sim-time in, cap a single drain to ~1 sim-second of
-    // spawns so a tab-hidden restore can't dump an entire minute of
-    // traffic into one frame. Callers are expected to apply a tighter
-    // wall-clock clamp (the playground uses 4 frames at 60 Hz) before
-    // scaling by the sim-speed multiplier.
-    const dt = Math.min(Math.max(0, elapsedSeconds), 1);
-    const phase = this.#phases[this.currentPhaseIndex()];
-    if (!phase) return [];
-    this.#accumulator += ((phase.ridersPerMin * this.#intensity) / 60) * dt;
-    this.#elapsedInCycleSec = (this.#elapsedInCycleSec + dt) % (this.#totalDurationSec || 1);
+    if (this.#totalDurationSec <= 0) return [];
     const out: RiderSpec[] = [];
-    while (this.#accumulator >= 1.0) {
-      this.#accumulator -= 1.0;
-      out.push(this.#nextSpec(addressable, phase));
+    let left = Math.max(0, elapsedSeconds);
+    // One step can span more than one phase.
+    while (left > 0) {
+      const index = this.currentPhaseIndex();
+      const phase = this.#phases[index];
+      const end = this.#phaseEndsSec[index];
+      if (!phase || end === undefined) break;
+      const untilEnd = end - this.#elapsedInCycleSec;
+      const dt = Math.min(left, untilEnd);
+      this.#accumulator += ((phase.ridersPerMin * this.#intensity) / 60) * dt;
+      while (this.#accumulator >= 1.0) {
+        this.#accumulator -= 1.0;
+        out.push(this.#nextSpec(addressable, phase));
+      }
+      // Land exactly on the end, so that rounding cannot repeat a phase.
+      this.#elapsedInCycleSec = left < untilEnd ? this.#elapsedInCycleSec + dt : end;
+      if (this.#elapsedInCycleSec >= this.#totalDurationSec) this.#elapsedInCycleSec = 0;
+      left -= dt;
     }
     return out;
   }
@@ -117,12 +127,8 @@ export class TrafficDriver {
    */
   currentPhaseIndex(): number {
     if (this.#phases.length === 0) return 0;
-    let t = this.#elapsedInCycleSec;
-    for (const [i, p] of this.#phases.entries()) {
-      t -= p.durationSec;
-      if (t < 0) return i;
-    }
-    return this.#phases.length - 1;
+    const index = this.#phaseEndsSec.findIndex((end) => this.#elapsedInCycleSec < end);
+    return index < 0 ? this.#phases.length - 1 : index;
   }
 
   currentPhaseLabel(): string {

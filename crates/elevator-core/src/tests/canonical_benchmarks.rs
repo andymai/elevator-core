@@ -138,7 +138,7 @@ fn full_load_cycle_delivers_all_in_bounded_trips() {
 
 // ── Burst-then-silence ──────────────────────────────────────────────
 
-/// 15 riders in a 10-tick burst, then 5 000 ticks of silence, then 1
+/// 15 riders in a 15-tick burst, then 5 000 ticks of silence, then 1
 /// latecomer. Exercises idle→dispatch transitions, reposition kick-
 /// in, and the rolling-window arrival-log computation crossing an
 /// empty region.

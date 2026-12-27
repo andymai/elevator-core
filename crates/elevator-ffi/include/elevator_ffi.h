@@ -327,6 +327,11 @@
 #define RESIDENTS_AT_REMOVED_STOP 49
 
 /**
+ * `Event::RepositionConfigNotRestored`. Fields: `group`, `tick`.
+ */
+#define REPOSITION_CONFIG_NOT_RESTORED 50
+
+/**
  * Reserved sentinel for variants the FFI does not yet mirror.
  * Consumers should ignore events with this kind to stay
  * forward-compatible.
@@ -846,7 +851,8 @@ typedef struct EvEvent {
     /**
      * Group id payload (for `LineAdded`, `LineRemoved`, `LineReassigned`,
      * `StopAdded`, `ElevatorAdded`, `ElevatorRemoved`,
-     * `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`).
+     * `RepositionStrategyNotRestored`, `DispatchConfigNotRestored`,
+     * `RepositionConfigNotRestored`).
      * `0` for kinds that don't carry a group.
      */
     uint32_t group;
@@ -1528,7 +1534,7 @@ enum EvStatus ev_sim_hall_calls_snapshot(struct EvSim *handle,
  * `ev_sim_step` each tick to catch new events.
  *
  * As of ABI v4 the FFI surfaces every public core `Event` variant —
- * 49 kinds in total. The per-kind field map (which `EvEvent` slots
+ * 50 kinds in total. The per-kind field map (which `EvEvent` slots
  * carry meaningful data) lives on each constant in the
  * [`ev_event_kind`] module. Variants the FFI hasn't enumerated yet
  * surface as [`UNKNOWN`](ev_event_kind::UNKNOWN) so consumers stay
@@ -2014,8 +2020,8 @@ enum EvStatus ev_sim_set_rider_route_shortest(struct EvSim *handle,
                                               uint64_t to_stop_entity_id);
 
 /**
- * Give a `Resident` rider a single-leg route via `group_id`,
- * transitioning them back to `Waiting`. The route's first leg origin
+ * Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
+ * A `Resident` rider goes back to `Waiting`. The route's first leg origin
  * must match the rider's current stop.
  *
  * # Safety
@@ -2029,9 +2035,9 @@ enum EvStatus ev_sim_reroute_rider_direct(struct EvSim *handle,
                                           uint32_t group_id);
 
 /**
- * Give a `Resident` rider a multi-leg route to `to_stop` built from
- * `shortest_route(rider's current_stop → to_stop)`, transitioning them
- * back to `Waiting`.
+ * Give a `Waiting` or `Resident` rider a multi-leg route to `to_stop` built
+ * from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
+ * goes back to `Waiting`.
  *
  * Returns `EvStatus_NotFound` if the rider has no current stop or
  * no route exists.
