@@ -20,6 +20,7 @@
 #      core type is renamed without sweeping the docs.
 #  10. README.md has no relative links. crates.io shows the README of
 #      elevator-core and resolves them below crates/elevator-core.
+#  11. The Rust version in the docs is the `rust-version` in Cargo.toml
 #
 # Usage:
 #   scripts/lint-docs.sh          # run all checks
@@ -288,6 +289,15 @@ echo "checking README links..."
 while IFS=: read -r line link; do
     err "README.md:$line: relative link, crates.io cannot resolve it: $link"
 done < <(grep -noP '(\]\(|^\[[^]]+\]:\s*)(?!https?://|#)\K[^)\s]+' "$REPO_ROOT/README.md" || true)
+
+# ── 11. Rust version ─────────────────────────────────────────────
+echo "checking the documented Rust version..."
+msrv="$(grep -oP '^rust-version = "\K[^"]+' "$REPO_ROOT/Cargo.toml")"
+for f in docs/src/introduction.md examples/godot-demo/README.md examples/unity-demo/README.md; do
+    if ! grep -qP "(MSRV|Rust toolchain).*\b${msrv//./\\.}\b" "$REPO_ROOT/$f"; then
+        err "$f: does not name Rust $msrv, the rust-version in Cargo.toml"
+    fi
+done
 
 # ── Summary ──────────────────────────────────────────────────────
 echo ""

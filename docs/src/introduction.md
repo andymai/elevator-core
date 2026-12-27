@@ -74,7 +74,7 @@ Given the same initial config and the same sequence of API calls, the simulation
 
 ## Stability and MSRV
 
-- **MSRV:** Rust 1.88 (uses let-chains, stabilised in 1.88; a CI job pinned to the exact MSRV keeps this honest).
+- **MSRV:** Rust 1.90. A CI job builds `elevator-core` with this exact version.
 - **Versioning:** Semver. Breaking changes bump the major version. Adding variants to `#[non_exhaustive]` enums (events, errors) is *not* breaking.
 - **Release cadence:** managed via release-please; per-crate changelogs live under [`crates/*/CHANGELOG.md`](https://github.com/andymai/elevator-core/tree/main/crates).
 - **Per-item classification:** see [Stability and Versioning](stability.md).

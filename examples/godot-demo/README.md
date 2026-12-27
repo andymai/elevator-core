@@ -4,7 +4,7 @@ A 2D elevator simulation demo using the `elevator-core` library via a GDExtensio
 
 ## Prerequisites
 
-- **Rust toolchain** (stable, 1.88+)
+- **Rust toolchain** (stable, 1.90+)
 - **Godot 4.3+** (standard build, not .NET)
 
 ## Build
