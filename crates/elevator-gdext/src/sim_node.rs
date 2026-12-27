@@ -141,7 +141,7 @@ impl INode for ElevatorSim {
 
         // Auto-spawn riders.
         if self.auto_spawn && steps > 0 {
-            Self::maybe_spawn_rider(
+            let valid_weights = Self::maybe_spawn_rider(
                 sim,
                 &mut self.ticks_until_spawn,
                 self.spawn_interval_ticks.max(1) as u32,
@@ -149,6 +149,13 @@ impl INode for ElevatorSim {
                 self.weight_max,
                 steps,
             );
+            if !valid_weights {
+                godot_error!(
+                    "ElevatorSim: no rider spawned, because weight_min ({}) and weight_max ({}) are not a valid range",
+                    self.weight_min,
+                    self.weight_max
+                );
+            }
         }
 
         // Step the simulation.
@@ -932,6 +939,14 @@ impl ElevatorSim {
     }
 }
 
+/// A weight from `min` to `max`, with both ends included.
+///
+/// Returns `None` if the range is not valid: an end is negative or not
+/// finite, or `min` is larger than `max`.
+fn random_weight(rng: &mut impl rand::RngExt, min: f64, max: f64) -> Option<f64> {
+    (0.0 <= min && min <= max && max.is_finite()).then(|| rng.random_range(min..=max))
+}
+
 /// Ticks until the next spawn. The delay is at least one tick.
 fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
     (f64::from(mean_interval) * jitter).round().max(1.0) as u32
@@ -939,6 +954,8 @@ fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
 
 impl ElevatorSim {
     /// Poisson-style spawn timer matching the Bevy `passenger_ai.rs` logic.
+    ///
+    /// Returns `false` if a rider was due, but the weight range is not valid.
     fn maybe_spawn_rider(
         sim: &mut Simulation,
         ticks_until_spawn: &mut u32,
@@ -946,15 +963,16 @@ impl ElevatorSim {
         weight_min: f64,
         weight_max: f64,
         steps: u32,
-    ) {
+    ) -> bool {
         use rand::RngExt;
 
         let stop_ids: Vec<_> = sim.world().stop_ids();
         if stop_ids.len() < 2 {
-            return;
+            return true;
         }
         let mut rng = rand::rng();
         let mut remaining = steps;
+        let mut valid_weights = true;
 
         loop {
             if *ticks_until_spawn <= remaining {
@@ -965,14 +983,17 @@ impl ElevatorSim {
                 while dest_idx == origin_idx {
                     dest_idx = rng.random_range(0..stop_ids.len());
                 }
-                let weight = rng.random_range(weight_min..weight_max);
-                let _ = sim.spawn_rider(stop_ids[origin_idx], stop_ids[dest_idx], weight);
+                if let Some(weight) = random_weight(&mut rng, weight_min, weight_max) {
+                    let _ = sim.spawn_rider(stop_ids[origin_idx], stop_ids[dest_idx], weight);
+                } else {
+                    valid_weights = false;
+                }
 
                 let jitter = rng.random_range(0.5f64..1.5);
                 *ticks_until_spawn = spawn_delay_ticks(mean_interval, jitter);
             } else {
                 *ticks_until_spawn -= remaining;
-                break;
+                return valid_weights;
             }
         }
     }
@@ -990,5 +1011,38 @@ mod tests {
         let mut ticks_until_spawn = 1;
         ElevatorSim::maybe_spawn_rider(&mut sim, &mut ticks_until_spawn, 1, 50.0, 100.0, 100);
         assert_eq!(sim.world().iter_riders().count(), 100);
+    }
+
+    #[test]
+    fn an_equal_weight_range_spawns_riders_of_that_weight() {
+        let mut sim = SimulationBuilder::demo().build().unwrap();
+        assert!(ElevatorSim::maybe_spawn_rider(
+            &mut sim, &mut 1, 1, 75.0, 75.0, 10
+        ));
+        let weights: Vec<_> = sim
+            .world()
+            .iter_riders()
+            .map(|(_, rider)| rider.weight().value())
+            .collect();
+        assert_eq!(weights, [75.0; 10]);
+    }
+
+    #[test]
+    fn a_weight_range_that_is_not_valid_spawns_no_rider() {
+        let ranges = [
+            (-10.0, -5.0),
+            (-10.0, 5.0),
+            (100.0, 50.0),
+            (f64::NAN, 100.0),
+            (50.0, f64::NAN),
+            (50.0, f64::INFINITY),
+        ];
+        for (min, max) in ranges {
+            let mut sim = SimulationBuilder::demo().build().unwrap();
+            assert!(!ElevatorSim::maybe_spawn_rider(
+                &mut sim, &mut 1, 1, min, max, 10
+            ));
+            assert_eq!(sim.world().iter_riders().count(), 0, "{min}..={max}");
+        }
     }
 }

@@ -19,6 +19,14 @@ pub struct PassengerSpawnTimer {
     pub weight_max: f64,
 }
 
+/// A weight from `min` to `max`, with both ends included.
+///
+/// Returns `None` if the range is not valid: an end is negative or not
+/// finite, or `min` is larger than `max`.
+fn random_weight(rng: &mut impl RngExt, min: f64, max: f64) -> Option<f64> {
+    (0.0 <= min && min <= max && max.is_finite()).then(|| rng.random_range(min..=max))
+}
+
 /// Ticks until the next spawn. The delay is at least one tick.
 fn spawn_delay_ticks(mean_interval: u32, jitter: f64) -> u32 {
     (f64::from(mean_interval) * jitter).round().max(1.0) as u32
@@ -56,9 +64,14 @@ fn spawn_due_riders(sim: &mut Simulation, timer: &mut PassengerSpawnTimer, mut t
 
         let origin = stop_ids[origin_idx];
         let destination = stop_ids[dest_idx];
-        let weight = rng.random_range(timer.weight_min..timer.weight_max);
-
-        let _ = sim.spawn_rider(origin, destination, weight);
+        if let Some(weight) = random_weight(&mut rng, timer.weight_min, timer.weight_max) {
+            let _ = sim.spawn_rider(origin, destination, weight);
+        } else {
+            error!(
+                "no rider spawned, because weight_min ({}) and weight_max ({}) are not a valid range",
+                timer.weight_min, timer.weight_max
+            );
+        }
 
         let jitter = rng.random_range(0.5f64..1.5);
         timer.ticks_until_spawn = spawn_delay_ticks(timer.mean_interval, jitter);
@@ -102,6 +115,53 @@ mod tests {
         spawn_due_riders(&mut sim, &mut timer, 10);
 
         assert_eq!(sim.world().iter_riders().count(), 10);
+    }
+
+    #[test]
+    fn an_equal_weight_range_spawns_riders_of_that_weight() {
+        let mut sim = SimulationBuilder::demo().build().unwrap();
+        let mut timer = PassengerSpawnTimer {
+            weight_min: 75.0,
+            weight_max: 75.0,
+            ..timer(1, 1)
+        };
+
+        spawn_due_riders(&mut sim, &mut timer, 10);
+
+        let weights: Vec<_> = sim
+            .world()
+            .iter_riders()
+            .map(|(_, rider)| rider.weight().value())
+            .collect();
+        assert_eq!(weights, [75.0; 10]);
+    }
+
+    #[test]
+    fn a_weight_range_that_is_not_valid_spawns_no_rider() {
+        let ranges = [
+            (-10.0, -5.0),
+            (-10.0, 5.0),
+            (100.0, 50.0),
+            (f64::NAN, 100.0),
+            (50.0, f64::NAN),
+            (50.0, f64::INFINITY),
+        ];
+        for (weight_min, weight_max) in ranges {
+            let mut sim = SimulationBuilder::demo().build().unwrap();
+            let mut timer = PassengerSpawnTimer {
+                weight_min,
+                weight_max,
+                ..timer(1, 1)
+            };
+
+            spawn_due_riders(&mut sim, &mut timer, 10);
+
+            assert_eq!(
+                sim.world().iter_riders().count(),
+                0,
+                "{weight_min}..={weight_max}"
+            );
+        }
     }
 
     #[test]
