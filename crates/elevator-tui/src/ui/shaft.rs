@@ -260,7 +260,9 @@ fn render_index_mode<'a>(
     let take = stops.len().min(max_rows.saturating_sub(1).max(1));
     let mut lines = Vec::with_capacity(take + 1);
     for (eid, stop) in stops.iter().take(take) {
-        lines.push(stop_row(*eid, stop, ctx));
+        lines.push(stop_row(*eid, stop, ctx, |car| {
+            ctx.nearest_stop_by_car.get(&car.id) == Some(eid)
+        }));
     }
     if stops.len() > take {
         lines.push(Line::from(Span::styled(
@@ -289,10 +291,13 @@ fn render_distance_mode<'a>(
     let min_pos = stops.last().map_or(0.0, |(_, stop)| stop.position());
     let span = (max_pos - min_pos).max(1e-9);
     let rows = height as usize;
+    let nearest_row = |position: f64| {
+        let fraction = (max_pos - position) / span;
+        ((fraction * (rows as f64 - 1.0)).round() as usize).min(rows - 1)
+    };
     let mut grid: Vec<Option<(EntityId, &Stop)>> = vec![None; rows];
     for (eid, stop) in stops {
-        let fraction = (max_pos - stop.position()) / span;
-        let row = ((fraction * (rows as f64 - 1.0)).round() as usize).min(rows - 1);
+        let row = nearest_row(stop.position());
         if grid[row].is_none() {
             grid[row] = Some((*eid, *stop));
         }
@@ -300,7 +305,7 @@ fn render_distance_mode<'a>(
     grid.into_iter()
         .enumerate()
         .map(|(row, slot)| match slot {
-            Some((eid, stop)) => stop_row(eid, stop, ctx),
+            Some((eid, stop)) => stop_row(eid, stop, ctx, |car| nearest_row(car.position) == row),
             None => spacer_row(row, rows, max_pos, min_pos, ctx),
         })
         .collect()
@@ -508,8 +513,13 @@ pub(super) fn cyclic_column(position: f64, circumference: f64, strip_cols: usize
 }
 
 /// Render one stop row: `↑Lobby   0.0 (3) │ ▲  ·  ▼` with the hall-call
-/// glyphs colored by demand.
-fn stop_row<'a>(stop_id: EntityId, stop: &'a Stop, ctx: &RenderCtx<'a>) -> Line<'a> {
+/// glyphs colored by demand. `is_here` tells which cars this row shows.
+fn stop_row<'a>(
+    stop_id: EntityId,
+    stop: &'a Stop,
+    ctx: &RenderCtx<'a>,
+    is_here: impl Fn(&CarView<'a>) -> bool,
+) -> Line<'a> {
     let (up_call, down_call) = ctx
         .hall_calls
         .get(&stop_id)
@@ -554,9 +564,8 @@ fn stop_row<'a>(stop_id: EntityId, stop: &'a Stop, ctx: &RenderCtx<'a>) -> Line<
         Style::default().fg(palette::DIM_STRONG),
     ));
     for car in ctx.cars {
-        let here = ctx.nearest_stop_by_car.get(&car.id) == Some(&stop_id);
         let flashing = (ctx.flashing)(car.id);
-        spans.push(car_glyph_for_stop(car, here, ctx.focused, flashing));
+        spans.push(car_glyph_for_stop(car, is_here(car), ctx.focused, flashing));
         spans.push(Span::raw(" "));
     }
     Line::from(spans)

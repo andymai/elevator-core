@@ -191,3 +191,22 @@ fn frame_with_committed_filter_and_scroll() {
     let frame = render(&sim, &state, 100, 30);
     insta::assert_snapshot!("filter_and_scroll", frame);
 }
+
+#[test]
+fn distance_mode_draws_each_car_once() {
+    let mut state = AppState::new(1.0).without_welcome();
+    state.shaft_mode = ShaftMode::Distance;
+    for steps in [0, 60, 120, 180, 240] {
+        let sim = demo_sim(steps);
+        let frame = render(&sim, &state, 100, 30);
+        let car_column = usize::from(ui::shaft::TEXT_PREFIX_CELLS) + 1;
+        let glyphs: Vec<char> = frame
+            .lines()
+            .skip(2)
+            .take(26)
+            .filter_map(|line| line.chars().nth(car_column))
+            .filter(|&c| c != '·')
+            .collect();
+        assert_eq!(glyphs.len(), 1, "after {steps} ticks: {glyphs:?}\n{frame}");
+    }
+}
