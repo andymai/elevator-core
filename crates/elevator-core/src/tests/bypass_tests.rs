@@ -108,15 +108,15 @@ fn nearest_car_downward_bypass_skips_pickup_above_threshold() {
     );
 }
 
-#[test]
-fn bypass_below_threshold_still_picks_up() {
+/// Whether a car at 50 % load takes a pickup on its way up, with `pct` as
+/// its up-bypass threshold.
+fn half_loaded_car_takes_the_pickup(pct: f64) -> bool {
     let (mut world, stops) = test_world();
     let elev = spawn_elevator(&mut world, 0.0);
     {
         let car = world.elevator_mut(elev).unwrap();
-        // Loaded only 50 %, threshold at 80 %: pickup allowed.
         car.current_load = Weight::from(car.weight_capacity.value() * 0.5);
-        car.set_bypass_load_up_pct(Some(0.80));
+        car.set_bypass_load_up_pct(Some(pct));
         car.phase = ElevatorPhase::MovingToStop(stops[3]);
     }
     let aboard = world.spawn();
@@ -144,11 +144,26 @@ fn bypass_below_threshold_still_picks_up() {
     let decisions = decide_all(&mut etd, &[(elev, 0.0)], &group, &manifest, &mut world);
     // On-the-way pickup is closer, so under a normal ETD rank the car
     // should visit it before continuing to the aboard destination.
-    assert_eq!(
-        decisions[0].1,
-        DispatchDecision::GoToStop(stops[1]),
+    decisions[0].1 == DispatchDecision::GoToStop(stops[1])
+}
+
+#[test]
+fn bypass_below_threshold_still_picks_up() {
+    assert!(
+        half_loaded_car_takes_the_pickup(0.80),
         "below-threshold car must still honor on-the-way pickups"
     );
+}
+
+#[test]
+fn bypass_ignores_a_threshold_outside_the_valid_range() {
+    assert!(!half_loaded_car_takes_the_pickup(0.40));
+    for pct in [0.0, -0.5, 1.5, f64::NAN, f64::INFINITY] {
+        assert!(
+            half_loaded_car_takes_the_pickup(pct),
+            "a threshold of {pct} must not stop the pickup"
+        );
+    }
 }
 
 /// Multi-car regression: per-car thresholds must be isolated. Car A

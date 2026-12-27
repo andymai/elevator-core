@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
+use crate::components::elevator::is_valid_bypass_pct;
 use crate::components::{
     Elevator, ElevatorPhase, Line, LineKind, Orientation, Position, Stop, Velocity,
 };
@@ -163,15 +164,14 @@ pub(super) fn validate_elevator_physics(
     Ok(())
 }
 
-/// `bypass_load_{up,down}_pct` must be a finite fraction in `(0.0, 1.0]`
-/// when set. `pct = 0.0` would bypass at an empty car (nonsense); `NaN`
-/// and infinities silently disable the bypass under the dispatch guard,
-/// which is a silent foot-gun. Reject at config time instead.
+/// `bypass_load_{up,down}_pct` must be a fraction in `(0.0, 1.0]` when set.
+/// Dispatch ignores any other value, so reject it here, where the author
+/// of the config can see the mistake.
 fn validate_bypass_pct(field: &'static str, pct: Option<f64>) -> Result<(), SimError> {
     let Some(pct) = pct else {
         return Ok(());
     };
-    if !pct.is_finite() || pct <= 0.0 || pct > 1.0 {
+    if !is_valid_bypass_pct(pct) {
         return Err(SimError::InvalidConfig {
             field,
             reason: format!("must be finite in (0.0, 1.0] when set, got {pct}"),

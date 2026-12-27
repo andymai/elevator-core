@@ -82,6 +82,7 @@ pub use scratch::PrepareScratch;
 use serde::{Deserialize, Serialize};
 
 use crate::components::Route;
+use crate::components::elevator::is_valid_bypass_pct;
 use crate::entity::EntityId;
 use crate::ids::GroupId;
 use crate::world::World;
@@ -307,7 +308,7 @@ fn bypass_in_current_direction(car: &crate::components::Elevator, ctx: &RankCont
     } else {
         car.bypass_load_down_pct()
     };
-    let Some(pct) = threshold else {
+    let Some(pct) = threshold.filter(|&pct| is_valid_bypass_pct(pct)) else {
         return false;
     };
     let capacity = car.weight_capacity().value();
