@@ -1,0 +1,33 @@
+crates/elevator-core/src/components/elevator.rs
+  s_65af14a122ffb6::t_45d6a000776244 249-253,361-363,369-371
+crates/elevator-core/src/dispatch/mod.rs
+  s_16e4c3aefa66e5::t_0c7f70bb220b33 85,311
+crates/elevator-core/src/sim/construction.rs
+  s_16e4c3aefa66e5::t_f1c98c0c90c7ea 17,167-169,174
+crates/elevator-core/src/tests/bypass_tests.rs
+  s_16e4c3aefa66e5::t_c0889994d4bbe5 111-113,119,147-153,158-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab7566d291ed298e9268102b43d256ed01739776",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_65af14a122ffb6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "124cf449-acf2-4bdf-b7d1-d323dba9376d",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
