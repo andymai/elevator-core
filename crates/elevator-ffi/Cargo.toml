@@ -2,7 +2,7 @@
 name = "elevator-ffi"
 version = "0.23.2"
 edition.workspace = true
-description = "C ABI for elevator-core (Unity / native interop)"
+description = "C ABI for elevator-core (Unity, .NET, GameMaker and other native hosts)"
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
