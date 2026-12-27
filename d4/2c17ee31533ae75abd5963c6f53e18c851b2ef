@@ -1,15 +1,22 @@
 crates/elevator-bevy/src/passenger_ai.rs
   s_b0482ed9d21681::t_ea4ff02c3953d0 22-29,67-74,120-166
+  s_b0482ed9d21681::t_c4f7fb9d5d248b 22-29,67-74,120-165
+  s_b0482ed9d21681::t_e42d567139222e 166
 crates/elevator-core/src/error.rs
   s_b0482ed9d21681::t_6e95244be1318b 73,176
+  s_b0482ed9d21681::t_3a3a32e6d93a65 73,176
 crates/elevator-core/src/sim/lifecycle.rs
   s_b0482ed9d21681::t_6416c0f0b7d37f 142-143,152-155,158,161,164
+  s_b0482ed9d21681::t_3a3a32e6d93a65 142-143,152-155,158,161,164
 crates/elevator-core/src/tests/error_tests.rs
   s_b0482ed9d21681::t_229978194c1ae7 307,311,313-323
+  s_b0482ed9d21681::t_3a3a32e6d93a65 307,311,313-323
 crates/elevator-gdext/src/sim_node.rs
   s_b0482ed9d21681::t_0112a8e224ade4 144,152-158,942-949,957-958,966,971,975,986-990,996,1015-1047
+  s_b0482ed9d21681::t_3a3a32e6d93a65 144,152-158,942-949,957-958,966,971,975,986-990,996,1015-1047
 docs/src/error-handling.md
   s_b0482ed9d21681::t_ef156c3d290a12 36
+  s_b0482ed9d21681::t_3a3a32e6d93a65 36
 ---
 {
   "schema_version": "authorship/3.0.0",
