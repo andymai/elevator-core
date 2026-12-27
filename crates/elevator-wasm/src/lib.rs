@@ -2753,8 +2753,12 @@ impl WasmSim {
     }
 
     /// Swap every group's dispatcher to a DCS instance with the given
-    /// deferred-commitment window. `window_ticks = 0` is equivalent to
-    /// no window (immediate sticky).
+    /// deferred-commitment window: a rider can get another car until the
+    /// assigned car is within `window_ticks` of the rider's stop. This is
+    /// the direct travel time at maximum speed, without doors,
+    /// acceleration or earlier stops. With `window_ticks = 0`, a rider can
+    /// get another car until the assigned car is at the stop. To fix each
+    /// assignment at once, use `setStrategy("destination")`.
     #[wasm_bindgen(js_name = setDcsWithCommitmentWindow)]
     pub fn set_dcs_with_commitment_window(&mut self, window_ticks: u64) {
         let group_ids: Vec<_> = self.inner.dispatchers().keys().copied().collect();
