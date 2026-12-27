@@ -77,9 +77,9 @@ export interface GradeInputs {
   readonly metrics: MetricsDto;
   /** Tick at which the controller's run terminated. */
   readonly endTick: number;
-  /** Total riders delivered (sum of arrived). */
+  /** Total riders delivered (sum of arrived). Always equal to `metrics.delivered`. */
   readonly delivered: number;
-  /** Total riders that abandoned the wait. */
+  /** Total riders that abandoned the wait. Always equal to `metrics.abandoned`. */
   readonly abandoned: number;
 }
 
