@@ -177,6 +177,13 @@ pub struct WorldSnapshot {
     /// matching pre-fix behaviour.
     #[serde(default)]
     pub dispatch_config: BTreeMap<GroupId, String>,
+    /// Per-group settings of the reposition strategies (parking window,
+    /// home stop), from
+    /// [`RepositionStrategy::snapshot_config`](crate::dispatch::RepositionStrategy::snapshot_config).
+    /// Absent in legacy snapshots, which restore to the defaults of
+    /// [`BuiltinReposition::instantiate`](crate::dispatch::BuiltinReposition::instantiate).
+    #[serde(default)]
+    pub reposition_config: BTreeMap<GroupId, String>,
 }
 
 /// Per-line snapshot info within a group.
@@ -446,7 +453,7 @@ impl WorldSnapshot {
         );
 
         Self::replay_dispatcher_tuning(&mut sim, &self.dispatch_config);
-        Self::restore_reposition_strategies(&mut sim, &self.groups);
+        Self::restore_reposition_strategies(&mut sim, &self.groups, &self.reposition_config);
 
         Self::emit_dangling_warnings(
             &self.entities,
@@ -572,15 +579,30 @@ impl WorldSnapshot {
         }
     }
 
-    /// Restore reposition strategies from group snapshots, emitting
+    /// Restore reposition strategies and their settings from group
+    /// snapshots, emitting
     /// [`Event::RepositionStrategyNotRestored`](crate::events::Event::RepositionStrategyNotRestored)
-    /// when an id can't be re-instantiated.
-    fn restore_reposition_strategies(sim: &mut crate::sim::Simulation, groups: &[GroupSnapshot]) {
+    /// when an id can't be re-instantiated and
+    /// [`Event::RepositionConfigNotRestored`](crate::events::Event::RepositionConfigNotRestored)
+    /// when the saved settings aren't valid.
+    fn restore_reposition_strategies(
+        sim: &mut crate::sim::Simulation,
+        groups: &[GroupSnapshot],
+        reposition_config: &BTreeMap<GroupId, String>,
+    ) {
         for gs in groups {
             let Some(ref repo_id) = gs.reposition else {
                 continue;
             };
-            if let Some(strategy) = repo_id.instantiate() {
+            if let Some(mut strategy) = repo_id.instantiate() {
+                if let Some(serialized) = reposition_config.get(&gs.id)
+                    && let Err(reason) = strategy.restore_config(serialized)
+                {
+                    sim.push_event(crate::events::Event::RepositionConfigNotRestored {
+                        group: gs.id,
+                        reason,
+                    });
+                }
                 sim.set_reposition(gs.id, strategy, repo_id.clone());
             } else {
                 sim.push_event(crate::events::Event::RepositionStrategyNotRestored {
@@ -1212,6 +1234,11 @@ impl crate::sim::Simulation {
                 .dispatchers()
                 .iter()
                 .filter_map(|(gid, d)| d.snapshot_config().map(|s| (*gid, s)))
+                .collect(),
+            reposition_config: self
+                .repositioners()
+                .iter()
+                .filter_map(|(gid, r)| r.snapshot_config().map(|s| (*gid, s)))
                 .collect(),
         }
     }

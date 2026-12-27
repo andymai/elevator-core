@@ -1,19 +1,18 @@
 //! Boundary-mutation coverage for `EtdDispatch::compute_cost` (#659) —
 //! the highest-concentration mutation hotspot in `mutants.out` (~39
-//! survivors clustered around the comparators and arithmetic in lines
-//! 269-363 of `dispatch/etd.rs`).
+//! survivors clustered around its comparators and arithmetic).
 //!
 //! Each test isolates one boundary so a surviving mutation says
 //! exactly which comparator/constant flipped:
 //!
-//! - speed-zero `>` 0.0 returns INFINITY guard (lines 281, 325)
-//! - intervening-stops band `> lo + 1e-9 && < hi - 1e-9` (line 313)
-//! - detour `(detour - direct).max(0.0)` non-negativity clamp (line 324)
-//! - direction bonus `moving_up = ctp > elev_pos` (line 337)
-//! - direction bonus moving-up `target > elev && target <= ctp` (line 339)
-//! - direction bonus moving-down `target < elev && target >= ctp` (line 341)
+//! - speed-zero `>` 0.0 returns INFINITY guard
+//! - intervening-stops band `> lo + 1e-9 && < hi - 1e-9`
+//! - detour of a rider aboard, `detour - direct`
+//! - direction bonus `moving_up = ctp > elev_pos`
+//! - direction bonus moving-up `target > elev && target <= ctp`
+//! - direction bonus moving-down `target < elev && target >= ctp`
 //! - direction bonus magnitude constants `0.5` (moving) / `0.3` (idle)
-//! - final `raw.max(0.0)` clamp guarding non-negative cost (line 362)
+//! - final `raw.max(0.0)` clamp guarding non-negative cost
 //! - rank-side `wait_squared_weight > 0.0` / `age_linear_weight > 0.0`
 //!
 //! The tests here are pure f64-in/f64-out wherever possible so a
@@ -107,7 +106,7 @@ fn group(stops: &[EntityId], elevators: Vec<EntityId>) -> ElevatorGroup {
     )
 }
 
-// ===== Speed=0 INFINITY guard (line 281) =====
+// ===== Speed=0 INFINITY guard =====
 //
 // `let travel_time = if car.max_speed.value() > 0.0 { ... } else { return INFINITY; }`.
 // The boundary mutation `> 0.0` → `>= 0.0` would let speed=0 pass
@@ -147,7 +146,7 @@ fn compute_cost_speed_just_above_zero_is_finite() {
 #[test]
 fn compute_cost_missing_elevator_returns_infinity() {
     // The `let Some(car) = world.elevator(elev_eid) else { return INFINITY }`
-    // guard at line 276 — pins the early-return so a mutation that
+    // guard — pins the early-return so a mutation that
     // skipped it would touch uninitialized state.
     let world = World::new();
     let etd = EtdDispatch::new();
@@ -157,7 +156,7 @@ fn compute_cost_missing_elevator_returns_infinity() {
 
 // ===== Distance is absolute value =====
 //
-// `let distance = (elev_pos - target_pos).abs()` (line 280) — pins the
+// `let distance = (elev_pos - target_pos).abs()` — pins the
 // abs vs signed-difference mutation. With speed=1.0 and zero direction
 // bonus (we use a non-idle car later), travel_time = distance.
 
@@ -180,6 +179,41 @@ fn compute_cost_distance_is_symmetric_in_position_order() {
         "distance is |elev - target|, not signed; up={up}, down={down}"
     );
     let _ = stops;
+}
+
+// ===== Intervening-stops band =====
+
+#[test]
+fn compute_cost_counts_only_the_stops_between_the_car_and_the_target() {
+    let (mut world, stops) = world_with_stops(&[0.0, 4.0, 8.0, 12.0]);
+    let elev = idle_elevator(&mut world, 4.0, 1.0);
+    let car = world.elevator_mut(elev).unwrap();
+    car.phase = ElevatorPhase::Stopped;
+    car.door_open_ticks = 60;
+
+    let mut etd = EtdDispatch::new();
+    etd.door_weight = 1.0;
+    let g = group(&stops, vec![elev]);
+    let mut cost_with = |pending: &[EntityId]| {
+        let mut m = DispatchManifest::default();
+        for &stop in pending {
+            m.waiting_at_stop
+                .extend(manifest_with_aging_demand(&mut world, stop, 0).waiting_at_stop);
+        }
+        etd.pre_dispatch(&g, &m, &mut world);
+        etd.compute_cost(elev, 4.0, 12.0, &world)
+    };
+    let clear = cost_with(&[]);
+    let edges = cost_with(&[stops[1], stops[3]]);
+    let between = cost_with(&[stops[1], stops[2], stops[3]]);
+    assert!(
+        (edges - clear).abs() < 1e-9,
+        "a stop at the car or at the target must add no door time: {edges} != {clear}"
+    );
+    assert!(
+        (between - clear - 1.0).abs() < 1e-9,
+        "one stop between must add one door cycle of 1 s: {between} != {clear} + 1"
+    );
 }
 
 // ===== Existing-rider detour =====
@@ -323,7 +357,7 @@ fn compute_cost_moving_target_past_current_target_no_bonus() {
 
 #[test]
 fn compute_cost_moving_target_exactly_at_current_target_gets_bonus() {
-    // Pin the `<=` (not `<`) boundary on line 339. Candidate equal to
+    // Pin the `<=` (not `<`) boundary. Candidate equal to
     // current_target should still count as "ahead". Car at 0, current
     // target at 5; candidate target at exactly 5.
     let (mut world, stops) = world_with_stops(&[0.0, 5.0, 10.0]);
@@ -364,7 +398,7 @@ fn compute_cost_moving_down_target_ahead_uses_half_bonus() {
 
 #[test]
 fn compute_cost_moving_down_target_at_current_target_gets_bonus() {
-    // Pin `>= ctp` boundary (line 341). Car at 10, current_target at 0;
+    // Pin `>= ctp` boundary. Car at 10, current_target at 0;
     // candidate at exactly 0 — must still rank as "ahead".
     let (mut world, stops) = world_with_stops(&[0.0, 5.0, 10.0]);
     let elev = idle_elevator(&mut world, 10.0, 1.0);
@@ -382,7 +416,7 @@ fn compute_cost_moving_down_target_at_current_target_gets_bonus() {
     );
 }
 
-// ===== Final clamp `raw.max(0.0)` (line 362) =====
+// ===== Final clamp `raw.max(0.0)` =====
 //
 // Direction bonus can drive `raw` negative when the bonus magnitude
 // exceeds the travel/delay/door sum (e.g. wait_weight = 0). The clamp
@@ -392,7 +426,7 @@ fn compute_cost_moving_down_target_at_current_target_gets_bonus() {
 fn compute_cost_negative_raw_clamped_to_zero() {
     // wait_weight = 0 zeroes the travel-time term; the only term left
     // is the negative idle direction bonus → raw = -0.3·travel < 0.
-    // The clamp at line 362 must pull it to 0.0.
+    // The clamp must pull it to 0.0.
     let (mut world, _stops) = world_with_stops(&[]);
     let elev = idle_elevator(&mut world, 0.0, 1.0);
     let mut etd = EtdDispatch::new();
@@ -406,7 +440,7 @@ fn compute_cost_negative_raw_clamped_to_zero() {
 
 // ===== Wait-squared / age-linear weight guards in `rank` =====
 //
-// `if self.wait_squared_weight > 0.0 { … }` (line 225). The mutation
+// `if self.wait_squared_weight > 0.0 { … }`. The mutation
 // `> 0.0` → `>= 0.0` would still take the branch when the weight is
 // exactly zero (no-op, since 0·anything = 0) — observable only when a
 // mutation also alters the body. Still, exercise both branches so the
@@ -540,7 +574,7 @@ fn rank_wait_squared_weight_subtracts_quadratically() {
     );
 }
 
-// ===== `cost.is_finite()` rank guard (line 246) =====
+// ===== `cost.is_finite()` rank guard =====
 
 #[test]
 fn rank_returns_none_when_compute_cost_returns_infinity() {

@@ -216,6 +216,8 @@ The canonical pattern uses two hooks on the `DispatchStrategy` trait:
 - **`builtin_id()`** advertises the snapshot name. Override it to return `BuiltinStrategy::Custom("name")` so `Simulation::new` / the builder / `set_dispatch` all record the right identity, regardless of which entry point the caller uses.
 - **`snapshot_config()` / `restore_config()`** (optional) round-trip any tunable configuration. Without overriding, the restored instance runs with whatever defaults the factory produces. Override them if your strategy has runtime-tunable weights or other state that should survive a save.
 
+The example uses `ron` and `serde`. Add them to your dependencies (`cargo add ron` and `cargo add serde --features derive`):
+
 ```rust,no_run
 use elevator_core::prelude::*;
 use elevator_core::config::ElevatorConfig;

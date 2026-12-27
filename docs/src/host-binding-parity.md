@@ -1,6 +1,6 @@
 # Host Binding Parity
 
-This page is the cross-host contract for `elevator-core`'s binding crates: the non-method surfaces that every host (FFI, wasm, gdext, Bevy, GameMaker) is expected to expose, and the agreed semantics for each. It is the counterpart to the [Binding Coverage Manifest](binding-coverage.md) — the manifest tracks every `Simulation::*` method one-by-one; this page tracks the snapshot, event, error, and ABI-version concerns that don't live on `Simulation` but still have to align across hosts.
+This page is the cross-host contract for `elevator-core`'s binding crates: the non-method surfaces that every host (FFI, wasm, gdext, Bevy) is expected to expose, and the agreed semantics for each. Unity, .NET and GameMaker use the FFI crate. It is the counterpart to the [Binding Coverage Manifest](binding-coverage.md) — the manifest tracks every `Simulation::*` method one-by-one; this page tracks the snapshot, event, error, and ABI-version concerns that don't live on `Simulation` but still have to align across hosts.
 
 ## The parity surface
 
@@ -10,30 +10,29 @@ This page is the cross-host contract for `elevator-core`'s binding crates: the n
 | Event drain (consume)| `Simulation::drain_events`                   | `ev_sim_drain_events` | `drainEvents` | `drain_events` | `EventWrapper` messages | All four route through `Simulation::drain_events`. |
 | Event peek (non-consuming) | `Simulation::pending_events`           | (internal, used by log forwarder) | `pendingEvents` | (none yet) | (none yet) | gdext / Bevy parity is a follow-up. |
 | Log drain (formatted)| `events::log_format::format_event`           | `ev_drain_log_messages` | `peekLogMessages` (#656) | `peek_log_messages` (#656) | *skip — uses `tracing`* | Severity constants in `events::log_format`. |
-| Error marshalling    | `host_error::ErrorKind`                       | `EvStatus` (`From<ErrorKind>`) + `ev_last_error` | thrown `Error` | Godot exception | Rust panic | Shared classification lives in `elevator_core::host_error`; FFI maps it to `EvStatus`. wasm / gdext consume `ErrorKind::label()` for kebab-case classification strings. |
+| Error marshalling    | `host_error::ErrorKind`                       | `EvStatus` (`From<ErrorKind>`) + `ev_last_error` | `Wasm*Result` or thrown `Error` | `godot_error!` log entry or a sentinel value | Rust panic | Shared classification lives in `elevator_core::host_error`; FFI maps it to `EvStatus`. `ErrorKind::label()` gives a kebab-case string for hosts without a status code. |
 | ABI / wire version   | `elevator_core::HOST_PROTOCOL_VERSION`        | `EV_ABI_VERSION` (literal, asserted equal to core) | `ABI_VERSION` (refs core) | `ABI_VERSION` (refs core) | crate semver | FFI keeps a literal so cbindgen can emit `#define EV_ABI_VERSION` in the generated C header; a compile-time `assert!` ties the literal to core. |
 
 ## Error vocabulary
 
-The FFI's `EvStatus` enum classifies failure modes in a way that
-non-FFI hosts also need (e.g. *which kind of error did the wasm
-binding throw?*). The intended classification:
+`elevator_core::host_error::ErrorKind` classifies the failures of a
+host call. `EvStatus` in the FFI crate has the same names, plus `Ok`
+for success:
 
-- `Ok` — success.
-- `NullArg` — required pointer / handle was null.
-- `InvalidArg` — argument is not null but is malformed (bad utf-8,
-  invalid entity id, out-of-range value).
-- `NotFound` — referenced entity does not exist (or has been
-  removed) at the time of the call.
-- `Capacity` — operation would exceed a configured limit (rider
-  weight, line size, …).
-- `Panic` — internal panic recovered at the host boundary; the
-  callable is unsafe to retry without recreating the handle.
+- `NullArg`: a required pointer or handle was null.
+- `InvalidUtf8`: a C string argument was not valid UTF-8.
+- `ConfigLoad`: the config file could not be read from disk.
+- `ConfigParse`: the config file could not be parsed.
+- `BuildFailed`: the config parsed, but the simulation refused it.
+- `NotFound`: the referenced entity, group, or resource does not exist.
+- `InvalidArg`: the argument is well formed, but the call refused it (an
+  invalid entity id, a value out of range, a full buffer).
+- `Panic`: the host boundary caught a Rust panic. Create a new handle
+  before you make more calls.
 
-Today only the FFI lifts this vocabulary into a typed enum. Future
-PRs will lift these to a shared module so wasm / gdext error
-constructors map their underlying language errors onto the same
-classification.
+The FFI crate returns the kind as a status code. The other hosts do
+not use this enum yet: wasm returns only the error message, and gdext
+writes it to the Godot error log.
 
 ## Next steps
 

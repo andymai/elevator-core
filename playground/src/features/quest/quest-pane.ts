@@ -356,10 +356,13 @@ export async function bootQuestPane(opts: {
     // between server-side updates.
     let latestSnap: Snapshot | null = null;
     let snapshotsRendered = 0;
+    let undrawnAbandons: number[] = [];
     state.runLoop.active = true;
     const renderTick = (): void => {
       if (!state.runLoop.active) return;
       if (latestSnap !== null) {
+        for (const stop of undrawnAbandons) shaftRenderer.pushAbandon(stop);
+        undrawnAbandons = [];
         shaftRenderer.draw(latestSnap, 1);
       }
       requestAnimationFrame(renderTick);
@@ -373,8 +376,11 @@ export async function bootQuestPane(opts: {
           if (!isRunStillBound(state, stage)) return;
           handles.progress.textContent = formatProgress(grade);
         },
-        onSnapshot: (snap) => {
+        onSnapshot: (snap, events) => {
           latestSnap = snap;
+          for (const event of events) {
+            if (event.kind === "rider-abandoned") undrawnAbandons.push(event.stop);
+          }
           snapshotsRendered += 1;
         },
       });

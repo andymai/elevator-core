@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for detect-bench-regressions.py.
+"""Unit tests for detect-bench-regressions.py and criterion-to-bencher.py.
 
 The detection math is the whole correctness surface of the nightly bench
 gate, so this is where it is exercised. Run:
@@ -11,6 +11,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -389,6 +391,25 @@ class HelperMathTest(unittest.TestCase):
             root = Path(d) / "not-criterion"
             write_estimates(root, {"a/b": 12.0})
             self.assertEqual(det.read_today(str(root)), {"a/b": 12.0})
+
+
+class BencherFormatTest(unittest.TestCase):
+    def names(self, *root: str) -> list[str]:
+        """Bench names that the script prints for a tree below `root`."""
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d, *root)
+            write_estimates(tree, {"dispatch/scan": 12.0})
+            out = subprocess.run(
+                [sys.executable, Path(__file__).with_name("criterion-to-bencher.py"), tree],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+        return [line.split()[1] for line in out.splitlines()]
+
+    def test_the_name_does_not_depend_on_the_root(self):
+        for root in (("target", "criterion"), ("results",)):
+            self.assertEqual(self.names(*root), ["dispatch/scan"])
 
 
 if __name__ == "__main__":

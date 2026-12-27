@@ -137,7 +137,14 @@ pub fn multi_floor_config(stops: usize, cars: usize) -> SimConfig {
 /// Returns `true` if the sim drained before the timeout. Canonical
 /// scenarios assert on the return value to fail fast on a stuck sim
 /// rather than silently accepting a partial result.
+///
+/// # Panics
+/// Panics if the sim has no riders, because it would then be done at once.
 pub fn run_until_done(sim: &mut Simulation, max_ticks: u64) -> bool {
+    assert!(
+        sim.world().iter_riders().next().is_some(),
+        "spawn a rider before run_until_done"
+    );
     for _ in 0..max_ticks {
         sim.step();
         sim.drain_events();

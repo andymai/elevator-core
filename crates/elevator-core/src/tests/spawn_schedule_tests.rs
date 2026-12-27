@@ -1,11 +1,11 @@
-//! Unit tests for [`crate::scenario::SpawnSchedule`] and the new
-//! [`crate::scenario::Condition::P95WaitBelow`] variant, plus sanity
-//! checks for the [`super::helpers`] additions.
+//! Unit tests for [`crate::scenario::SpawnSchedule`] and
+//! [`crate::scenario::Condition::P95WaitBelow`], plus sanity checks for
+//! [`super::helpers`].
 
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 
-use crate::scenario::SpawnSchedule;
+use crate::scenario::{Condition, Scenario, ScenarioRunner, SpawnSchedule};
 use crate::stop::StopId;
 use crate::traffic::TrafficPattern;
 
@@ -211,6 +211,33 @@ fn into_spawns_yields_vec() {
     let schedule = SpawnSchedule::new().burst(StopId(0), StopId(1), 2, 0, 70.0);
     let v: Vec<_> = schedule.into_spawns();
     assert_eq!(v.len(), 2);
+}
+
+// ── Condition::P95WaitBelow ─────────────────────────────────────────
+
+#[test]
+fn p95_wait_below_compares_the_p95_with_the_threshold() {
+    let scenario = Scenario {
+        name: "p95 wait".into(),
+        config: multi_floor_config(3, 1),
+        // The car starts at stop 0, so the rider at stop 2 must wait for it.
+        spawns: SpawnSchedule::new()
+            .burst(StopId(2), StopId(0), 1, 0, 70.0)
+            .into_spawns(),
+        conditions: vec![Condition::P95WaitBelow(10_000), Condition::P95WaitBelow(1)],
+        max_ticks: 20_000,
+    };
+    let result = ScenarioRunner::new(scenario, scan())
+        .unwrap()
+        .run_to_completion();
+    let p95 = result.metrics.p95_wait_time();
+    assert!(p95 > 1, "the rider must wait; got {p95}");
+    let [loose, tight] = &result.conditions[..] else {
+        panic!("expected two results, got {:?}", result.conditions);
+    };
+    assert!(loose.passed);
+    assert!(!tight.passed);
+    assert_eq!(tight.actual_value, p95 as f64);
 }
 
 // ── helpers sanity ──────────────────────────────────────────────────

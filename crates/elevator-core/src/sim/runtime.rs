@@ -45,6 +45,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `speed` is not a positive finite number.
     ///
     /// # Example
@@ -82,6 +83,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `accel` is not a positive finite number.
     ///
     /// # Example
@@ -119,6 +121,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `decel` is not a positive finite number.
     ///
     /// # Example
@@ -159,6 +162,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `capacity` is not a positive finite number.
     ///
     /// # Example
@@ -200,6 +204,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `ticks` is zero.
     ///
     /// # Example
@@ -241,6 +246,7 @@ impl super::Simulation {
     /// # Errors
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::InvalidConfig`] if `ticks` is zero.
     ///
     /// # Example
@@ -288,6 +294,7 @@ impl super::Simulation {
     ///
     /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator
     ///   entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     /// - [`SimError::StopNotFound`] if the resolved stop does not
     ///   exist in the building.
     /// - [`SimError::InvalidConfig`] if the resolved stop is not
@@ -344,8 +351,8 @@ impl super::Simulation {
     ///
     /// # Errors
     ///
-    /// Returns [`SimError::NotAnElevator`] if `elevator` is not an
-    /// elevator entity.
+    /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     pub fn clear_elevator_home_stop(&mut self, elevator: ElevatorId) -> Result<(), SimError> {
         let elevator = elevator.entity();
         self.require_elevator(elevator)?;
@@ -361,8 +368,8 @@ impl super::Simulation {
     ///
     /// # Errors
     ///
-    /// Returns [`SimError::NotAnElevator`] if `elevator` is not an
-    /// elevator entity.
+    /// - [`SimError::NotAnElevator`] if `elevator` is not an elevator entity.
+    /// - [`SimError::ElevatorDisabled`] if the elevator is disabled.
     pub fn elevator_home_stop(&self, elevator: ElevatorId) -> Result<Option<EntityId>, SimError> {
         let elevator = elevator.entity();
         Ok(self.require_elevator(elevator)?.home_stop)

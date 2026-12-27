@@ -12,7 +12,7 @@ import type { UiHandles } from "./wire-ui";
 
 /**
  * Per-frame cap on `drainSpawns` calls during progressive seeding.
- * At convention-burst's keynote rate (110 riders/min, 4/60-s dt) the
+ * At convention-burst's keynote rate (110 riders/min, 4/60-s step) the
  * driver's accumulator grows ~0.12 per call, so this yields ~24
  * riders per frame — the full 120-rider seed drains in ~5 frames
  * (~80 ms wall-clock) without ever blocking the loader.
@@ -127,7 +127,7 @@ export async function resetAll(state: State, ui: UiHandles): Promise<void> {
 
 /**
  * Inject a per-frame batch of pre-seed riders. Pumps `drainSpawns`
- * up to `SEED_CALLS_PER_FRAME` times at the driver's 4/60-s dt cap,
+ * up to `SEED_CALLS_PER_FRAME` times in steps of 4/60 s,
  * stopping early when the scenario's quota is met. When the quota
  * drains we re-seat the driver via `configureTraffic` so the
  * scenario's day-cycle clock starts from t=0 on the next frame.
