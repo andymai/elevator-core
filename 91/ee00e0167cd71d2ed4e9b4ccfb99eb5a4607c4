@@ -1,0 +1,37 @@
+crates/elevator-core/src/door.rs
+  s_16e4c3aefa66e5::t_e60a98e185ac76 50-51,56
+crates/elevator-core/src/events.rs
+  s_16e4c3aefa66e5::t_d5afc3303dc15d 505,512-517,526-528
+crates/elevator-core/src/lib.rs
+  s_16e4c3aefa66e5::t_f07705c3a9511c 257-266
+crates/elevator-core/src/sim/manual.rs
+  s_16e4c3aefa66e5::t_31746d211eb7c1 82-86,111,113-115
+crates/elevator-core/src/systems/doors.rs
+  s_16e4c3aefa66e5::t_d120d37be275da 208-210,319,332-333,337,341-343
+crates/elevator-core/src/tests/door_control_tests.rs
+  s_16e4c3aefa66e5::t_36387ce92ac1fb 431-565
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_a8af41647a4d46 2434-2436,2445-2447
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_894899377d1e6f 5034-5036,5070-5072
+crates/elevator-wasm/src/lib.rs
+  s_16e4c3aefa66e5::t_f6ef76feb14ca9 1287-1288,1305-1306
+docs/src/door-control.md
+  s_16e4c3aefa66e5::t_dfdaa45c526788 62-63,65,87-88,92-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91ee00e0167cd71d2ed4e9b4ccfb99eb5a4607c4",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
