@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use crate::components::AccessControl;
-use crate::error::RejectionReason;
+use crate::error::{RejectionReason, SimError};
 use crate::events::Event;
 use crate::stop::StopId;
 
@@ -469,4 +469,45 @@ fn set_dispatch_prefers_strategy_builtin_id_over_arg() {
         "HallCallMode must follow the resolved built-in, not the \
          stale caller-supplied id",
     );
+}
+
+#[test]
+fn restricted_stops_must_be_stops() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan())
+        .expect("config should be valid");
+    let elevator = sim.world().elevator_ids()[0];
+    let stop = sim.stop_entity(StopId(1)).expect("stop 1 exists");
+    sim.set_elevator_restricted_stops(elevator, HashSet::from([stop]))
+        .expect("a real stop is accepted");
+
+    let not_a_stop = sim.world_mut().spawn();
+    let result = sim.set_elevator_restricted_stops(elevator, HashSet::from([stop, not_a_stop]));
+    assert!(
+        matches!(result, Err(SimError::NotAStop(id)) if id == not_a_stop),
+        "got {result:?}"
+    );
+    let car = sim.world().elevator(elevator).expect("elevator exists");
+    assert_eq!(
+        car.restricted_stops(),
+        &HashSet::from([stop]),
+        "a refused call must keep the old set"
+    );
+}
+
+#[test]
+fn added_elevator_restricted_stops_must_be_stops() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan())
+        .expect("config should be valid");
+    let line = sim.lines_in_group(crate::ids::GroupId(0))[0];
+    let not_a_stop = sim.world_mut().spawn();
+    let params = crate::sim::ElevatorParams {
+        restricted_stops: HashSet::from([not_a_stop]),
+        ..Default::default()
+    };
+    let result = sim.add_elevator(&params, line, 0.0);
+    assert!(
+        matches!(result, Err(SimError::NotAStop(id)) if id == not_a_stop),
+        "got {result:?}"
+    );
+    assert_eq!(sim.world().elevator_ids().len(), 1);
 }

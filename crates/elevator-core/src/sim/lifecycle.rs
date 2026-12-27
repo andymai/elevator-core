@@ -142,6 +142,8 @@ impl Simulation {
     /// - [`SimError::EmptyRoute`] if `route` has no legs.
     /// - [`SimError::RouteOriginMismatch`] if the route's first leg origin
     ///   does not match the rider's current stop.
+    /// - [`SimError::NotAStop`] if a leg starts or ends at an entity that is
+    ///   not a stop.
     pub fn reroute(&mut self, rider: RiderId, route: Route) -> Result<(), SimError> {
         let id = rider.entity();
         let (stop, was_resident) = self.reroutable_stop(id)?;
@@ -157,6 +159,7 @@ impl Simulation {
                 route_origin: leg.from,
             });
         }
+        self.require_stops(route.remaining_stops().chain([new_destination]))?;
 
         if was_resident {
             // Gateway moves Resident -> Waiting and re-buckets the index
@@ -431,16 +434,20 @@ impl Simulation {
     /// # Errors
     ///
     /// Returns [`SimError::EntityNotFound`] if the elevator does not exist.
+    /// Returns [`SimError::NotAStop`] if an entry of `restricted_stops` is
+    /// not a stop. The elevator then keeps its old set.
     pub fn set_elevator_restricted_stops(
         &mut self,
         elevator: EntityId,
         restricted_stops: HashSet<EntityId>,
     ) -> Result<(), SimError> {
-        let car = self
-            .world
-            .elevator_mut(elevator)
-            .ok_or(SimError::EntityNotFound(elevator))?;
-        car.restricted_stops = restricted_stops;
+        if self.world.elevator(elevator).is_none() {
+            return Err(SimError::EntityNotFound(elevator));
+        }
+        self.require_stops(restricted_stops.iter().copied())?;
+        if let Some(car) = self.world.elevator_mut(elevator) {
+            car.restricted_stops = restricted_stops;
+        }
         Ok(())
     }
 

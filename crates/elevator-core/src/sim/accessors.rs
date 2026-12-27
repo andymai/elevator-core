@@ -200,6 +200,20 @@ impl super::Simulation {
         }
     }
 
+    /// Check that each of `ids` is a stop.
+    ///
+    /// The error names the lowest bad id, so that it does not depend on
+    /// the hash order of a set.
+    pub(super) fn require_stops(
+        &self,
+        ids: impl IntoIterator<Item = EntityId>,
+    ) -> Result<(), SimError> {
+        ids.into_iter()
+            .filter(|&id| self.world.stop(id).is_none())
+            .min()
+            .map_or(Ok(()), |id| Err(SimError::NotAStop(id)))
+    }
+
     /// Get the strategy identifier for a group.
     #[must_use]
     pub fn strategy_id(&self, group: GroupId) -> Option<&crate::dispatch::BuiltinStrategy> {

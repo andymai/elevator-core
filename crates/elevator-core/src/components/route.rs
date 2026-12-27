@@ -104,6 +104,14 @@ impl Route {
         self.current_leg + 1 == self.legs.len()
     }
 
+    /// The two ends of each leg that is not complete.
+    pub(crate) fn remaining_stops(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.legs
+            .iter()
+            .skip(self.current_leg)
+            .flat_map(|leg| [leg.from, leg.to])
+    }
+
     /// The destination of the current leg.
     #[must_use]
     pub fn current_destination(&self) -> Option<EntityId> {

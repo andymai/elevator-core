@@ -15,14 +15,16 @@
 // closure exists to centralize.
 #![allow(clippy::redundant_closure_call)]
 
-use elevator_core::components::LineKind;
+use elevator_core::components::{LineKind, Weight};
 use elevator_core::config::SimConfig;
 use elevator_core::dispatch::{
     BuiltinReposition, BuiltinStrategy, DestinationDispatch, EtdDispatch, HallCallMode,
     LookDispatch, LoopScheduleDispatch, NearestCarDispatch, RsrDispatch, ScanDispatch,
 };
 use elevator_core::entity::EntityId;
+use elevator_core::error::SimError;
 use elevator_core::prelude::{Simulation, StopId};
+use elevator_core::stop::StopRef;
 use slotmap::Key;
 use wasm_bindgen::prelude::*;
 
@@ -53,6 +55,38 @@ fn entity_to_u64(id: EntityId) -> u64 {
 /// `KeyData` that any subsequent world lookup will reject as missing.
 fn u64_to_entity(raw: u64) -> EntityId {
     EntityId::from(slotmap::KeyData::from_ffi(raw))
+}
+
+/// Spawn a rider with a weight that comes from JS. `patience_ticks` of `0`
+/// or `None` means that the rider never abandons.
+fn spawn(
+    sim: &mut Simulation,
+    origin: impl Into<StopRef>,
+    destination: impl Into<StopRef>,
+    weight: f64,
+    patience_ticks: Option<u32>,
+) -> Result<u64, String> {
+    let weight = Weight::try_new(weight).map_err(|e| format!("spawn: {e}"))?;
+    let mut builder = sim
+        .build_rider(origin, destination)
+        .map_err(|e| format!("spawn: {e}"))?
+        .weight(weight);
+    if let Some(ticks) = patience_ticks.filter(|&t| t > 0) {
+        builder = builder.patience(u64::from(ticks));
+    }
+    builder
+        .spawn()
+        .map(|rider| entity_to_u64(rider.entity()))
+        .map_err(|e| format!("spawn: {e}"))
+}
+
+/// The stop where a rider is now, or the reason why there is none.
+fn rider_stop(sim: &Simulation, rider: EntityId) -> Result<EntityId, &'static str> {
+    sim.world()
+        .rider(rider)
+        .ok_or("rider not found")?
+        .current_stop()
+        .ok_or("rider has no current stop")
 }
 
 /// Convert a real-time `Duration` (seconds) into integer simulation
@@ -470,7 +504,7 @@ impl WasmSim {
     ///
     /// Returns a Result-shaped object: `{ kind: "ok", value: number }`
     /// on success, or `{ kind: "err", error: "..." }` if either stop
-    /// id is unknown, the rider is rejected by the sim, or the
+    /// id is unknown, `weight` is negative or not finite, or the
     /// `(origin, destination)` route can't be auto-detected.
     #[wasm_bindgen(js_name = spawnRider)]
     pub fn spawn_rider(
@@ -480,18 +514,13 @@ impl WasmSim {
         weight: f64,
         patience_ticks: Option<u32>,
     ) -> WasmU64Result {
-        (|| -> Result<u64, String> {
-            let mut builder = self
-                .inner
-                .build_rider(StopId(origin), StopId(destination))
-                .map_err(|e| format!("spawn: {e}"))?
-                .weight(weight);
-            if let Some(ticks) = patience_ticks.filter(|&t| t > 0) {
-                builder = builder.patience(u64::from(ticks));
-            }
-            let rider = builder.spawn().map_err(|e| format!("spawn: {e}"))?;
-            Ok(entity_to_u64(rider.entity()))
-        })()
+        spawn(
+            &mut self.inner,
+            StopId(origin),
+            StopId(destination),
+            weight,
+            patience_ticks,
+        )
         .into()
     }
 
@@ -504,7 +533,8 @@ impl WasmSim {
     /// # Errors
     ///
     /// Returns a JS error if either stop does not exist, the origin
-    /// equals the destination, or no route over enabled stops exists.
+    /// equals the destination, `weight` is negative or not finite, or no
+    /// route over enabled stops exists.
     #[wasm_bindgen(js_name = spawnRiderByRef)]
     pub fn spawn_rider_by_ref(
         &mut self,
@@ -513,20 +543,13 @@ impl WasmSim {
         weight: f64,
         patience_ticks: Option<u32>,
     ) -> WasmU64Result {
-        (|| -> Result<u64, String> {
-            let mut builder = self
-                .inner
-                .build_rider(u64_to_entity(origin_ref), u64_to_entity(destination_ref))
-                .map_err(|e| format!("spawn: {e}"))?
-                .weight(weight);
-            if let Some(ticks) = patience_ticks.filter(|&t| t > 0) {
-                builder = builder.patience(u64::from(ticks));
-            }
-            builder
-                .spawn()
-                .map(|rid| entity_to_u64(rid.entity()))
-                .map_err(|e| format!("spawn: {e}"))
-        })()
+        spawn(
+            &mut self.inner,
+            u64_to_entity(origin_ref),
+            u64_to_entity(destination_ref),
+            weight,
+            patience_ticks,
+        )
         .into()
     }
 
@@ -1011,7 +1034,8 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the elevator does not exist.
+    /// Returns a JS error if the elevator does not exist or an entry is not
+    /// a stop. The elevator then keeps its old set.
     #[wasm_bindgen(js_name = setElevatorRestrictedStops)]
     pub fn set_elevator_restricted_stops(
         &mut self,
@@ -1069,7 +1093,7 @@ impl WasmSim {
                 params.max_speed = elevator_core::components::Speed::from(s);
             }
             if let Some(w) = weight_capacity {
-                params.weight_capacity = elevator_core::components::Weight::from(w);
+                params.weight_capacity = Weight::from(w);
             }
             self.inner
                 .add_elevator(&params, u64_to_entity(line_ref), starting_position)
@@ -2086,7 +2110,8 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider does not exist.
+    /// Returns a JS error if the rider does not exist or an entry is not a
+    /// stop. The rider then keeps its old set.
     #[wasm_bindgen(js_name = setRiderAccess)]
     pub fn set_rider_access(
         &mut self,
@@ -2094,10 +2119,19 @@ impl WasmSim {
         allowed_stop_refs: Vec<u64>,
     ) -> WasmVoidResult {
         (|| -> Result<(), String> {
+            let rider = u64_to_entity(rider_ref);
             let allowed: std::collections::HashSet<EntityId> =
                 allowed_stop_refs.into_iter().map(u64_to_entity).collect();
+            let unknown = allowed
+                .iter()
+                .filter(|&&id| self.inner.world().stop(id).is_none());
+            if self.inner.world().rider(rider).is_some()
+                && let Some(&id) = unknown.min()
+            {
+                return Err(format!("set_rider_access: {}", SimError::NotAStop(id)));
+            }
             self.inner
-                .set_rider_access(u64_to_entity(rider_ref), allowed)
+                .set_rider_access(rider, allowed)
                 .map_err(|e| format!("set_rider_access: {e}"))
         })()
         .into()
@@ -2150,7 +2184,8 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a JS error if the rider does not exist.
+    /// Returns a JS error if the rider does not exist or `to_stop_ref` is
+    /// not a stop. The rider then keeps its route.
     #[wasm_bindgen(js_name = setRiderRouteDirect)]
     pub fn set_rider_route_direct(
         &mut self,
@@ -2188,12 +2223,8 @@ impl WasmSim {
         (|| -> Result<(), String> {
             let rider_eid = u64_to_entity(rider_ref);
             let to_eid = u64_to_entity(to_stop_ref);
-            let from_eid = self
-                .inner
-                .world()
-                .rider(rider_eid)
-                .and_then(elevator_core::components::Rider::current_stop)
-                .ok_or_else(|| "set_rider_route_shortest: rider has no current stop".to_owned())?;
+            let from_eid = rider_stop(&self.inner, rider_eid)
+                .map_err(|e| format!("set_rider_route_shortest: {e}"))?;
             let route = self.inner.shortest_route(from_eid, to_eid).ok_or_else(|| {
                 "set_rider_route_shortest: no route between rider's stop and to_stop".to_owned()
             })?;
@@ -2212,8 +2243,8 @@ impl WasmSim {
     /// # Errors
     ///
     /// Returns a JS error if the rider does not exist, is not `Waiting` or
-    /// `Resident`, or the route's origin does not match the rider's
-    /// current stop.
+    /// `Resident`, the route's origin does not match the rider's current
+    /// stop, or `to_stop_ref` is not a stop.
     #[wasm_bindgen(js_name = rerouteRiderDirect)]
     pub fn reroute_rider_direct(
         &mut self,
@@ -2251,12 +2282,8 @@ impl WasmSim {
         (|| -> Result<(), String> {
             let rider_eid = u64_to_entity(rider_ref);
             let to_eid = u64_to_entity(to_stop_ref);
-            let from_eid = self
-                .inner
-                .world()
-                .rider(rider_eid)
-                .and_then(elevator_core::components::Rider::current_stop)
-                .ok_or_else(|| "reroute_rider_shortest: rider has no current stop".to_owned())?;
+            let from_eid = rider_stop(&self.inner, rider_eid)
+                .map_err(|e| format!("reroute_rider_shortest: {e}"))?;
             let route = self.inner.shortest_route(from_eid, to_eid).ok_or_else(|| {
                 "reroute_rider_shortest: no route between rider's stop and to_stop".to_owned()
             })?;

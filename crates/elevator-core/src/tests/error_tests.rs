@@ -1,5 +1,6 @@
-use crate::components::{Accel, Speed, Weight};
+use crate::components::{Accel, Route, Speed, Weight};
 use crate::error::SimError;
+use crate::ids::GroupId;
 use crate::sim::Simulation;
 use crate::stop::{StopConfig, StopId};
 
@@ -221,4 +222,100 @@ fn no_route_display_formats_groups_cleanly() {
         "expected clean group list, got: {msg}"
     );
     assert!(msg.contains("[]"), "empty list should render as []");
+}
+
+/// A sim whose stop 2 was removed, with the entity of that stop.
+fn sim_with_removed_stop() -> (Simulation, crate::entity::EntityId) {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let removed = sim.stop_entity(StopId(2)).unwrap();
+    sim.remove_stop(removed).unwrap();
+    (sim, removed)
+}
+
+/// `STABILITY.md` lists `build_rider` as stable, so an error for a removed
+/// stop can come only with a major version.
+#[test]
+fn spawn_through_a_group_accepts_a_removed_stop() {
+    let (mut sim, removed) = sim_with_removed_stop();
+    let ground = sim.stop_entity(StopId(0)).unwrap();
+    for (origin, destination) in [(removed, ground), (ground, removed)] {
+        let rider = sim
+            .build_rider(origin, destination)
+            .unwrap()
+            .group(GroupId(0))
+            .spawn()
+            .unwrap();
+        let route = sim.world().route(rider.entity()).unwrap();
+        assert_eq!(route.current().map(|leg| leg.from), Some(origin));
+        assert_eq!(route.final_destination(), Some(destination));
+    }
+    assert_eq!(sim.world().iter_riders().count(), 2);
+}
+
+#[test]
+fn spawn_with_a_route_accepts_a_removed_stop() {
+    let (mut sim, removed) = sim_with_removed_stop();
+    let ground = sim.stop_entity(StopId(0)).unwrap();
+    let first = sim.stop_entity(StopId(1)).unwrap();
+    let mut transfer_at_removed = Route::direct(ground, removed, GroupId(0));
+    transfer_at_removed
+        .legs
+        .extend(Route::direct(removed, first, GroupId(0)).legs);
+    let mut complete = Route::direct(ground, removed, GroupId(0));
+    complete.advance();
+
+    for (origin, destination, route) in [
+        (removed, ground, Route::direct(removed, ground, GroupId(0))),
+        (ground, removed, Route::direct(ground, removed, GroupId(0))),
+        (ground, first, transfer_at_removed),
+        (ground, first, complete),
+    ] {
+        let expected = format!("{route:?}");
+        let rider = sim
+            .build_rider(origin, destination)
+            .unwrap()
+            .route(route)
+            .spawn()
+            .unwrap();
+        let stored = sim.world().route(rider.entity()).unwrap();
+        assert_eq!(format!("{stored:?}"), expected);
+    }
+    assert_eq!(sim.world().iter_riders().count(), 4);
+}
+
+#[test]
+fn reroute_rejects_a_removed_stop() {
+    let (mut sim, removed) = sim_with_removed_stop();
+    let ground = sim.stop_entity(StopId(0)).unwrap();
+    let first = sim.stop_entity(StopId(1)).unwrap();
+    let rider = sim.spawn_rider(ground, first, 70.0).unwrap();
+    let result = sim.reroute(rider, Route::direct(ground, removed, GroupId(0)));
+    assert!(
+        matches!(result, Err(SimError::NotAStop(id)) if id == removed),
+        "got {result:?}"
+    );
+    assert_eq!(
+        sim.world()
+            .route(rider.entity())
+            .and_then(Route::final_destination),
+        Some(first),
+        "a refused call must keep the old route"
+    );
+}
+
+#[test]
+fn reroute_rejects_a_removed_stop_at_the_end_of_a_complete_route() {
+    let (mut sim, removed) = sim_with_removed_stop();
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    let origin = sim.stop_entity(StopId(0)).unwrap();
+    let before = sim.world().route(rider.entity()).cloned();
+    let mut route = Route::direct(origin, removed, GroupId(0));
+    route.advance();
+    let result = sim.reroute(rider, route);
+    assert!(
+        matches!(result, Err(SimError::NotAStop(id)) if id == removed),
+        "got {result:?}"
+    );
+    let after = sim.world().route(rider.entity()).cloned();
+    assert_eq!(format!("{after:?}"), format!("{before:?}"));
 }
