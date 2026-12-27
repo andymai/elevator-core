@@ -83,10 +83,10 @@ impl super::Simulation {
     /// the car moves or the doors close, the hold waits in the queue and
     /// applies when they are next fully open.
     ///
-    /// [`cancel_door_hold`](Self::cancel_door_hold),
-    /// [`disable`](Self::disable), and a change out of Manual mode remove a
-    /// hold that waits. [`close_door`](Self::close_door) does not. A car
-    /// keeps the last [`DOOR_COMMAND_QUEUE_CAP`](crate::components::DOOR_COMMAND_QUEUE_CAP)
+    /// [`cancel_door_hold`](Self::cancel_door_hold) and a change out of
+    /// Manual mode remove a hold that waits.
+    /// [`close_door`](Self::close_door) does not. A car keeps the last
+    /// [`DOOR_COMMAND_QUEUE_CAP`](crate::components::DOOR_COMMAND_QUEUE_CAP)
     /// commands.
     ///
     /// # Errors

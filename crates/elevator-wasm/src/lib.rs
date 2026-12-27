@@ -1285,9 +1285,9 @@ impl WasmSim {
 
     /// Extend the doors' open dwell by `ticks`. Cumulative across calls.
     /// If the doors are not fully open, the hold waits and applies when
-    /// they are next fully open. `cancelDoorHold`, `disable`, and a change
-    /// out of Manual mode remove a hold that waits. `closeDoor` does not.
-    /// A car keeps the last 16 door commands.
+    /// they are next fully open. `cancelDoorHold` and a change out of
+    /// Manual mode remove a hold that waits. `closeDoor` does not. A car
+    /// keeps the last 16 door commands.
     ///
     /// # Errors
     ///
@@ -2335,8 +2335,8 @@ impl WasmSim {
     }
 
     /// Disable an entity (elevator or stop). Disabled elevators eject
-    /// their riders, lose their door holds and are excluded from dispatch;
-    /// disabled stops invalidate routes that reference them.
+    /// their riders and are excluded from dispatch; disabled stops
+    /// invalidate routes that reference them.
     ///
     /// # Errors
     ///

@@ -515,7 +515,7 @@ pub enum Event {
     /// doors. It does not follow when the command never does so:
     ///
     /// - it repeats the last command in the queue,
-    /// - it is a hold, and a later `cancel_door_hold` or `disable` removes it,
+    /// - it is a hold, and a later `cancel_door_hold` removes it,
     /// - later commands push it out of a full queue,
     /// - the car leaves Manual mode first.
     DoorCommandQueued {

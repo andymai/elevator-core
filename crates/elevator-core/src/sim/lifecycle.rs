@@ -10,6 +10,7 @@ use crate::components::{
     CallDirection, Elevator, ElevatorPhase, RiderPhase, RiderPhaseKind, Route, TransportMode,
 };
 use crate::dispatch::{ElevatorGroup, LineInfo};
+use crate::door::DoorState;
 use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event;
@@ -591,8 +592,7 @@ impl Simulation {
     /// Disable an entity. Disabled entities are skipped by all systems.
     ///
     /// If the entity is an elevator in motion, it is reset to `Idle` with
-    /// zero velocity to prevent stale target references on re-enable. An
-    /// elevator also loses its door holds, applied or not.
+    /// zero velocity to prevent stale target references on re-enable.
     ///
     /// If the entity is a stop, any `Resident` riders parked there are
     /// transitioned to `Abandoned` and appropriate events are emitted.
@@ -668,11 +668,6 @@ impl Simulation {
                 car.current_load = crate::components::Weight::ZERO;
                 car.phase = ElevatorPhase::Idle;
                 car.target_stop = None;
-                // The host cannot cancel a hold on a disabled car, and a
-                // long one would keep the doors open after re-enable.
-                car.door_command_queue
-                    .retain(|c| !matches!(c, crate::door::DoorCommand::HoldOpen { .. }));
-                car.end_door_hold();
             }
             // Wipe any pressed floor buttons. On re-enable they'd
             // otherwise resurface as active demand with stale press
@@ -760,6 +755,9 @@ impl Simulation {
 
     /// Re-enable a disabled entity.
     ///
+    /// An elevator that was disabled with open doors first completes its
+    /// door cycle.
+    ///
     /// Emits `EntityEnabled`. Returns `Err` if the entity does not exist.
     ///
     /// # Errors
@@ -769,6 +767,17 @@ impl Simulation {
     pub fn enable(&mut self, id: EntityId) -> Result<(), SimError> {
         if !self.world.is_alive(id) {
             return Err(SimError::EntityNotFound(id));
+        }
+        // `disable` sets the phase to `Idle` and leaves the doors as they
+        // are. Without this, dispatch could send the car away with open
+        // doors, and the door commands would ignore them.
+        if let Some(car) = self.world.elevator_mut(id) {
+            match car.door {
+                DoorState::Opening { .. } => car.phase = ElevatorPhase::DoorOpening,
+                DoorState::Open { .. } => car.phase = ElevatorPhase::Loading,
+                DoorState::Closing { .. } => car.phase = ElevatorPhase::DoorClosing,
+                DoorState::Closed => {}
+            }
         }
         self.world.enable(id);
         self.events.emit(Event::EntityEnabled {

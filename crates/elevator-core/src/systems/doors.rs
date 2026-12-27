@@ -242,7 +242,7 @@ fn try_apply_command(
         DoorCommand::Open => apply_open(world, groups, eid, phase),
         DoorCommand::Close => apply_close(world, eid, phase),
         DoorCommand::HoldOpen { ticks } => apply_hold(world, eid, phase, ticks),
-        DoorCommand::CancelHold => apply_cancel_hold(world, eid),
+        DoorCommand::CancelHold => apply_cancel_hold(world, eid, phase),
     }
 }
 
@@ -341,9 +341,18 @@ fn apply_hold(world: &mut World, eid: EntityId, phase: ElevatorPhase, ticks: u32
 /// Apply a pending `CancelHold` command to open doors. Always succeeds; if
 /// there is nothing held, it is simply a no-op. The caller removes the holds
 /// that still wait in the queue.
-fn apply_cancel_hold(world: &mut World, eid: EntityId) -> bool {
-    if let Some(car) = world.elevator_mut(eid) {
-        car.end_door_hold();
+fn apply_cancel_hold(world: &mut World, eid: EntityId, phase: ElevatorPhase) -> bool {
+    if matches!(phase, ElevatorPhase::Loading)
+        && let Some(car) = world.elevator_mut(eid)
+    {
+        let base = car.door_open_ticks;
+        if let DoorState::Open {
+            ticks_remaining, ..
+        } = &mut car.door
+            && *ticks_remaining > base
+        {
+            *ticks_remaining = base;
+        }
     }
     true
 }

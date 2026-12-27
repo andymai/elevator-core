@@ -147,7 +147,6 @@ Separate from `ServiceMode`, elevators can be taken out of service entirely usin
 
 - Is excluded from all simulation phases (dispatch, movement, doors, loading)
 - Ejects all current riders
-- Loses its door holds, applied or not
 - Emits an `EntityDisabled` event
 
 Re-enable with `sim.enable()`, which emits `EntityEnabled`. Most `Simulation` methods return `SimError::ElevatorDisabled` when called on a disabled elevator.
