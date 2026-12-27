@@ -178,9 +178,9 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &AppState) {
     // exactly one of them at a time. Filter wins if both are somehow
     // set, matching the dispatcher precedence.
     if let Some(input) = state.pending_filter.as_deref() {
-        extend_with_input_prompt(&mut spans, "/ ", input, "commit");
+        extend_with_input_prompt(&mut spans, "/ ", input, " commit");
     } else if let Some(input) = state.pending_command.as_deref() {
-        extend_with_input_prompt(&mut spans, ": ", input, "run");
+        extend_with_input_prompt(&mut spans, ": ", input, " run");
     } else {
         extend_with_key_hints(&mut spans, hints, include_tab);
     }
@@ -197,7 +197,8 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &AppState) {
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
-/// Render an input-mode prompt as `<sigil><text>█  Esc cancel · ⏎ <verb>`.
+/// Render an input-mode prompt as `<sigil><text>█  Esc cancel · ⏎<verb>`.
+/// `enter_verb` starts with a space, like the hint labels.
 /// The trailing block (`█`) acts as a faux text cursor — ratatui
 /// doesn't ship a real one and a styled glyph is cheap.
 fn extend_with_input_prompt(
@@ -222,7 +223,7 @@ fn extend_with_input_prompt(
     ));
     spans.push(Span::styled("⏎", Style::default().fg(palette::ACCENT)));
     spans.push(Span::styled(
-        format!(" {enter_verb}"),
+        enter_verb,
         Style::default().fg(palette::DIM_STRONG),
     ));
 }
