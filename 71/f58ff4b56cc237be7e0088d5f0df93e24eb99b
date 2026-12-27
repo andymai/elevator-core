@@ -1,0 +1,43 @@
+crates/elevator-core/src/tests/adaptive_parking_tests.rs
+  s_16e4c3aefa66e5::t_be1d394bb7352d 195-198
+crates/elevator-core/src/tests/config_tests.rs
+  s_16e4c3aefa66e5::t_521544fd381038 177-192
+crates/elevator-core/src/tests/destination_dispatch_tests.rs
+  s_16e4c3aefa66e5::t_245e4e16cb3cdf 284,293-294,303-307,315,546,551-562
+crates/elevator-core/src/tests/etd_compute_cost_tests.rs
+  s_16e4c3aefa66e5::t_559be6a423c891 3,8-13,15,109,149,159,184-218,360,401,419,429,443,577
+crates/elevator-core/src/tests/fp_tests.rs
+  s_16e4c3aefa66e5::t_a26c2f554d53e1 13-14,16-22
+crates/elevator-core/src/tests/helpers.rs
+  s_16e4c3aefa66e5::t_f61e4ae012e316 140-142,144-147
+crates/elevator-core/src/tests/move_count_tests.rs
+  s_16e4c3aefa66e5::t_0cb203101ede9d 328
+crates/elevator-core/src/tests/mutation_kills_tests.rs
+  s_16e4c3aefa66e5::t_1c0b2d19e26222 264-265,268,273-275,280,282-288
+crates/elevator-core/src/tests/rider_tag_tests.rs
+  s_16e4c3aefa66e5::t_a7831a364ad16c 11,70,72-78,81
+crates/elevator-core/src/tests/snapshot_tests.rs
+  s_16e4c3aefa66e5::t_13d7ead1600d52 978-979,985-998,1001-1002,1004-1013,1017-1021,1028-1031
+crates/elevator-core/src/tests/spawn_schedule_tests.rs
+  s_16e4c3aefa66e5::t_d8139b8ebcad99 1-3,8,216-242
+crates/elevator-core/src/tests/traffic_tests.rs
+  s_16e4c3aefa66e5::t_b1e50be80a4b4d 636,641-642
+crates/elevator-core/src/tests/waiting_direction_tests.rs
+  s_16e4c3aefa66e5::t_53bce036f6e4ca 69-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71f58ff4b56cc237be7e0088d5f0df93e24eb99b",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
