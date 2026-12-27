@@ -1142,12 +1142,17 @@ pub unsafe extern "C" fn ev_sim_reposition_id(
 
 /// Step the simulation forward up to `max_ticks` ticks.
 ///
-/// Stops early if the world becomes "quiet" (no in-flight riders, no
-/// pending hall calls, all cars idle). Writes the actual tick count
-/// to `*out_ticks_run` on both success and timeout.
+/// Stops when every rider is `Arrived`, `Abandoned` or `Resident`. Cars
+/// can still move at that point. Writes the actual tick count to
+/// `*out_ticks_run` on both success and timeout.
 ///
-/// Returns `EvStatus_Ok` if the world quieted within `max_ticks`,
-/// `EvStatus_InvalidArg` if it failed to quiet (loop guard).
+/// A run of one tick or more discards its events, and can also discard
+/// earlier events that you did not drain. Call [`ev_sim_drain_events`] until
+/// [`ev_sim_pending_event_count`] is 0 if you need those. The run sends no
+/// messages to the log callback or the log queue.
+///
+/// Returns `EvStatus_Ok` if this occurs within `max_ticks`,
+/// `EvStatus_InvalidArg` if a rider is still under way (loop guard).
 ///
 /// # Safety
 ///
@@ -5467,9 +5472,10 @@ pub unsafe extern "C" fn ev_sim_velocity(handle: *mut EvSim, elevator_entity_id:
     })
 }
 
-/// Sub-tick interpolated position of an entity. `alpha` in `[0.0, 1.0]`
-/// (`0.0` = current tick, `1.0` = next tick). Returns `NaN` for entities
-/// without a position component.
+/// Position of an entity between the previous tick and the current tick.
+///
+/// `alpha` is clamped to `[0.0, 1.0]` (`0.0` = previous tick, `1.0` =
+/// current tick). Returns `NaN` for entities without a position component.
 ///
 /// # Safety
 ///

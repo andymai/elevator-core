@@ -46,7 +46,8 @@ pub struct EtdDispatch {
     /// Barney–dos Santos 1985 CGC.
     ///
     /// Composes additively with `wait_squared_weight`: users wanting
-    /// the full CGC shape can set both (`k·Σw + λ·Σw²`).
+    /// the full CGC shape can set both
+    /// (`age_linear_weight·Σw + wait_squared_weight·Σw²`).
     pub age_linear_weight: f64,
     /// Maximum candidate stops to consider per car when filling the
     /// assignment cost matrix. `Some(K)` keeps only the K nearest
