@@ -162,22 +162,23 @@ fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
     let sim = build();
     let rider = spawn(sim);
     let (stop, _) = first_two_stops(sim);
-    let list = [stop, rider];
     let elevator = unsafe { ev_sim_elevator_entity(sim, 0) };
+    let list = [stop, rider, elevator];
     let calls: [(StopListCall, u64); 2] = [
         (ev_sim_set_elevator_restricted_stops, elevator),
         (ev_sim_set_rider_access, rider),
     ];
     for (call, target) in calls {
-        assert_eq!(
-            unsafe { call(sim, target, list.as_ptr(), 2) },
-            EvStatus::InvalidArg
-        );
-        assert!(
-            last_error().contains("is not a stop"),
-            "got {:?}",
-            last_error()
-        );
+        let mut messages = std::collections::BTreeSet::new();
+        for _ in 0..20 {
+            assert_eq!(
+                unsafe { call(sim, target, list.as_ptr(), 3) },
+                EvStatus::InvalidArg
+            );
+            messages.insert(last_error());
+        }
+        assert_eq!(messages.len(), 1, "got {messages:?}");
+        assert!(messages.iter().all(|m| m.contains("is not a stop")));
     }
     unsafe { ev_sim_destroy(sim) };
 }

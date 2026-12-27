@@ -42,15 +42,15 @@ fn spawn_refuses_a_bad_weight() {
 fn stop_lists_refuse_an_entity_that_is_not_a_stop() {
     let mut sim = build();
     let rider = spawn(&mut sim);
-    let list = vec![sim.stop_entity(0), rider];
     let car = sim.elevator_entity(0);
-    for result in [
-        sim.set_elevator_restricted_stops(car, list.clone()),
-        sim.set_rider_access(rider, list),
-    ] {
-        let error = error(result);
-        assert!(error.contains("is not a stop"), "got {error:?}");
+    let list = vec![sim.stop_entity(0), rider, car];
+    let mut messages = std::collections::BTreeSet::new();
+    for _ in 0..20 {
+        messages.insert(error(sim.set_elevator_restricted_stops(car, list.clone())));
+        messages.insert(error(sim.set_rider_access(rider, list.clone())));
     }
+    assert_eq!(messages.len(), 2, "got {messages:?}");
+    assert!(messages.iter().all(|m| m.contains("is not a stop")));
 }
 
 #[test]

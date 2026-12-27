@@ -2114,10 +2114,10 @@ impl WasmSim {
         (|| -> Result<(), String> {
             let allowed: std::collections::HashSet<EntityId> =
                 allowed_stop_refs.into_iter().map(u64_to_entity).collect();
-            if let Some(&id) = allowed
+            let unknown = allowed
                 .iter()
-                .find(|&&id| self.inner.world().stop(id).is_none())
-            {
+                .filter(|&&id| self.inner.world().stop(id).is_none());
+            if let Some(&id) = unknown.min() {
                 return Err(format!("set_rider_access: {}", SimError::NotAStop(id)));
             }
             self.inner
