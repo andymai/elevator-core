@@ -10,8 +10,8 @@
 
 /**
  * Resolve a DOM anchor by id or throw a descriptive error. Pass `id`
- * as a string literal: the `quest-dom-guard` test reads the source for
- * `requireElement("quest-…"` calls and looks for each id in index.html.
+ * as a string literal: the `quest-dom-guard` test reads the ids from the
+ * source and looks for each one in index.html.
  * Callers needing a more specific subtype (e.g. `HTMLButtonElement`)
  * cast at the use site.
  */
