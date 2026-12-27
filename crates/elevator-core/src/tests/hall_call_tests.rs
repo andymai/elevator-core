@@ -177,7 +177,7 @@ fn disable_clears_pinned_hall_call_assignment() {
     assert_eq!(
         sim.assigned_car(stop, CallDirection::Up),
         Some(car.entity()),
-        "precondition: pinned to disabled car"
+        "precondition: pinned to the car before it is disabled"
     );
 
     sim.disable(car.entity()).unwrap();

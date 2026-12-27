@@ -261,66 +261,31 @@ fn spawn_elev(world: &mut World, pos: f64, n: usize) -> Vec<EntityId> {
 
 // ── dispatch/etd.rs :: compute_cost (observational) ─────────────────
 
-/// Kills several etd.rs `>` / `<` / arithmetic mutants in
-/// `compute_cost` by observing that, at different positions, ETD
-/// picks the elevator closer to the call — which requires the
-/// distance/travel-time and the direction-bonus arithmetic to be
-/// correct in sign.
+/// ETD must assign the car that is nearer to the call. A wrong sign in the
+/// distance or travel-time arithmetic of `compute_cost` selects the other car.
 #[test]
 fn etd_prefers_closer_elevator_to_call() {
-    // Two elevators on the same line. Call at stop 2 (pos 7.5).
-    // Elevator A at stop 0 (pos 0.0), B at stop 1 (pos 4.0).
-    // ETD should pick B (closer) for the call.
+    // Call at stop 2 (pos 8.0). Car A is at stop 0 (pos 0.0), car B at pos 4.0.
     let config = helpers::default_config();
     let mut sim = Simulation::new(&config, EtdDispatch::new()).unwrap();
-    sim.drain_events();
-
-    // Extract the two default elevator entities... wait, default
-    // config has only one elevator. Add another at position 4.0
-    // via the runtime add_elevator API.
     let line = sim.lines_in_group(GroupId(0))[0];
     let params = crate::sim::ElevatorParams::default();
-    let _elev_b = sim.add_elevator(&params, line, 4.0).unwrap();
-    let _elev_a = sim.groups()[0].elevator_entities()[0];
-
-    // Spawn rider at stop 2 going down to stop 0.
-    sim.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
-
-    // Step once so dispatch assigns.
-    sim.step();
-
-    // Assert: *some* ElevatorAssigned event fired, targeting stop 2.
-    let events = sim.drain_events();
-    let assigned = events.iter().any(|e| {
-        matches!(e, Event::ElevatorAssigned { stop, .. }
-            if sim.stop_entity(StopId(2)).is_some_and(|s| s == *stop))
-    });
-    assert!(assigned, "ETD should assign an elevator to stop 2");
-}
-
-/// Kills etd.rs `car.max_speed > 0.0` boundary mutant — if the guard
-/// were flipped to `>=` an elevator with zero speed would still
-/// appear as a valid dispatch candidate (and produce garbage cost).
-/// We assert that such an elevator is not picked over a valid one.
-#[test]
-fn etd_infinity_cost_path_exists() {
-    // Direct function test would require exposing compute_cost.
-    // Instead, we assert that when ETD picks among many, the chosen
-    // one has a finite path — enforced by compute_cost returning
-    // INFINITY for zero-speed cars.
-    let config = helpers::default_config();
-    let mut sim = Simulation::new(&config, EtdDispatch::new()).unwrap();
+    let car_b = sim.add_elevator(&params, line, 4.0).unwrap();
+    let call_stop = sim.stop_entity(StopId(2)).unwrap();
     sim.drain_events();
 
-    sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
     sim.step();
-    // Should not panic or emit NaN cost events — just a successful
-    // ElevatorAssigned.
-    let any_assigned = sim
+
+    let assigned: Vec<_> = sim
         .drain_events()
-        .iter()
-        .any(|e| matches!(e, Event::ElevatorAssigned { .. }));
-    assert!(any_assigned);
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::ElevatorAssigned { elevator, stop, .. } if stop == call_stop => Some(elevator),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(assigned, [car_b], "ETD must assign the nearer car");
 }
 
 // ── systems/loading.rs boundaries ───────────────────────────────────

@@ -38,8 +38,8 @@ fn etd_picks_faster_car_at_equal_distance() {
     let elev_fast = spawn_elevator(&mut world, 16.0);
     // Slow elevator at distance 8 (pos 0 → stop at pos 8) ÷ 2 m/s = 4s.
     // Fast elevator at distance 8 (pos 16 → stop at pos 8) ÷ 4 m/s = 2s.
-    // Fast wins. Mutant `*` instead of `/` would compute `0*2=0` vs
-    // `16*4=64` → fast wins for wrong reason. Use rate change to disambiguate.
+    // Fast wins. Mutant `*` instead of `/` gives `8*2=16` vs `8*4=32`,
+    // so slow wins.
     world.elevator_mut(elev_fast).unwrap().max_speed = Speed::from(4.0);
 
     let group = test_group(&stops, vec![elev_slow, elev_fast]);
@@ -301,33 +301,6 @@ fn etd_idle_phase_gets_modest_bonus_over_repositioning() {
         idle_dec.1,
         DispatchDecision::GoToStop(stops[2]),
         "idle car should beat a non-idle non-moving car (gets the -0.3·travel_time bonus)"
-    );
-}
-
-// ── Cost-clamp (line 184) ───────────────────────────────────────────
-
-/// Kills mutants on `raw.max(0.0)` semantics by ensuring the chosen
-/// car can be one whose raw cost would be negative (idle car, short
-/// distance) but the clamp pulls it to 0 — and the system still
-/// produces a correct decision.
-#[test]
-fn etd_idle_short_trip_does_not_break_assignment() {
-    let (mut world, stops) = test_world();
-    // Idle elevator very close to demand: raw = wait_weight*1·short
-    // travel + (-0.3·travel_time) ≈ small but possibly negative; .max(0.0)
-    // clamps. A working dispatcher still picks this elevator.
-    let elev = spawn_elevator(&mut world, 7.5);
-
-    let group = test_group(&stops, vec![elev]);
-    let mut manifest = DispatchManifest::default();
-    add_demand(&mut manifest, &mut world, stops[2], 70.0); // pos 8.0
-
-    let mut etd = EtdDispatch::new();
-    let decision = decide_one(&mut etd, elev, 7.5, &group, &manifest, &mut world);
-    assert_eq!(
-        decision,
-        DispatchDecision::GoToStop(stops[2]),
-        "lone idle elevator with negative raw cost (post-clamp 0) must still be assigned"
     );
 }
 

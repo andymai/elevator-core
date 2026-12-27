@@ -1397,6 +1397,11 @@ impl Simulation {
         self.repositioner_set.id_for(group)
     }
 
+    /// Get the reposition strategies map.
+    pub(crate) const fn repositioners(&self) -> &BTreeMap<GroupId, Box<dyn RepositionStrategy>> {
+        self.repositioner_set.strategies()
+    }
+
     // ── Hooks ────────────────────────────────────────────────────────
 
     /// Register a hook to run before a simulation phase.

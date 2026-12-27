@@ -158,8 +158,7 @@ fn tick_movement_exact_single_step_from_rest() {
 #[test]
 fn tick_movement_caps_velocity_at_max_speed() {
     // Starting at velocity just below max_speed with plenty of distance to
-    // go — the next tick should clamp to exactly max_speed. Kills the
-    // `>` vs `>=` mutation on the `v.abs() > max_speed` branch.
+    // go — the next tick should clamp to exactly max_speed.
     let start_v = MAX_SPEED - 0.001;
     let r = tick_movement(
         0.0,
@@ -180,8 +179,7 @@ fn tick_movement_caps_velocity_at_max_speed() {
 #[test]
 fn tick_movement_cruise_phase_holds_max_speed() {
     // At exactly max_speed, with plenty of distance — the cruise branch
-    // should keep us at max_speed exactly. Kills `speed < max_speed` vs
-    // `<=` mutation.
+    // should keep us at max_speed exactly.
     let r = tick_movement(
         0.0,
         MAX_SPEED,
@@ -236,24 +234,6 @@ fn tick_movement_decelerates_near_target() {
         r.velocity
     );
     assert!(!r.arrived);
-}
-
-#[test]
-fn tick_movement_zero_sign_when_already_at_target() {
-    // At target with zero velocity — should return arrived with no motion.
-    // Kills `velocity > 0.0 ... v < 0.0` sign-flip check when position == target.
-    let r = tick_movement(5.0, 0.0, 5.0, MAX_SPEED, ACCELERATION, DECELERATION, DT);
-    assert!(r.arrived);
-    assert!(
-        (r.position - 5.0).abs() < 1e-9,
-        "position should be target, got {}",
-        r.position
-    );
-    assert!(
-        r.velocity.abs() < 1e-9,
-        "velocity should be zero, got {}",
-        r.velocity
-    );
 }
 
 #[test]

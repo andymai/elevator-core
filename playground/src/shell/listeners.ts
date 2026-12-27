@@ -104,7 +104,7 @@ export function attachListeners(state: State, ui: UiHandles): void {
   // visible URL flicker is distracting.
   ui.speedInput.addEventListener("input", () => {
     const v = Number(ui.speedInput.value);
-    state.permalink.speed = v;
+    state.permalink = { ...state.permalink, speed: v };
     ui.speedLabel.textContent = speedLabel(v);
   });
   ui.speedInput.addEventListener("change", () => {
@@ -112,7 +112,7 @@ export function attachListeners(state: State, ui: UiHandles): void {
   });
   ui.intensityInput.addEventListener("input", () => {
     const v = Number(ui.intensityInput.value);
-    state.permalink.intensity = v;
+    state.permalink = { ...state.permalink, intensity: v };
     state.traffic.setIntensity(v);
     ui.intensityLabel.textContent = intensityLabel(v);
   });

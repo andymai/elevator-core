@@ -4,7 +4,7 @@ A 3D elevator simulation demo using the `elevator-core` library via C FFI (P/Inv
 
 ## Prerequisites
 
-- **Rust toolchain** (stable, 1.88+)
+- **Rust toolchain** (stable, 1.90+)
 - **Unity 2022.3+ or Unity 6** (any render pipeline — uses OnGUI and `CreatePrimitive`)
 
 ## Build
