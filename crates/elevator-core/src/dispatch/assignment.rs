@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use crate::components::{ElevatorPhase, Route, TransportMode};
+use crate::components::{ElevatorPhase, Route};
 use crate::entity::EntityId;
 use crate::world::World;
 
@@ -193,7 +193,8 @@ fn pending_stops_minus_covered(
     // A stop is "covered" iff every waiting rider this group sees can
     // board at least one of the door-cycling cars here (line check)
     // AND the remaining capacity is enough to board them all: per line
-    // for the pinned riders, and in total (capacity check).
+    // for the riders whom only one line here can take, and in total
+    // (capacity check).
     //
     // Iterates `manifest.waiting_riders_at` rather than `world.iter_riders`
     // so `TransportMode::Walk` riders and cross-group-routed riders
@@ -221,22 +222,14 @@ fn pending_stops_minus_covered(
         let mut total_weight = 0.0;
         for rider in manifest.waiting_riders_at(stop_eid) {
             let leg = world.route(rider.id).and_then(Route::current);
-            if let Some(leg) = leg
-                && !lines_here
-                    .iter()
-                    .any(|&(line, _)| group.line_finishes_leg(line, leg))
-            {
-                return false;
-            }
-            let required_line = leg.and_then(|leg| match leg.via {
-                TransportMode::Line(l) => Some(l),
-                _ => None,
-            });
             let weight = rider.weight.value();
-            if let Some(required) = required_line {
-                let Some((_, free)) = lines_here.iter_mut().find(|(l, _)| *l == required) else {
-                    return false;
-                };
+            let mut usable = lines_here
+                .iter_mut()
+                .filter(|(line, _)| leg.is_none_or(|leg| group.line_serves_leg(*line, leg)));
+            let Some((_, free)) = usable.next() else {
+                return false;
+            };
+            if usable.next().is_none() {
                 *free -= weight;
                 if *free < 0.0 {
                     return false;

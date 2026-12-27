@@ -725,9 +725,9 @@ impl ElevatorGroup {
         }
     }
 
-    /// Whether a car of `line` can take a rider to the end of `leg`: the
-    /// leg allows the line, and the line serves the stop where it ends.
-    pub(crate) fn line_finishes_leg(
+    /// Whether a car of `line` can take a rider along `leg`: the leg allows
+    /// the line, and the line serves both ends of it.
+    pub(crate) fn line_serves_leg(
         &self,
         line: EntityId,
         leg: &crate::components::RouteLeg,
@@ -737,7 +737,7 @@ impl ElevatorGroup {
             crate::components::TransportMode::Line(l) => l == line,
             crate::components::TransportMode::Walk => false,
         };
-        accepts && self.line_serves(line, leg.to)
+        accepts && self.line_serves(line, leg.from) && self.line_serves(line, leg.to)
     }
 
     /// Whether `line` serves `stop`. True for a line that is not in this

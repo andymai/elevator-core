@@ -7,8 +7,9 @@ use crate::config::{
     BuildingConfig, ElevatorConfig, GroupConfig, LineConfig, PassengerSpawnConfig, SimConfig,
     SimulationParams,
 };
+use crate::dispatch::destination::ASSIGNED_CAR_KEY;
 use crate::dispatch::scan::ScanDispatch;
-use crate::dispatch::{AssignedCar, DestinationDispatch};
+use crate::dispatch::{AssignedCar, DestinationDispatch, ElevatorGroup};
 use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event as SimEvent;
@@ -2542,6 +2543,40 @@ fn rider_of_destination_dispatch_changes_cars_at_the_transfer_stop() {
 }
 
 #[test]
+fn destination_dispatch_assigns_no_car_whose_line_skips_the_pickup_stop() {
+    let mut config = one_group_config([&[StopId(1), StopId(2)], &[StopId(0), StopId(1)]]);
+    config.building.lines.as_mut().unwrap()[1].elevators[0].starting_stop = StopId(1);
+    let mut sim = destination_dispatch_sim(config);
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+
+    assert!(
+        arrives_at(&mut sim, rider, StopId(1)),
+        "the car of the low line should take the rider"
+    );
+}
+
+#[test]
+fn destination_dispatch_replaces_an_assigned_car_that_cannot_make_the_trip() {
+    let config = one_group_config([&[StopId(0), StopId(1)], &[StopId(0), StopId(1), StopId(2)]]);
+    let mut sim = destination_dispatch_sim(config);
+    let low_car = sim
+        .groups()
+        .iter()
+        .flat_map(ElevatorGroup::lines)
+        .find(|line| line.serves().len() == 2)
+        .unwrap()
+        .elevators()[0];
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.world_mut()
+        .insert_ext(rider.entity(), AssignedCar(low_car), ASSIGNED_CAR_KEY);
+
+    assert!(
+        arrives_at(&mut sim, rider, StopId(2)),
+        "the car of the long line should take the rider"
+    );
+}
+
+#[test]
 fn dispatch_sends_no_car_whose_line_cannot_deliver_the_rider() {
     let mut config = one_group_config([&[StopId(0), StopId(1)], &[StopId(1), StopId(2)]]);
     config.building.stops[1].position = 5.0;
@@ -2596,6 +2631,23 @@ fn closing_a_stop_abandons_a_waiting_rider_whose_group_reaches_no_other_stop() {
         sim.world().rider(rider.entity()).unwrap().phase(),
         RiderPhase::Abandoned
     );
+}
+
+#[test]
+fn closing_the_last_stop_of_a_trip_keeps_a_rider_whose_group_reaches_another_stop() {
+    let mut sim = Simulation::new(&three_group_config(), ScanDispatch::new()).unwrap();
+    let [next, last] = [1, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let rider = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    sim.reroute_to(rider, last).unwrap();
+    assert_eq!(legs_of(&sim, rider).len(), 3);
+
+    sim.disable(last).unwrap();
+
+    assert_eq!(
+        legs_of(&sim, rider),
+        [(next, TransportMode::Group(GroupId(0)))]
+    );
+    assert!(arrives_at(&mut sim, rider, StopId(1)));
 }
 
 #[test]

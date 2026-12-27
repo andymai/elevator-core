@@ -955,8 +955,10 @@ fn strategy_rank_is_order_independent_when_state_lives_in_prepare_car() {
 
 /// Decision for an idle car of line B at the roof while a car of line A and a
 /// car of line B load at the ground stop, where one 90 kg rider waits for each
-/// entry of `rider_lines`. A `Some` entry pins the rider to that line.
+/// entry of `rider_lines`. A `Some` entry pins the rider to that line. Line A
+/// serves only the first `stops_of_a` stops, and all riders go to the roof.
 fn second_line_b_car_decision(
+    stops_of_a: usize,
     free_a: f64,
     free_b: f64,
     rider_lines: impl Fn(crate::entity::EntityId) -> Vec<Option<crate::entity::EntityId>>,
@@ -984,7 +986,7 @@ fn second_line_b_car_decision(
         GroupId(0),
         "Two lines".into(),
         vec![
-            LineInfo::new(line_a, vec![car_a], stops.clone()),
+            LineInfo::new(line_a, vec![car_a], stops[..stops_of_a].to_vec()),
             LineInfo::new(line_b, vec![car_b, idle_b], stops.clone()),
         ],
     );
@@ -1011,7 +1013,16 @@ fn second_line_b_car_decision(
 
 #[test]
 fn stop_is_pending_when_pinned_riders_do_not_fit_on_their_line() {
-    let decision = second_line_b_car_decision(700.0, 50.0, |b| vec![Some(b), Some(b)]);
+    let decision = second_line_b_car_decision(4, 700.0, 50.0, |b| vec![Some(b), Some(b)]);
+    assert!(
+        matches!(decision, DispatchDecision::GoToStop(_)),
+        "the second line B car must come: {decision:?}"
+    );
+}
+
+#[test]
+fn stop_is_pending_when_riders_do_not_fit_on_the_only_line_to_their_destination() {
+    let decision = second_line_b_car_decision(3, 700.0, 50.0, |_| vec![None, None]);
     assert!(
         matches!(decision, DispatchDecision::GoToStop(_)),
         "the second line B car must come: {decision:?}"
@@ -1020,13 +1031,13 @@ fn stop_is_pending_when_pinned_riders_do_not_fit_on_their_line() {
 
 #[test]
 fn stop_is_covered_when_each_line_has_room_for_its_riders() {
-    let decision = second_line_b_car_decision(100.0, 200.0, |b| vec![Some(b), Some(b), None]);
+    let decision = second_line_b_car_decision(4, 100.0, 200.0, |b| vec![Some(b), Some(b), None]);
     assert_eq!(decision, DispatchDecision::Idle);
 }
 
 #[test]
 fn stop_is_pending_when_pinned_riders_leave_no_room_for_the_others() {
-    let decision = second_line_b_car_decision(80.0, 180.0, |b| vec![Some(b), Some(b), None]);
+    let decision = second_line_b_car_decision(4, 80.0, 180.0, |b| vec![Some(b), Some(b), None]);
     assert!(
         matches!(decision, DispatchDecision::GoToStop(_)),
         "the unpinned rider has no room: {decision:?}"

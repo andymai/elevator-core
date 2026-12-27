@@ -28,7 +28,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::components::{DestinationQueue, Direction, ElevatorPhase, RouteLeg};
+use crate::components::{DestinationQueue, Direction, ElevatorPhase, Route, RouteLeg};
 use crate::entity::EntityId;
 use crate::world::{ExtKey, World};
 
@@ -181,15 +181,18 @@ impl DispatchStrategy for DestinationDispatch {
             for info in riders {
                 if let Some(AssignedCar(c)) = world.ext::<AssignedCar>(info.id) {
                     // An assignment stays sticky only when the target
-                    // car is still alive and (no commitment window is
+                    // car is still alive, can make the trip (a snapshot can
+                    // hold an older choice), and (no commitment window is
                     // configured, or the car is already inside the
                     // latch window). Otherwise strip it so the rider
                     // re-competes below.
                     let alive = world.elevator(c).is_some() && !world.is_disabled(c);
+                    let leg = world.route(info.id).and_then(Route::current);
+                    let fits = leg.is_none_or(|leg| can_take(group, world, c, leg));
                     let latched = self
                         .commitment_window_ticks
                         .is_none_or(|w| assigned_car_within_window(world, info.id, c, w));
-                    if alive && latched {
+                    if alive && fits && latched {
                         continue; // sticky and live
                     }
                     stale_assignments.push(info.id);
@@ -244,12 +247,7 @@ impl DispatchStrategy for DestinationDispatch {
                 .iter()
                 .filter_map(|&eid| {
                     let car = world.elevator(eid)?;
-                    if !group.line_finishes_leg(car.line(), &leg) {
-                        return None;
-                    }
-                    if car.restricted_stops().contains(&dest)
-                        || car.restricted_stops().contains(&origin)
-                    {
+                    if !can_take(group, world, eid, &leg) {
                         return None;
                     }
                     if car.weight_capacity().value() > 0.0 && weight > car.weight_capacity().value()
@@ -433,6 +431,16 @@ impl DestinationDispatch {
 
         crate::fp::fma(penalty, new_stops, pickup_time + ride_time) + idle_bonus + load_penalty
     }
+}
+
+/// Whether `car` can make the trip of `leg`: its line serves the leg, and
+/// the car may stop at both ends.
+fn can_take(group: &ElevatorGroup, world: &World, car: EntityId, leg: &RouteLeg) -> bool {
+    world.elevator(car).is_some_and(|car| {
+        group.line_serves_leg(car.line(), leg)
+            && !car.restricted_stops().contains(&leg.from)
+            && !car.restricted_stops().contains(&leg.to)
+    })
 }
 
 /// True when the `car` assigned to `rider` is within `window` ticks of

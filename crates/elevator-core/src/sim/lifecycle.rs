@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use crate::components::{
     CallDirection, Elevator, ElevatorPhase, RiderPhase, RiderPhaseKind, Route, TransportMode,
 };
-use crate::dispatch::ElevatorGroup;
+use crate::dispatch::{ElevatorGroup, LineInfo};
 use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::error::SimError;
 use crate::events::Event;
@@ -212,11 +212,15 @@ impl Simulation {
     /// the hall calls.
     fn replace_waiting_route(&mut self, id: EntityId, stop: EntityId, route: Route) {
         let first_destination = route.current_destination();
+        let old_destination = self.world.route(id).and_then(Route::current_destination);
         self.world.set_route(id, route);
         self.world.remove_ext::<crate::dispatch::AssignedCar>(id);
         for direction in [CallDirection::Up, CallDirection::Down] {
             if let Some(call) = self.world.hall_call_mut(stop, direction) {
                 call.pending_riders.retain(|r| *r != id);
+                if call.pending_riders.is_empty() && call.destination == old_destination {
+                    call.destination = None;
+                }
             }
         }
         if let Some(destination) = first_destination {
@@ -788,16 +792,8 @@ impl Simulation {
             RouteInvalidReason::StopDisabled
         };
 
-        let group_stops: Vec<EntityId> = self
-            .groups
-            .iter()
-            .filter(|g| g.stop_entities().contains(&disabled_stop))
-            .flat_map(|g| g.stop_entities().iter().copied())
-            .filter(|&s| s != disabled_stop && !self.world.is_disabled(s))
-            .collect();
-
         for rid in self.world.rider_ids() {
-            self.invalidate_route_for_rider(rid, disabled_stop, &group_stops, reroute_reason);
+            self.invalidate_route_for_rider(rid, disabled_stop, reroute_reason);
         }
     }
 
@@ -807,7 +803,6 @@ impl Simulation {
         &mut self,
         rid: EntityId,
         disabled_stop: EntityId,
-        group_stops: &[EntityId],
         reroute_reason: crate::events::RouteInvalidReason,
     ) {
         let Some(phase) = self.world.rider(rid).map(|r| r.phase) else {
@@ -839,22 +834,20 @@ impl Simulation {
         let car_line = aboard_car
             .and_then(|c| self.world.elevator(c))
             .map(|c| c.line);
-        let is_direct = |stop: EntityId| match (car_line, rider_current_stop) {
-            (Some(line), _) => self
-                .groups
-                .iter()
-                .flat_map(ElevatorGroup::lines)
-                .any(|li| li.entity() == line && li.serves().contains(&stop)),
-            (None, Some(from)) => self
-                .groups
-                .iter()
-                .any(|g| g.id() == group && g.connects(from, stop)),
+        let is_usable = |g: &ElevatorGroup, line: &LineInfo| match (car_line, rider_current_stop) {
+            (Some(own), _) => line.entity() == own,
+            (None, Some(from)) => g.id() == group && line.serves().contains(&from),
             (None, None) => false,
         };
-        let alternative = group_stops
+        let alternative = self
+            .groups
             .iter()
-            .filter(|&&s| Some(s) != rider_current_stop && is_direct(s))
-            .filter_map(|&s| {
+            .flat_map(|g| g.lines().iter().filter(move |line| is_usable(g, line)))
+            .flat_map(|line| line.serves().iter().copied())
+            .filter(|&s| {
+                s != disabled_stop && Some(s) != rider_current_stop && !self.world.is_disabled(s)
+            })
+            .filter_map(|s| {
                 self.world
                     .stop(s)
                     .map(|stop| (s, (stop.position - disabled_stop_pos).abs()))

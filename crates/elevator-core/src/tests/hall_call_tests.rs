@@ -273,6 +273,30 @@ fn destination_mode_records_destination_on_call() {
     );
 }
 
+#[test]
+fn rerouted_rider_takes_its_destination_off_the_hall_call() {
+    use crate::dispatch::HallCallMode;
+
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    for g in sim.groups_mut() {
+        g.set_hall_call_mode(HallCallMode::Destination);
+    }
+    let [ground, middle, top] = [0, 1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let destination = |sim: &Simulation, stop, direction| {
+        let call = sim.world().hall_call(stop, direction);
+        call.and_then(|c| c.destination)
+    };
+    let alone = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    let turned = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+
+    sim.reroute_to(alone, StopId(2)).unwrap();
+    sim.reroute_to(turned, StopId(0)).unwrap();
+
+    assert_eq!(destination(&sim, ground, CallDirection::Up), Some(top));
+    assert_eq!(destination(&sim, middle, CallDirection::Up), None);
+    assert_eq!(destination(&sim, middle, CallDirection::Down), Some(ground));
+}
+
 /// Public `Simulation::hall_calls()` and `car_calls(car)` expose the
 /// active call state without requiring `sim.world()` traversal.
 #[test]
