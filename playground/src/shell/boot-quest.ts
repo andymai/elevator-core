@@ -31,14 +31,14 @@ export async function bootQuest(
       // its own "default → omit" rule. Routing both through the
       // domain function keeps them in lock-step.
       onStageChange: (stageId) => {
-        state.permalink.questStage = stageId;
+        state.permalink = { ...state.permalink, questStage: stageId };
         syncPermalinkUrl(state.permalink);
       },
       onBackToGrid: () => {
         // Grid is the default cold-boot view, so reset to the
         // default stage id and let `encodePermalink` drop `qs`
         // because of the default-omit rule.
-        state.permalink.questStage = DEFAULT_STATE.questStage;
+        state.permalink = { ...state.permalink, questStage: DEFAULT_STATE.questStage };
         syncPermalinkUrl(state.permalink);
       },
     });
