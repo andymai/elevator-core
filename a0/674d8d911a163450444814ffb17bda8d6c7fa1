@@ -1,0 +1,21 @@
+crates/elevator-ffi/include/elevator_ffi.h
+  s_16e4c3aefa66e5::t_a7f0e32a25a004 2434,2446-2450
+crates/elevator-ffi/src/lib.rs
+  s_16e4c3aefa66e5::t_8d1352eb5bbb39 5034,5071-5075
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0674d8d911a163450444814ffb17bda8d6c7fa1",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
