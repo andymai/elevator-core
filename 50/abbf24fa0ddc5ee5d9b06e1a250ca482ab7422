@@ -1,0 +1,21 @@
+crates/elevator-core/src/events.rs
+  s_b0482ed9d21681::t_4901d71d6da5fe 517
+docs/src/door-control.md
+  s_b0482ed9d21681::t_f46ae94823c766 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "50abbf24fa0ddc5ee5d9b06e1a250ca482ab7422",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
