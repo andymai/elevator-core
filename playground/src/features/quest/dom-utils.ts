@@ -22,6 +22,6 @@ export function requireElement(id: string, module: string): HTMLElement {
 }
 
 /** Remove every child node of `root`. */
-export function clearChildren(root: Node): void {
-  while (root.firstChild) root.removeChild(root.firstChild);
+export function clearChildren(root: Element): void {
+  root.replaceChildren();
 }

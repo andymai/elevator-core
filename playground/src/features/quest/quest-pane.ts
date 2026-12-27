@@ -34,7 +34,7 @@ import { showResults, wireResultsModal } from "./results-modal";
 import { renderSnippets, wireSnippetPicker, type SnippetPickerHandles } from "./snippet-picker";
 import { formatProgress } from "./stage-progress";
 import { runStage } from "./stage-runner";
-import { nextStage, STAGES, stageById } from "./stages";
+import { MAX_STARS_PER_STAGE, nextStage, STAGES, stageById } from "./stages";
 import type { Stage } from "./stages";
 import { clearCode, loadBestStars, loadCode, saveBestStars, saveCode } from "./storage";
 import { toast } from "../../platform";
@@ -48,9 +48,6 @@ const QUEST_SHAFT_ACCENT = "#f59e0b";
 
 const EDITOR_LOADING = "Loading editor…";
 const EDITOR_FAILED = "The code editor did not load. Press Run to try again, or reload the page.";
-
-/** Star slots per stage — used to render the "★★☆" / "★☆☆" displays. */
-const MAX_STARS_PER_STAGE = 3;
 
 export interface QuestPaneHandles {
   readonly root: HTMLElement;

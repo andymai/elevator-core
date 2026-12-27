@@ -20,17 +20,13 @@ export class FakeElement extends EventTarget {
       on ? this.#classes.add(name) : this.#classes.delete(name),
   };
 
-  get firstChild(): FakeElement | null {
-    return this.children[0] ?? null;
-  }
-
   appendChild(child: FakeElement): FakeElement {
     this.children.push(child);
     return child;
   }
 
-  removeChild(child: FakeElement): void {
-    this.children.splice(this.children.indexOf(child), 1);
+  replaceChildren(...children: FakeElement[]): void {
+    this.children.splice(0, this.children.length, ...children);
   }
 
   querySelectorAll(): FakeElement[] {

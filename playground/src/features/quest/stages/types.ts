@@ -107,6 +107,8 @@ export type StarFn = (inputs: GradeInputs) => boolean;
 /** Star count earned on a stage. 0 = not passed; 1–3 = grade tiers. */
 export type StarCount = 0 | 1 | 2 | 3;
 
+export const MAX_STARS_PER_STAGE = 3;
+
 /**
  * Curriculum sections used to group stages in the grid navigator.
  * Pinned via union type so a stage with an unrecognised section
