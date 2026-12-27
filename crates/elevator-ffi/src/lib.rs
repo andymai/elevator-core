@@ -38,7 +38,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use elevator_core::builder::SimulationBuilder;
-use elevator_core::components::{Direction, ElevatorPhase, RiderPhase, Velocity};
+use elevator_core::components::{
+    Accel, Direction, ElevatorPhase, RiderPhase, Speed, UnitError, Velocity, Weight,
+};
 use elevator_core::config::SimConfig;
 use elevator_core::dispatch::{
     BuiltinStrategy, DestinationDispatch, EtdDispatch, LookDispatch, NearestCarDispatch,
@@ -628,6 +630,27 @@ where
             fallback
         }
     }
+}
+
+/// Unwrap a unit made from a host number. On an error, record it with the
+/// name of the `field` and return `None`.
+fn checked_unit<T>(field: &str, unit: Result<T, UnitError>) -> Option<T> {
+    unit.map_err(|e| set_last_error(format!("{field}: {e}")))
+        .ok()
+}
+
+/// The stop where a rider is now. When there is none, record the reason and
+/// return `None`.
+fn rider_stop(sim: &Simulation, rider: EntityId) -> Option<EntityId> {
+    let Some(r) = sim.world().rider(rider) else {
+        set_last_error("rider not found");
+        return None;
+    };
+    let stop = r.current_stop();
+    if stop.is_none() {
+        set_last_error("rider has no current stop");
+    }
+    stop
 }
 
 /// Create a new simulation from a RON config on disk.
@@ -2444,7 +2467,7 @@ fn refill_pending_events(ev: &mut EvSim) {
 /// `origin` and `dest` are stop **entity** IDs (from
 /// [`EvStopView::entity_id`]), not config-level `StopId` values.
 /// `weight` is the rider's mass in the same units as
-/// [`EvElevatorView::capacity_kg`].
+/// [`EvElevatorView::capacity_kg`]. It must be finite and not negative.
 ///
 /// On success the new rider's entity id is written to `out_rider_id`.
 ///
@@ -2471,6 +2494,9 @@ pub unsafe extern "C" fn ev_sim_spawn_rider(
         };
         let Some(dest) = entity_from_u64(dest) else {
             set_last_error("invalid dest entity id");
+            return EvStatus::InvalidArg;
+        };
+        let Some(weight) = checked_unit("weight", Weight::try_new(weight)) else {
             return EvStatus::InvalidArg;
         };
         let ev = unsafe { &mut *handle };
@@ -2523,6 +2549,9 @@ pub unsafe extern "C" fn ev_sim_spawn_rider_ex(
         };
         let Some(dest) = entity_from_u64(dest) else {
             set_last_error("invalid dest entity id");
+            return EvStatus::InvalidArg;
+        };
+        let Some(weight) = checked_unit("weight", Weight::try_new(weight)) else {
             return EvStatus::InvalidArg;
         };
 
@@ -3034,13 +3063,13 @@ pub struct EvElevatorParams {
     pub door_transition_ticks: u32,
     /// Ticks the door stays fully open; must be > 0.
     pub door_open_ticks: u32,
-    /// Speed multiplier for Inspection mode; must satisfy `0.0 < x <= 1.0`.
+    /// Speed multiplier for Inspection mode; must be positive and finite.
     pub inspection_speed_factor: f64,
     /// Full-load bypass threshold for upward pickups, or `NaN` for None.
-    /// When non-NaN, must satisfy `0.0 <= x <= 1.0`.
+    /// When non-NaN, must satisfy `0.0 < x <= 1.0`.
     pub bypass_load_up_pct: f64,
     /// Full-load bypass threshold for downward pickups, or `NaN` for None.
-    /// When non-NaN, must satisfy `0.0 <= x <= 1.0`.
+    /// When non-NaN, must satisfy `0.0 < x <= 1.0`.
     pub bypass_load_down_pct: f64,
 }
 
@@ -3088,6 +3117,10 @@ pub unsafe extern "C" fn ev_sim_default_elevator_params(
 /// `restricted_stops` is a `(ptr, count)` pair giving the set of stop
 /// entity ids this elevator cannot serve. Pass `(null, 0)` for no
 /// restrictions. Duplicate entries are deduplicated.
+///
+/// Returns `EvStatus_InvalidArg` if a field of `params` is out of its range
+/// or an entry of `restricted_stops` is not a stop, and
+/// `EvStatus_NotFound` if the line does not exist.
 ///
 /// # Safety
 ///
@@ -3137,11 +3170,19 @@ pub unsafe extern "C" fn ev_sim_add_elevator(
             restricted_set.insert(eid);
         }
 
+        let (Some(max_speed), Some(acceleration), Some(deceleration), Some(weight_capacity)) = (
+            checked_unit("max_speed", Speed::try_new(p.max_speed)),
+            checked_unit("acceleration", Accel::try_new(p.acceleration)),
+            checked_unit("deceleration", Accel::try_new(p.deceleration)),
+            checked_unit("weight_capacity", Weight::try_new(p.weight_capacity)),
+        ) else {
+            return EvStatus::InvalidArg;
+        };
         let core_params = elevator_core::sim::ElevatorParams {
-            max_speed: elevator_core::components::Speed::from(p.max_speed),
-            acceleration: elevator_core::components::Accel::from(p.acceleration),
-            deceleration: elevator_core::components::Accel::from(p.deceleration),
-            weight_capacity: elevator_core::components::Weight::from(p.weight_capacity),
+            max_speed,
+            acceleration,
+            deceleration,
+            weight_capacity,
             door_transition_ticks: p.door_transition_ticks,
             door_open_ticks: p.door_open_ticks,
             restricted_stops: restricted_set,
@@ -3388,6 +3429,9 @@ pub unsafe extern "C" fn ev_sim_reassign_elevator_to_line(
 /// Set the list of stops `elevator_entity_id` is forbidden from
 /// serving. The list replaces the current restriction set entirely.
 /// Pass `count = 0` to clear all restrictions.
+///
+/// Returns `EvStatus_InvalidArg` if an entry is not a stop. The elevator
+/// then keeps its old set.
 ///
 /// # Safety
 ///
@@ -3675,11 +3719,11 @@ pub unsafe extern "C" fn ev_sim_untag_entity(
 /// serves both the rider's stop and the new destination. Otherwise the
 /// route is picked as for a new rider, and it can have more than one leg.
 ///
-/// Returns `EvStatus_NotFound` if the rider has no current stop or no
-/// route to the new destination exists, for example because one of the
-/// two stops is disabled. Returns `EvStatus_InvalidArg` if the new
-/// destination is the rider's stop. After an error, the rider keeps its
-/// route.
+/// Returns `EvStatus_NotFound` if the rider does not exist, has no
+/// current stop, or has no route to the new destination, for example
+/// because one of the two stops is disabled. Returns
+/// `EvStatus_InvalidArg` if the new destination is the rider's stop.
+/// After an error, the rider keeps its route.
 ///
 /// # Safety
 ///
@@ -3705,14 +3749,7 @@ pub unsafe extern "C" fn ev_sim_reroute(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
-        if ev
-            .sim
-            .world()
-            .rider(rider)
-            .and_then(elevator_core::components::Rider::current_stop)
-            .is_none()
-        {
-            set_last_error("rider has no current stop");
+        if rider_stop(&ev.sim, rider).is_none() {
             return EvStatus::NotFound;
         }
         match ev.sim.reroute_to(RiderId::from(rider), dest) {
@@ -3841,6 +3878,9 @@ pub unsafe extern "C" fn ev_sim_rider_tag(
 /// `group_id`. Convenience wrapper for the common "send this rider via
 /// this group" case.
 ///
+/// Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+/// rider then keeps its route.
+///
 /// # Safety
 ///
 /// `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -3887,8 +3927,8 @@ pub unsafe extern "C" fn ev_sim_set_rider_route_direct(
 /// Replace a rider's remaining route with a multi-leg route built from
 /// `shortest_route(rider's current_stop → to_stop)`.
 ///
-/// Returns `EvStatus_NotFound` if no route exists or the rider has
-/// no current stop.
+/// Returns `EvStatus_NotFound` if the rider does not exist or has no
+/// current stop, or if no route exists.
 ///
 /// # Safety
 ///
@@ -3915,13 +3955,7 @@ pub unsafe extern "C" fn ev_sim_set_rider_route_shortest(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
-        let Some(from) = ev
-            .sim
-            .world()
-            .rider(rider)
-            .and_then(elevator_core::components::Rider::current_stop)
-        else {
-            set_last_error("rider has no current stop");
+        let Some(from) = rider_stop(&ev.sim, rider) else {
             return EvStatus::NotFound;
         };
         let Some(route) = ev.sim.shortest_route(from, to) else {
@@ -3942,6 +3976,9 @@ pub unsafe extern "C" fn ev_sim_set_rider_route_shortest(
 /// Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
 /// A `Resident` rider goes back to `Waiting`. The route's first leg origin
 /// must match the rider's current stop.
+///
+/// Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+/// rider then keeps its route.
 ///
 /// # Safety
 ///
@@ -3990,8 +4027,8 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_direct(
 /// from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
 /// goes back to `Waiting`.
 ///
-/// Returns `EvStatus_NotFound` if the rider has no current stop or
-/// no route exists.
+/// Returns `EvStatus_NotFound` if the rider does not exist or has no
+/// current stop, or if no route exists.
 ///
 /// # Safety
 ///
@@ -4018,13 +4055,7 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_shortest(
         };
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
-        let Some(from) = ev
-            .sim
-            .world()
-            .rider(rider)
-            .and_then(elevator_core::components::Rider::current_stop)
-        else {
-            set_last_error("rider has no current stop");
+        let Some(from) = rider_stop(&ev.sim, rider) else {
             return EvStatus::NotFound;
         };
         let Some(route) = ev.sim.shortest_route(from, to) else {
@@ -4043,6 +4074,10 @@ pub unsafe extern "C" fn ev_sim_reroute_rider_shortest(
 }
 
 /// Replace a rider's allowed-stops set. Pass `count = 0` to clear.
+///
+/// Returns `EvStatus_NotFound` if the rider does not exist, and
+/// `EvStatus_InvalidArg` if an entry is not a stop. The rider then keeps
+/// its old set.
 ///
 /// # Safety
 ///
@@ -4087,6 +4122,14 @@ pub unsafe extern "C" fn ev_sim_set_rider_access(
         }
         // Safety: validity guaranteed by caller.
         let ev = unsafe { &mut *handle };
+        let unknown = set.iter().filter(|&&id| ev.sim.world().stop(id).is_none());
+        if ev.sim.world().rider(rider).is_some()
+            && let Some(&id) = unknown.min()
+        {
+            let e = elevator_core::error::SimError::NotAStop(id);
+            set_last_error(format!("set_rider_access: {e}"));
+            return EvStatus::InvalidArg;
+        }
         match ev.sim.set_rider_access(rider, set) {
             Ok(()) => EvStatus::Ok,
             Err(e) => {

@@ -986,17 +986,17 @@ typedef struct EvElevatorParams {
      */
     uint32_t door_open_ticks;
     /**
-     * Speed multiplier for Inspection mode; must satisfy `0.0 < x <= 1.0`.
+     * Speed multiplier for Inspection mode; must be positive and finite.
      */
     double inspection_speed_factor;
     /**
      * Full-load bypass threshold for upward pickups, or `NaN` for None.
-     * When non-NaN, must satisfy `0.0 <= x <= 1.0`.
+     * When non-NaN, must satisfy `0.0 < x <= 1.0`.
      */
     double bypass_load_up_pct;
     /**
      * Full-load bypass threshold for downward pickups, or `NaN` for None.
-     * When non-NaN, must satisfy `0.0 <= x <= 1.0`.
+     * When non-NaN, must satisfy `0.0 < x <= 1.0`.
      */
     double bypass_load_down_pct;
 } EvElevatorParams;
@@ -1636,7 +1636,7 @@ uint32_t ev_sim_pending_event_count(struct EvSim *handle);
  * `origin` and `dest` are stop **entity** IDs (from
  * [`EvStopView::entity_id`]), not config-level `StopId` values.
  * `weight` is the rider's mass in the same units as
- * [`EvElevatorView::capacity_kg`].
+ * [`EvElevatorView::capacity_kg`]. It must be finite and not negative.
  *
  * On success the new rider's entity id is written to `out_rider_id`.
  *
@@ -1792,6 +1792,10 @@ enum EvStatus ev_sim_default_elevator_params(struct EvElevatorParams *out_params
  * entity ids this elevator cannot serve. Pass `(null, 0)` for no
  * restrictions. Duplicate entries are deduplicated.
  *
+ * Returns `EvStatus_InvalidArg` if a field of `params` is out of its range
+ * or an entry of `restricted_stops` is not a stop, and
+ * `EvStatus_NotFound` if the line does not exist.
+ *
  * # Safety
  *
  * - `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -1872,6 +1876,9 @@ enum EvStatus ev_sim_reassign_elevator_to_line(struct EvSim *handle,
  * serving. The list replaces the current restriction set entirely.
  * Pass `count = 0` to clear all restrictions.
  *
+ * Returns `EvStatus_InvalidArg` if an entry is not a stop. The elevator
+ * then keeps its old set.
+ *
  * # Safety
  *
  * `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -1948,11 +1955,11 @@ enum EvStatus ev_sim_untag_entity(struct EvSim *handle, uint64_t entity_id, cons
  * serves both the rider's stop and the new destination. Otherwise the
  * route is picked as for a new rider, and it can have more than one leg.
  *
- * Returns `EvStatus_NotFound` if the rider has no current stop or no
- * route to the new destination exists, for example because one of the
- * two stops is disabled. Returns `EvStatus_InvalidArg` if the new
- * destination is the rider's stop. After an error, the rider keeps its
- * route.
+ * Returns `EvStatus_NotFound` if the rider does not exist, has no
+ * current stop, or has no route to the new destination, for example
+ * because one of the two stops is disabled. Returns
+ * `EvStatus_InvalidArg` if the new destination is the rider's stop.
+ * After an error, the rider keeps its route.
  *
  * # Safety
  *
@@ -1999,6 +2006,9 @@ enum EvStatus ev_sim_rider_tag(struct EvSim *handle, uint64_t rider_entity_id, u
  * `group_id`. Convenience wrapper for the common "send this rider via
  * this group" case.
  *
+ * Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+ * rider then keeps its route.
+ *
  * # Safety
  *
  * `handle` must be a valid pointer returned by [`ev_sim_create`].
@@ -2013,8 +2023,8 @@ enum EvStatus ev_sim_set_rider_route_direct(struct EvSim *handle,
  * Replace a rider's remaining route with a multi-leg route built from
  * `shortest_route(rider's current_stop → to_stop)`.
  *
- * Returns `EvStatus_NotFound` if no route exists or the rider has
- * no current stop.
+ * Returns `EvStatus_NotFound` if the rider does not exist or has no
+ * current stop, or if no route exists.
  *
  * # Safety
  *
@@ -2028,6 +2038,9 @@ enum EvStatus ev_sim_set_rider_route_shortest(struct EvSim *handle,
  * Give a `Waiting` or `Resident` rider a single-leg route via `group_id`.
  * A `Resident` rider goes back to `Waiting`. The route's first leg origin
  * must match the rider's current stop.
+ *
+ * Returns `EvStatus_InvalidArg` if `to_stop_entity_id` is not a stop. The
+ * rider then keeps its route.
  *
  * # Safety
  *
@@ -2044,8 +2057,8 @@ enum EvStatus ev_sim_reroute_rider_direct(struct EvSim *handle,
  * from `shortest_route(rider's current_stop → to_stop)`. A `Resident` rider
  * goes back to `Waiting`.
  *
- * Returns `EvStatus_NotFound` if the rider has no current stop or
- * no route exists.
+ * Returns `EvStatus_NotFound` if the rider does not exist or has no
+ * current stop, or if no route exists.
  *
  * # Safety
  *
@@ -2057,6 +2070,10 @@ enum EvStatus ev_sim_reroute_rider_shortest(struct EvSim *handle,
 
 /**
  * Replace a rider's allowed-stops set. Pass `count = 0` to clear.
+ *
+ * Returns `EvStatus_NotFound` if the rider does not exist, and
+ * `EvStatus_InvalidArg` if an entry is not a stop. The rider then keeps
+ * its old set.
  *
  * # Safety
  *

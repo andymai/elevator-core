@@ -246,6 +246,11 @@ const fn default_true() -> bool {
     true
 }
 
+/// Whether `pct` is a load fraction that can act as a bypass threshold.
+pub(crate) fn is_valid_bypass_pct(pct: f64) -> bool {
+    pct > 0.0 && pct <= 1.0
+}
+
 impl Elevator {
     /// Current operational phase.
     #[must_use]
@@ -353,11 +358,17 @@ impl Elevator {
     }
 
     /// Mutator for the upward full-load bypass threshold.
+    ///
+    /// Dispatch ignores a value that is not in `(0.0, 1.0]`, the same as
+    /// `None`.
     pub const fn set_bypass_load_up_pct(&mut self, pct: Option<f64>) {
         self.bypass_load_up_pct = pct;
     }
 
     /// Mutator for the downward full-load bypass threshold.
+    ///
+    /// Dispatch ignores a value that is not in `(0.0, 1.0]`, the same as
+    /// `None`.
     pub const fn set_bypass_load_down_pct(&mut self, pct: Option<f64>) {
         self.bypass_load_down_pct = pct;
     }

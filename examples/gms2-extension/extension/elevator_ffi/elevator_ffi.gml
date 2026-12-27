@@ -216,9 +216,9 @@ function ev_event_decode(_buf, _offset) {
 //   "bypass_load_up_pct and bypass_load_down_pct: NaN encodes
 //    Option::None; any finite value is treated as Some(v)."
 //
-// Passing `0` to disable bypass would silently configure
-// "bypass-at-0%-load" (i.e. always bypass) — set the field to
-// `EV_BYPASS_NONE` (or leave it unset on the struct) to opt out.
+// `0` does not turn bypass off. ev_sim_add_elevator refuses a value that
+// is not in (0.0, 1.0]. To opt out, set the field to `EV_BYPASS_NONE` (or
+// leave it unset on the struct).
 #macro EV_BYPASS_NONE NaN
 
 /// Spawn a rider from origin → dest with the given weight (kg).
@@ -277,10 +277,9 @@ function ev_sim_add_stop_easy(_handle, _line_entity_id, _name, _position) {
 ///
 /// `bypass_load_up_pct` / `bypass_load_down_pct` are optional: set them
 /// to `EV_BYPASS_NONE` (or omit the field entirely) to disable bypass;
-/// a finite value in `[0.0, 1.0]` enables bypass at that load fraction.
-/// Passing `0` here silently means "bypass at 0% load" (i.e. always
-/// bypass) — the helper substitutes `EV_BYPASS_NONE` for missing fields
-/// so the safe default is "disabled", not "always on".
+/// a value in `(0.0, 1.0]` enables bypass at that load fraction. The call
+/// fails for any other value, also for `0`. The helper substitutes
+/// `EV_BYPASS_NONE` for missing fields, so the default is "disabled".
 ///
 /// Builds the EvElevatorParams scratch buffer using the layout offsets
 /// auto-generated in elevator_ffi_layout.gml so a future field shuffle
