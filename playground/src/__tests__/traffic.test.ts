@@ -90,6 +90,31 @@ describe("TrafficDriver — phase schedule", () => {
     expect(spawns).toBeLessThanOrEqual(64);
   });
 
+  it("uses the rate and the stops of each phase in a step that spans several", () => {
+    const d = new TrafficDriver(1);
+    d.setPhases([
+      { ...FLAT(2, 60), originWeights: [1, 0, 0] },
+      FLAT(3, 0),
+      { ...FLAT(5, 60), originWeights: [0, 1, 0] },
+    ]);
+    const origins = d.drainSpawns(snapshotWithStops(3), 11).map((spec) => spec.originStopId);
+    expect(origins).toEqual([0, 0, 1, 1, 1, 1, 1, 0]);
+    expect(d.currentPhaseIndex()).toBe(0);
+    expect(d.phaseProgress()).toBeCloseTo(0.1, 6);
+  });
+
+  it("gives the same riders for any size of step", () => {
+    const riders = (step: number): number => {
+      const d = new TrafficDriver(3);
+      d.setPhases([FLAT(0.7, 600), FLAT(0.3, 0), FLAT(1.1, 300)]);
+      let count = 0;
+      for (let i = 0; i < 60 / step; i += 1)
+        count += d.drainSpawns(snapshotWithStops(3), step).length;
+      return count;
+    };
+    expect(Math.abs(riders(1 / 64) - riders(4))).toBeLessThanOrEqual(1);
+  });
+
   it("honours originWeights — zero weights are excluded", () => {
     const d = new TrafficDriver(7);
     d.setPhases([
