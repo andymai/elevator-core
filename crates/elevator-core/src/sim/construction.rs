@@ -189,8 +189,8 @@ impl Simulation {
     /// # Errors
     ///
     /// Returns [`SimError::InvalidConfig`] if the configuration has zero stops,
-    /// duplicate stop IDs, zero elevators, non-positive physics parameters,
-    /// invalid starting stops, or non-positive tick rate.
+    /// duplicate stop or elevator IDs, zero elevators, non-positive physics
+    /// parameters, invalid starting stops, or non-positive tick rate.
     pub fn new(
         config: &SimConfig,
         dispatch: impl DispatchStrategy + 'static,
@@ -926,7 +926,23 @@ impl Simulation {
         for elev in elevators {
             Self::validate_elevator_config(elev, building)?;
         }
+        Self::validate_unique_elevator_ids(elevators)
+    }
 
+    /// Reject two cars with the same id: `Simulation::elevator_entity`
+    /// can only resolve one of them.
+    fn validate_unique_elevator_ids<'a>(
+        elevators: impl IntoIterator<Item = &'a crate::config::ElevatorConfig>,
+    ) -> Result<(), SimError> {
+        let mut seen = HashSet::new();
+        for elev in elevators {
+            if !seen.insert(elev.id) {
+                return Err(SimError::InvalidConfig {
+                    field: "elevators.id",
+                    reason: format!("duplicate elevator id {}", elev.id),
+                });
+            }
+        }
         Ok(())
     }
 
@@ -1054,6 +1070,8 @@ impl Simulation {
                 }
             }
         }
+
+        Self::validate_unique_elevator_ids(line_configs.iter().flat_map(|lc| &lc.elevators))?;
 
         // At least one line with at least one elevator.
         let has_elevator = line_configs.iter().any(|lc| !lc.elevators.is_empty());

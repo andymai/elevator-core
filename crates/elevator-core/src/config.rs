@@ -131,10 +131,11 @@ pub struct BuildingConfig {
 /// Configuration for a single elevator car.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ElevatorConfig {
-    /// Numeric identifier for this elevator, unique within the config.
+    /// Numeric identifier for this elevator.
     ///
-    /// Mapped to an [`EntityId`](crate::entity::EntityId) at construction
-    /// time; not used at runtime. See [`ElevatorConfigId`].
+    /// Must be unique in the config, across all lines. Resolve it to an
+    /// [`EntityId`](crate::entity::EntityId) with
+    /// [`Simulation::elevator_entity`](crate::sim::Simulation::elevator_entity).
     pub id: ElevatorConfigId,
     /// Human-readable elevator name, displayed in UIs and logs.
     pub name: String,
@@ -250,6 +251,9 @@ impl Default for ElevatorConfig {
     ///
     /// `starting_stop` defaults to `StopId(0)` — the conventional lobby
     /// id. Override if your config uses a different bottom-stop id.
+    ///
+    /// `id` defaults to `ElevatorConfigId(0)`. Give each car its own id
+    /// when the config has more than one.
     fn default() -> Self {
         Self {
             id: ElevatorConfigId(0),
