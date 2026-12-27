@@ -84,11 +84,11 @@ SimConfig(
                 id: 0,
                 name: "Loop Service",
                 lines: [1],
-                // `LoopSweep` is the only-or-`LoopSchedule` choice for
-                // Loop groups. Picked here because the demo emphasises
+                // Loop groups accept only `LoopSweep` or
+                // `LoopSchedule`. Picked here because the demo emphasises
                 // call-driven patrol over fixed-headway timetabling;
                 // swap to `LoopSchedule` for a predictable-cadence
-                // people-mover feel (PRs #818 + #820).
+                // people-mover feel.
                 dispatch: LoopSweep,
             ),
         ]),

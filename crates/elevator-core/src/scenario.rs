@@ -248,11 +248,14 @@ fn evaluate_condition(
             passed: metrics.max_wait_time() < *threshold,
             actual_value: metrics.max_wait_time() as f64,
         },
-        Condition::P95WaitBelow(threshold) => ConditionResult {
-            condition: condition.clone(),
-            passed: metrics.p95_wait_time() < *threshold,
-            actual_value: metrics.p95_wait_time() as f64,
-        },
+        Condition::P95WaitBelow(threshold) => {
+            let p95 = metrics.p95_wait_time();
+            ConditionResult {
+                condition: condition.clone(),
+                passed: p95 < *threshold,
+                actual_value: p95 as f64,
+            }
+        }
         Condition::ThroughputAbove(threshold) => ConditionResult {
             condition: condition.clone(),
             passed: metrics.throughput() > *threshold,

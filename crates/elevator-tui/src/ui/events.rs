@@ -20,13 +20,8 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, state: &AppState, sim: &Simulatio
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(palette::border_style(pane_focused))
-        .title(super::bracketed_title(
-            "events",
-            Some(filter_summary(state, focused)),
-        ));
+        .border_style(palette::border_style(pane_focused));
     let inner = block.inner(area);
-    frame.render_widget(block, area);
 
     let visible_height = inner.height as usize;
     // Pre-format each visible event so we can feed the body string both
@@ -48,6 +43,10 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, state: &AppState, sim: &Simulatio
     // shows an empty pane when the user has scrolled past the end.
     let max_scroll = formatted.len().saturating_sub(visible_height.max(1));
     let scroll = state.events_scroll.min(max_scroll);
+    state.events_max_scroll.set(max_scroll);
+    let title = super::bracketed_title("events", Some(filter_summary(state, focused, scroll)));
+    frame.render_widget(block.title(title), area);
+
     let items: Vec<ListItem<'_>> = formatted
         .drain(scroll..)
         .take(visible_height)
@@ -62,9 +61,13 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, state: &AppState, sim: &Simulatio
     frame.render_widget(List::new(items), inner);
 }
 
-/// Build the suffix shown in the bracketed panel title — filter and
-/// optional follow target.
-fn filter_summary(state: &AppState, focused: Option<elevator_core::entity::EntityId>) -> String {
+/// Build the suffix shown in the bracketed panel title — filter, optional
+/// follow target and the scroll offset on screen.
+fn filter_summary(
+    state: &AppState,
+    focused: Option<elevator_core::entity::EntityId>,
+    scroll: usize,
+) -> String {
     let cats: Vec<&'static str> = ALL_CATEGORIES_ORDERED
         .iter()
         .copied()
@@ -87,10 +90,10 @@ fn filter_summary(state: &AppState, focused: Option<elevator_core::entity::Entit
     } else {
         format!(" · /{}", state.events_filter)
     };
-    let scroll = if state.events_scroll == 0 {
+    let scroll = if scroll == 0 {
         String::new()
     } else {
-        format!(" · scroll {}", state.events_scroll)
+        format!(" · scroll {scroll}")
     };
     format!("filter [{cats_str}]{follow}{needle}{scroll}")
 }
@@ -110,7 +113,7 @@ const fn category_color(category: EventCategory) -> ratatui::style::Color {
 }
 
 /// Categories in the same order as the digit hotkeys (1 = first).
-const ALL_CATEGORIES_ORDERED: &[(EventCategory, &str)] = &[
+pub(crate) const ALL_CATEGORIES_ORDERED: &[(EventCategory, &str)] = &[
     (EventCategory::Elevator, "Elev"),
     (EventCategory::Rider, "Rdr"),
     (EventCategory::Dispatch, "Dsp"),

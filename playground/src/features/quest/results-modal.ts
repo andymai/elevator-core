@@ -10,7 +10,7 @@
  */
 
 import { requireElement } from "./dom-utils";
-import type { GradeInputs } from "./stages";
+import { MAX_STARS_PER_STAGE, type GradeInputs } from "./stages";
 import type { StageResult } from "./stage-runner";
 
 export interface ResultsModalHandles {
@@ -66,18 +66,17 @@ export function showResults(
   onNext?: () => void,
 ): void {
   if (result.passed) {
-    handles.title.textContent = result.stars === 3 ? "Mastered!" : "Passed";
-    handles.stars.textContent = "★".repeat(result.stars) + "☆".repeat(3 - result.stars);
+    handles.title.textContent = result.stars === MAX_STARS_PER_STAGE ? "Mastered!" : "Passed";
+    handles.stars.textContent =
+      "★".repeat(result.stars) + "☆".repeat(MAX_STARS_PER_STAGE - result.stars);
   } else {
     handles.title.textContent = "Did not pass";
     handles.stars.textContent = "";
   }
   handles.detail.textContent = formatDetail(result.grade, result.passed, failHint);
 
-  // Bind a fresh retry handler each show so a previous run's
-  // closure doesn't leak. Same for close — `addEventListener` with
-  // `{ once: true }` keeps us from accumulating listeners across
-  // many runs.
+  // Assign `onclick` on each show: it replaces the handler of the
+  // previous run, where `addEventListener` would add one more.
   handles.retry.onclick = () => {
     hideResults(handles);
     onRetry();

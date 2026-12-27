@@ -167,6 +167,11 @@ impl RepositionerSet {
         self.strategies.contains_key(&group)
     }
 
+    /// Strategy map for snapshot serialization.
+    pub const fn strategies(&self) -> &BTreeMap<GroupId, Box<dyn RepositionStrategy>> {
+        &self.strategies
+    }
+
     /// Mutable strategy map for the reposition phase.
     pub const fn strategies_mut(&mut self) -> &mut BTreeMap<GroupId, Box<dyn RepositionStrategy>> {
         &mut self.strategies

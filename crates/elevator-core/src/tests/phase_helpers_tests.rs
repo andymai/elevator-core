@@ -177,3 +177,22 @@ fn new_is_empty_and_demo_is_prebuilt() {
     assert!(sim.stop_entity(StopId(0)).is_some());
     assert!(sim.stop_entity(StopId(1)).is_some());
 }
+
+#[test]
+fn event_category_all_lists_every_variant() {
+    // No wildcard arm: a new variant does not compile here until it has a
+    // position. Add that position to the list below too.
+    const fn position(category: EventCategory) -> usize {
+        match category {
+            EventCategory::Elevator => 0,
+            EventCategory::Rider => 1,
+            EventCategory::Dispatch => 2,
+            EventCategory::Topology => 3,
+            EventCategory::Reposition => 4,
+            EventCategory::Direction => 5,
+            EventCategory::Observability => 6,
+        }
+    }
+    let positions: Vec<usize> = EventCategory::ALL.iter().copied().map(position).collect();
+    assert_eq!(positions, [0, 1, 2, 3, 4, 5, 6]);
+}

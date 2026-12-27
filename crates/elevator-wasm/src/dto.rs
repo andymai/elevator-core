@@ -1008,6 +1008,17 @@ pub enum EventDto {
         /// [`DispatchStrategy::restore_config`](elevator_core::dispatch::DispatchStrategy::restore_config).
         reason: String,
     },
+    /// Snapshot restore could not apply the saved settings of the
+    /// reposition strategy; the strategy runs with its defaults.
+    RepositionConfigNotRestored {
+        /// `0` for this variant — the underlying core event carries no tick.
+        tick: u64,
+        /// Group id whose reposition strategy runs with defaults.
+        group: u32,
+        /// Error from
+        /// [`RepositionStrategy::restore_config`](elevator_core::dispatch::RepositionStrategy::restore_config).
+        reason: String,
+    },
 
     // ── Forward-compat fallback ─────────────────────────────────────
     /// Fallback for core `Event` variants that this binding does not
@@ -1481,6 +1492,13 @@ impl From<Event> for EventDto {
                 group: group.0,
                 reason,
             },
+            Event::RepositionConfigNotRestored { group, reason } => {
+                Self::RepositionConfigNotRestored {
+                    tick: 0,
+                    group: group.0,
+                    reason,
+                }
+            }
 
             // ── Forward-compat fallback for new Event variants ──────
             // `Event` is `#[non_exhaustive]`; future variants land here

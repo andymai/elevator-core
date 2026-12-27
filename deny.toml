@@ -48,7 +48,10 @@ confidence-threshold = 0.8
 [bans]
 # The bevy dependency tree brings in transitive duplicates; warn rather than fail.
 multiple-versions = "warn"
-wildcards = "allow"
+wildcards = "deny"
+# The path dependencies have no version. The crates that use them are not
+# published.
+allow-wildcard-paths = true
 
 [sources]
 # Deny unknown registries and git sources.

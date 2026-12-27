@@ -58,6 +58,7 @@ export function nextStage(currentId: string): Stage | undefined {
   return STAGES[idx + 1];
 }
 
+export { MAX_STARS_PER_STAGE } from "./types";
 export type {
   Stage,
   StageSection,

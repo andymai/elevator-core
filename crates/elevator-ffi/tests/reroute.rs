@@ -83,6 +83,7 @@ fn build(test_name: &str) -> *mut EvSim {
     std::fs::write(&path, THREE_GROUPS).expect("write temp ron");
     let c_path = CString::new(path.to_str().expect("utf-8 path")).unwrap();
     let sim = unsafe { ev_sim_create(c_path.as_ptr()) };
+    std::fs::remove_file(&path).expect("remove temp ron");
     assert!(!sim.is_null(), "failed to build sim: {}", last_error());
     sim
 }

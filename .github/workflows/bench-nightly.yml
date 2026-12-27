@@ -200,10 +200,29 @@ jobs:
               `Full artifact: criterion-output-${{ github.run_id }}`,
               `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
             ].join('\n');
+            // A regression stays above the median for many nights, so the
+            // oldest open issue collects the later reports.
+            const titleStart = 'Bench regression on ';
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo,
+              state: 'open',
+              creator: 'github-actions[bot]',
+              sort: 'created',
+              direction: 'asc',
+              per_page: 100,
+            });
+            const issue = open.find((i) => i.title.startsWith(titleStart));
+            if (issue) {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: issue.number,
+                body,
+              });
+              return;
+            }
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `Bench regression on ${new Date().toISOString().slice(0,10)}`,
+              ...context.repo,
+              title: titleStart + new Date().toISOString().slice(0, 10),
               body,
               labels: ['perf', 'automated'],
             });

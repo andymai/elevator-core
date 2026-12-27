@@ -22,11 +22,6 @@ const sharedRules = {
     { allowNumber: true, allowBoolean: true },
   ],
   "@typescript-eslint/no-unnecessary-condition": "error",
-  "@typescript-eslint/no-unsafe-assignment": "off",
-  "@typescript-eslint/no-unsafe-member-access": "off",
-  "@typescript-eslint/no-unsafe-call": "off",
-  "@typescript-eslint/no-unsafe-return": "off",
-  "@typescript-eslint/no-unsafe-argument": "off",
   "@typescript-eslint/no-this-alias": "error",
   "@typescript-eslint/prefer-readonly": "error",
   "@typescript-eslint/ban-ts-comment": [

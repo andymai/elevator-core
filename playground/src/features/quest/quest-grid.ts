@@ -14,7 +14,7 @@
  */
 
 import { clearChildren, requireElement } from "./dom-utils";
-import { STAGES } from "./stages";
+import { MAX_STARS_PER_STAGE, STAGES } from "./stages";
 import type { Stage, StageSection, StarCount } from "./stages";
 import { loadBestStars } from "./storage";
 
@@ -44,8 +44,6 @@ const SECTION_ORDER: readonly StageSection[] = [
   "events-manual",
   "topology",
 ];
-
-const MAX_STARS_PER_STAGE = 3;
 
 export function wireQuestGrid(): QuestGridHandles {
   return {
@@ -126,7 +124,7 @@ function buildCard(stage: Stage, stars: StarCount, onPick: (stageId: string) => 
   starGlyphs.classList.add(stars > 0 ? "text-accent" : "text-content-disabled");
   starGlyphs.setAttribute(
     "aria-label",
-    stars === 0 ? "no stars earned" : `${stars} of 3 stars earned`,
+    stars === 0 ? "no stars earned" : `${stars} of ${MAX_STARS_PER_STAGE} stars earned`,
   );
   starGlyphs.textContent = "★".repeat(stars) + "☆".repeat(MAX_STARS_PER_STAGE - stars);
   top.appendChild(starGlyphs);
