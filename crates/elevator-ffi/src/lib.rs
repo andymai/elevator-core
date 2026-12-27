@@ -1146,9 +1146,11 @@ pub unsafe extern "C" fn ev_sim_reposition_id(
 /// can still move at that point. Writes the actual tick count to
 /// `*out_ticks_run` on both success and timeout.
 ///
-/// The events of the run are discarded, and so are events that wait for
-/// [`ev_sim_drain_events`]. Drain the events first if you need those. The
-/// run sends no messages to the log callback or the log queue.
+/// A run of one tick or more discards its events, and also the events that
+/// no call to [`ev_sim_drain_events`] took from the sim yet. Drain the
+/// events first if you need those. Events that did not fit in the buffer of
+/// the last drain stay queued. The run sends no messages to the log callback
+/// or the log queue.
 ///
 /// Returns `EvStatus_Ok` if this occurs within `max_ticks`,
 /// `EvStatus_InvalidArg` if a rider is still under way (loop guard).

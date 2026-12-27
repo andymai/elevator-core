@@ -119,7 +119,7 @@ The string discriminator narrows `r.value` and `r.error` per branch without a ma
 A small set of methods still throw rather than returning a Result-shape:
 
 - The `WasmSim` constructor (matches the JS-idiomatic "constructors throw" pattern)
-- `sim.assignedCarsByLine(stop, direction)` and `sim.bestEta(stop, direction)` — these return `bigint[]` and reusing the Result-shape would require introducing a fourth result type for one call site each. They throw on bad direction strings; wrap in `try/catch` if you can't statically guarantee `"up" / "down"`.
+- `sim.assignedCarsByLine(stop, direction)` and `sim.bestEta(stop, direction)` — these return `bigint[]` and reusing the Result-shape would require one more result type for one call site each. They throw on bad direction strings; wrap in `try/catch` if you can't statically guarantee `"up" / "down"`.
 
 ### Events
 

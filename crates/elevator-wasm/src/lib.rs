@@ -2003,8 +2003,9 @@ impl WasmSim {
     /// still move at that point. Returns the number of ticks actually run,
     /// which is `0` if no rider is under way.
     ///
-    /// The events of the run are discarded, and so are events that wait
-    /// for `drainEvents`. Call `drainEvents` first if you need those.
+    /// A run of one tick or more discards its events, and also the events
+    /// that wait for `drainEvents`. Call `drainEvents` first if you need
+    /// those.
     ///
     /// # Errors
     ///
