@@ -138,7 +138,11 @@ impl Simulation {
     ///
     /// # Errors
     ///
-    /// Returns [`SimError::LineNotFound`] if the line entity does not exist.
+    /// - [`SimError::LineNotFound`] if the line entity does not exist.
+    /// - [`SimError::NotAStop`] if an entry of `params.restricted_stops` is
+    ///   not a stop.
+    /// - [`SimError::InvalidConfig`] if the physics or `starting_position`
+    ///   are invalid, or if the line has no room for one more car.
     pub fn add_elevator(
         &mut self,
         params: &ElevatorParams,
@@ -175,6 +179,7 @@ impl Simulation {
             .ok_or(SimError::LineNotFound(line))?;
 
         let (group_idx, line_idx) = self.find_line(line)?;
+        self.require_stops(params.restricted_stops.iter().copied())?;
 
         // Enforce max_cars limit.
         if let Some(max) = self.world.line(line).and_then(Line::max_cars) {
