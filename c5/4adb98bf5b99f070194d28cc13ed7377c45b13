@@ -1,0 +1,41 @@
+crates/elevator-ffi/tests/input_errors.rs
+  s_b0482ed9d21681::t_ccb3ca54971541 188-206
+  s_b0482ed9d21681::t_9948ee41554e9a 187
+crates/elevator-wasm/tests/input_errors.rs
+  s_b0482ed9d21681::t_ccb3ca54971541 57-71
+  s_b0482ed9d21681::t_67f987077c65d9 56
+crates/elevator-ffi/src/lib.rs
+  s_b0482ed9d21681::t_ccb3ca54971541 4128
+  s_53389b109e49fd::t_ea3e4239d98df0 4078-4080,4126-4127
+examples/gms2-extension/extension/elevator_ffi/elevator_ffi.gml
+  s_b0482ed9d21681::t_ccb3ca54971541 219-221,280-282
+crates/elevator-wasm/src/lib.rs
+  s_b0482ed9d21681::t_ccb3ca54971541 2130
+  s_53389b109e49fd::t_616c5ad24d0195 2122,2128-2129,2134
+crates/elevator-ffi/include/elevator_ffi.h
+  s_b0482ed9d21681::t_0780db1776014a 2074-2076
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c54adb98bf5b99f070194d28cc13ed7377c45b13",
+  "prompts": {},
+  "sessions": {
+    "s_53389b109e49fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1d82b00a-508f-49e2-8f84-14a79bc54779",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    },
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
