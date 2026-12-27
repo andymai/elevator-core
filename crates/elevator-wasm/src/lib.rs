@@ -468,7 +468,7 @@ impl WasmSim {
     ///
     /// # Errors
     ///
-    /// Returns a Result-shaped object: `{ kind: "ok", value: bigint }`
+    /// Returns a Result-shaped object: `{ kind: "ok", value: number }`
     /// on success, or `{ kind: "err", error: "..." }` if either stop
     /// id is unknown, the rider is rejected by the sim, or the
     /// `(origin, destination)` route can't be auto-detected.
