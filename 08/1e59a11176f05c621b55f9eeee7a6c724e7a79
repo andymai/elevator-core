@@ -1,0 +1,21 @@
+playground/src/__tests__/quest-stage-runs.test.ts
+  s_16e4c3aefa66e5::t_9c35c5f0f86447 100-124
+playground/src/features/quest/worker.ts
+  s_16e4c3aefa66e5::t_eac987f5b3457a 46-50,204-207,209-211,234-236,287-289,293-294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "081e59a11176f05c621b55f9eeee7a6c724e7a79",
+  "prompts": {},
+  "sessions": {
+    "s_16e4c3aefa66e5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1e0bb5d-a6d5-415e-99cf-262d4d8a7573",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
