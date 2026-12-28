@@ -76,7 +76,7 @@ export const API_REFERENCE: readonly ApiEntry[] = [
     name: "holdDoor",
     signature: "holdDoor(carRef, ticks): void",
     description:
-      "Hold the car's doors open for the given number of extra ticks. If the doors are not open, the hold waits for the next stop. Calling again before the timer elapses extends the hold; cancelDoorHold clears it.",
+      "Hold the car's doors open for the given number of extra ticks. If the doors are not open, the hold waits until they are next fully open. Calling again before the timer elapses extends the hold; cancelDoorHold clears it.",
   },
   {
     name: "cancelDoorHold",
