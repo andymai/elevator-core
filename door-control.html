@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-618036a9.js";
+            window.path_to_searchindex_js = "searchindex-ab920b25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -245,12 +245,14 @@ sim.set_door_open_ticks(elev, 15).unwrap();
 <tbody>
 <tr><td><code>sim.open_door(elev)</code></td><td><code>Open</code></td><td>Open doors now, or on arrival at the next stop</td></tr>
 <tr><td><code>sim.close_door(elev)</code></td><td><code>Close</code></td><td>Close doors now, or as soon as loading finishes</td></tr>
-<tr><td><code>sim.hold_door(elev, ticks)</code></td><td><code>HoldOpen { ticks }</code></td><td>Extend the open dwell by <code>ticks</code> (cumulative)</td></tr>
-<tr><td><code>sim.cancel_door_hold(elev)</code></td><td><code>CancelHold</code></td><td>Cancel any pending hold extension</td></tr>
+<tr><td><code>sim.hold_door(elev, ticks)</code></td><td><code>HoldOpen { ticks }</code></td><td>Extend the open dwell by <code>ticks</code> (cumulative), now or when the doors are next fully open</td></tr>
+<tr><td><code>sim.cancel_door_hold(elev)</code></td><td><code>CancelHold</code></td><td>Cancel the holds made before this call, including a hold that still waits</td></tr>
 </tbody>
 </table>
 </div>
-<p>Commands are queued on the target elevator and processed at the start of the Doors phase. Commands that are not yet valid (e.g., <code>Open</code> while already opening) stay queued until they become applicable.</p>
+<p>Commands are queued on the target elevator and processed at the start of the Doors phase. Commands that are not yet valid (e.g., <code>Open</code> or <code>HoldOpen</code> while the car moves) stay queued until they become applicable.</p>
+<p>A hold applies to one stop only, and the doors close when it ends. <code>close_door()</code> ends a hold on open doors, but it does not remove a hold that waits. A hold also stays when you disable the car and enable it again. <code>eta()</code> and <code>best_eta()</code> do not count a hold that waits.</p>
+<p>A car keeps 16 commands in its queue. Over that limit, it drops the oldest hold, or the oldest command when no hold is in the queue. A game can thus call <code>open_door()</code> and <code>hold_door()</code> on each tick. The <code>open_door()</code> that waits for the next stop stays, with the newest 15 holds.</p>
 <p>Here is a practical example – hold doors for a late arrival, then force them shut:</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -273,12 +275,13 @@ sim.close_door(elev).unwrap();
 <tbody>
 <tr><td><code>DoorOpened { elevator, tick }</code></td><td>Doors finish opening (transition to <code>Open</code>)</td></tr>
 <tr><td><code>DoorClosed { elevator, tick }</code></td><td>Doors finish closing (transition to <code>Closed</code>)</td></tr>
-<tr><td><code>DoorCommandQueued { elevator, command, tick }</code></td><td>A manual command was accepted onto the queue</td></tr>
-<tr><td><code>DoorCommandApplied { elevator, command, tick }</code></td><td>A queued command took effect</td></tr>
+<tr><td><code>DoorCommandQueued { elevator, command, tick }</code></td><td>A door method was called and returned <code>Ok</code></td></tr>
+<tr><td><code>DoorCommandApplied { elevator, command, tick }</code></td><td>A queued command acted on the doors, or found them already in the state it asks for</td></tr>
 </tbody>
 </table>
 </div>
 <p>The <code>Queued</code>/<code>Applied</code> pair is useful for driving UI feedback (button flash, sound effect) without polling the elevator every tick. A command is queued immediately when you call <code>open_door()</code> etc., but may not be applied until a later tick when the door state is compatible.</p>
+<p>Some commands get no <code>DoorCommandApplied</code>: an <code>open_door()</code> or a <code>close_door()</code> when only holds follow the last equal command in the queue, a <code>cancel_door_hold()</code> that directly follows an equal one, a hold that <code>cancel_door_hold()</code> removes, a command that the queue drops, and a command that still waits when the car leaves Manual mode.</p>
 <h2 id="interaction-with-loading"><a class="header" href="#interaction-with-loading">Interaction with Loading</a></h2>
 <p>Riders can only board or exit when the doors are <strong>fully open</strong> (<code>DoorState::Open</code>). The Loading phase runs after the Doors phase each tick, so the sequence within a single tick is:</p>
 <ol>
