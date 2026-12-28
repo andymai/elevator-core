@@ -811,11 +811,15 @@ impl Simulation {
         };
         car.end_trip(stop);
         let (up, down) = (car.going_up, car.going_down);
-        if car.phase == ElevatorPhase::Loading
+        if let crate::door::DoorState::Open {
+            ticks_remaining: 2..,
+            ..
+        } = car.door
             && let Some(stop) = stop
         {
             // The riders who called while the car was disabled board now, but
-            // the door system clears calls only when the doors open.
+            // the door system clears calls only when the doors open. On the
+            // last open tick, the doors close before a rider can board.
             crate::systems::doors::clear_matching_hall_calls(
                 &mut self.world,
                 &mut self.events,

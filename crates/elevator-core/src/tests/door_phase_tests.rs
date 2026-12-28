@@ -167,6 +167,27 @@ fn a_call_at_a_car_that_is_enabled_again_is_cleared() {
     }
 }
 
+/// On the last open tick, the doors close before the rider can board.
+#[test]
+fn a_call_stays_when_the_rider_cannot_board() {
+    for (open_ticks, lit_calls) in [(1, 1), (2, 0)] {
+        let (mut sim, id, _) = car_at_middle_stop(ElevatorPhase::Loading);
+        step_until(&mut sim, id, |s| {
+            matches!(car(s, id).door(), DoorState::Open { ticks_remaining, .. }
+                if *ticks_remaining == open_ticks)
+        });
+        sim.disable(id.entity()).unwrap();
+        let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+        sim.enable(id.entity()).unwrap();
+        step_to_closed(&mut sim, id);
+        assert_eq!(sim.hall_calls().count(), lit_calls);
+        step_until(&mut sim, id, |s| {
+            s.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Arrived
+        });
+        assert_eq!(sim.hall_calls().count(), 0);
+    }
+}
+
 /// The rider in the car gets a new destination while the doors open. The car
 /// clears only the hall calls of the stop where it is.
 #[test]
