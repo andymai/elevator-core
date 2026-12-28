@@ -3,10 +3,14 @@
 
 use crate::builder::SimulationBuilder;
 use crate::components::ElevatorPhase;
+use crate::dispatch::BuiltinReposition;
+use crate::dispatch::reposition::ReturnToLobby;
 use crate::dispatch::scan::ScanDispatch;
-use crate::entity::ElevatorId;
+use crate::entity::{ElevatorId, EntityId};
 use crate::error::SimError;
 use crate::events::Event;
+use crate::ids::GroupId;
+use crate::sim::Simulation;
 use crate::stop::StopId;
 
 use super::helpers::default_config;
@@ -534,11 +538,33 @@ fn disable_stop_scrubs_destination_queues() {
     assert_eq!(q.len(), 1, "only the non-disabled stop should remain");
 }
 
+/// A host call that takes a stop out of service.
+type TakeOut = fn(&mut Simulation, EntityId);
+/// A simulation, the stop that its car repositions to, and one more stop.
+type NewSim = fn() -> (Simulation, StopId, StopId);
+
+/// The stops where the car opens its doors in the next 1,000 ticks.
+fn visits(sim: &mut Simulation) -> Vec<EntityId> {
+    let car = first_elevator(sim).entity();
+    let mut stops = Vec::new();
+    sim.drain_events();
+    for _ in 0..1_000 {
+        sim.step();
+        for event in sim.drain_events() {
+            if matches!(event, Event::DoorOpened { .. }) {
+                let position = sim.world().position(car).unwrap().value();
+                stops.push(sim.world().find_stop_at_position(position).unwrap());
+            }
+        }
+    }
+    stops
+}
+
 /// The host takes out the stop between two visits to the top stop. The car
 /// goes to the top stop and opens its doors one time, also after a restore.
 #[test]
 fn equal_stops_collapse_when_the_stop_between_them_goes_away() {
-    let calls: [fn(&mut crate::sim::Simulation, crate::entity::EntityId); 2] = [
+    let calls: [TakeOut; 2] = [
         |sim, stop| sim.disable(stop).unwrap(),
         |sim, stop| sim.remove_stop(stop).unwrap(),
     ];
@@ -553,12 +579,57 @@ fn equal_stops_collapse_when_the_stop_between_them_goes_away() {
         call(&mut sim, middle);
         assert_eq!(sim.destination_queue(elev).unwrap(), [top]);
 
-        sim.drain_events();
-        for _ in 0..1_000 {
+        assert_eq!(visits(&mut sim), [top]);
+    }
+}
+
+/// A car that repositions to a stop does not open its doors there. When the
+/// host pushes that stop, the car makes one normal visit.
+#[test]
+fn a_repositioning_car_visits_a_stop_that_the_host_pushes() {
+    let after_abort = || {
+        let mut sim = build_sim();
+        let elev = first_elevator(&sim);
+        sim.push_destination(elev, StopId(2)).unwrap();
+        for _ in 0..30 {
             sim.step();
         }
-        let opened = |e: &Event| matches!(e, Event::DoorOpened { .. });
-        assert_eq!(sim.drain_events().iter().filter(|e| opened(e)).count(), 1);
+        sim.abort_movement(elev).unwrap();
+        (sim, StopId(1), StopId(2))
+    };
+    let to_home = || {
+        let mut sim = build_sim();
+        let home = Box::new(ReturnToLobby::with_home(2));
+        sim.set_reposition(GroupId(0), home, BuiltinReposition::ReturnToLobby);
+        sim.step();
+        (sim, StopId(2), StopId(1))
+    };
+    let setups: [(&str, NewSim); 2] = [("abort_movement", after_abort), ("ReturnToLobby", to_home)];
+    let calls: [(&str, Option<TakeOut>); 3] = [
+        ("one push", None),
+        ("disable", Some(|sim, stop| sim.disable(stop).unwrap())),
+        (
+            "remove_stop",
+            Some(|sim, stop| sim.remove_stop(stop).unwrap()),
+        ),
+    ];
+    for (setup, new_sim) in setups {
+        for (name, take_out) in calls {
+            let (mut sim, target, other) = new_sim();
+            let elev = first_elevator(&sim);
+            let stop = sim.stop_entity(target).unwrap();
+            let phase = sim.world().elevator(elev.entity()).unwrap().phase();
+            assert_eq!(phase, ElevatorPhase::Repositioning(stop));
+
+            sim.push_destination(elev, target).unwrap();
+            if let Some(take_out) = take_out {
+                sim.push_destination(elev, other).unwrap();
+                sim.push_destination(elev, target).unwrap();
+                let other = sim.stop_entity(other).unwrap();
+                take_out(&mut sim, other);
+            }
+            assert_eq!(visits(&mut sim), [stop], "{setup}, {name}");
+        }
     }
 }
 
@@ -576,7 +647,7 @@ fn a_restored_car_follows_the_same_queue_after_a_stop_goes_away() {
         .restore(crate::snapshot::RestoreOptions::default())
         .unwrap();
 
-    let state = |s: &crate::sim::Simulation| {
+    let state = |s: &Simulation| {
         let car = first_elevator(s).entity();
         let position = s.world().position(car).unwrap().value();
         (position.to_bits(), *s.world().elevator(car).unwrap().door())
