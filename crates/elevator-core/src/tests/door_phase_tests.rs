@@ -4,7 +4,7 @@
 use crate::components::{Elevator, ElevatorPhase, RiderPhase};
 use crate::dispatch::scan::ScanDispatch;
 use crate::door::DoorState;
-use crate::entity::{ElevatorId, EntityId};
+use crate::entity::{ElevatorId, EntityId, RiderId};
 use crate::events::Event;
 use crate::sim::Simulation;
 use crate::stop::StopId;
@@ -64,6 +64,11 @@ fn step_until(sim: &mut Simulation, id: ElevatorId, done: impl Fn(&Simulation) -
 }
 
 #[track_caller]
+fn step_to(sim: &mut Simulation, id: ElevatorId, wanted: ElevatorPhase) {
+    step_until(sim, id, |s| car(s, id).phase() == wanted);
+}
+
+#[track_caller]
 fn step_to_closed(sim: &mut Simulation, id: ElevatorId) {
     step_until(sim, id, |s| car(s, id).door().is_closed());
 }
@@ -73,7 +78,7 @@ fn car_at_middle_stop(wanted: ElevatorPhase) -> (Simulation, ElevatorId, EntityI
     let (mut sim, id) = make_sim();
     let middle = sim.stop_entity(StopId(1)).unwrap();
     sim.push_destination(id, middle).unwrap();
-    step_until(&mut sim, id, |s| car(s, id).phase() == wanted);
+    step_to(&mut sim, id, wanted);
     (sim, id, middle)
 }
 
@@ -126,13 +131,9 @@ fn a_repositioning_car_takes_a_new_trip() {
         let middle = sim.stop_entity(StopId(1)).unwrap();
         let top = sim.stop_entity(StopId(2)).unwrap();
         sim.push_destination(id, top).unwrap();
-        for _ in 0..60 {
-            sim.step();
-        }
+        step_until(&mut sim, id, |s| car(s, id).phase().is_moving());
         sim.abort_movement(id).unwrap();
-        sim.step();
-        let aborted = ElevatorPhase::Repositioning(middle);
-        assert_eq!(car(&sim, id).phase(), aborted);
+        assert!(car(&sim, id).repositioning());
         call(&mut sim, id, middle);
         assert!(!car(&sim, id).repositioning(), "{name}");
         go_to_top(&mut sim, id);
@@ -144,47 +145,55 @@ fn a_repositioning_car_takes_a_new_trip() {
 fn enable_does_not_change_an_active_car() {
     let (mut sim, id) = make_sim();
     sim.open_door(id).unwrap();
-    step_until(&mut sim, id, |s| {
-        car(s, id).phase() == ElevatorPhase::Loading
-    });
+    step_to(&mut sim, id, ElevatorPhase::Loading);
     sim.enable(id.entity()).unwrap();
     assert_eq!(car(&sim, id).phase(), ElevatorPhase::Loading);
     assert_eq!(car(&sim, id).target_stop(), None);
 }
 
+/// Step until the rider arrives. The hall call must be lit exactly while the
+/// rider waits.
+#[track_caller]
+fn deliver(sim: &mut Simulation, id: ElevatorId, rider: RiderId) {
+    let phase = |s: &Simulation| s.world().rider(rider.entity()).unwrap().phase();
+    step_until(sim, id, |s| {
+        let waits = phase(s) == RiderPhase::Waiting;
+        assert_eq!(s.hall_calls().count(), usize::from(waits), "{}", phase(s));
+        phase(s) == RiderPhase::Arrived
+    });
+}
+
 #[test]
-fn a_call_at_a_car_that_is_enabled_again_is_cleared() {
+fn a_call_at_a_disabled_car_is_lit_while_the_rider_waits() {
     for wanted in DOOR_CYCLE {
-        let (mut sim, id, _) = car_at_middle_stop(wanted);
-        sim.disable(id.entity()).unwrap();
-        let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
-        assert_eq!(sim.hall_calls().count(), 1);
-        sim.enable(id.entity()).unwrap();
-        step_until(&mut sim, id, |s| {
-            s.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Arrived
-        });
-        assert_eq!(sim.hall_calls().count(), 0, "{wanted}");
+        // The doors are in their last tick after 9 of 10 open ticks.
+        for (ticks, hold) in [(0, false), (9, false), (9, true)] {
+            let (mut sim, id, _) = car_at_middle_stop(wanted);
+            for _ in 0..ticks {
+                sim.step();
+            }
+            sim.disable(id.entity()).unwrap();
+            let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+            sim.enable(id.entity()).unwrap();
+            if hold {
+                sim.hold_door(id, 20).unwrap();
+            }
+            deliver(&mut sim, id, rider);
+        }
     }
 }
 
-/// On the last open tick, the doors close before the rider can board.
+/// The lamps of the car show up, because it goes to the top stop next.
 #[test]
-fn a_call_stays_when_the_rider_cannot_board() {
-    for (open_ticks, lit_calls) in [(1, 1), (2, 0)] {
-        let (mut sim, id, _) = car_at_middle_stop(ElevatorPhase::Loading);
-        step_until(&mut sim, id, |s| {
-            matches!(car(s, id).door(), DoorState::Open { ticks_remaining, .. }
-                if *ticks_remaining == open_ticks)
-        });
-        sim.disable(id.entity()).unwrap();
-        let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
-        sim.enable(id.entity()).unwrap();
-        step_to_closed(&mut sim, id);
-        assert_eq!(sim.hall_calls().count(), lit_calls);
-        step_until(&mut sim, id, |s| {
-            s.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Arrived
-        });
-        assert_eq!(sim.hall_calls().count(), 0);
+fn a_call_at_open_doors_is_lit_while_the_rider_waits() {
+    for destination in [StopId(0), StopId(2)] {
+        let (mut sim, id) = make_sim();
+        sim.push_destination(id, StopId(1)).unwrap();
+        sim.push_destination(id, StopId(2)).unwrap();
+        step_to(&mut sim, id, ElevatorPhase::Loading);
+        assert!(!car(&sim, id).going_down());
+        let rider = sim.spawn_rider(StopId(1), destination, 70.0).unwrap();
+        deliver(&mut sim, id, rider);
     }
 }
 
@@ -196,9 +205,7 @@ fn a_rerouted_rider_does_not_clear_the_call_of_the_next_stop() {
         let (mut sim, id) = make_sim();
         sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
         step_until(&mut sim, id, |s| car(s, id).phase().is_moving());
-        step_until(&mut sim, id, |s| {
-            car(s, id).phase() == ElevatorPhase::DoorOpening
-        });
+        step_to(&mut sim, id, ElevatorPhase::DoorOpening);
         sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
         sim.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
         assert_eq!(sim.hall_calls().count(), 2);
@@ -218,20 +225,39 @@ fn a_loop_car_departs_one_time_from_the_stop() {
             let dispatch = crate::dispatch::LoopSweepDispatch::new();
             let mut sim = Simulation::new(&config, dispatch).unwrap();
             let id = first_car(&sim);
-            step_until(&mut sim, id, |s| car(s, id).phase() == wanted);
+            step_to(&mut sim, id, wanted);
             let at = car(&sim, id).target_stop().unwrap();
             sim.drain_events();
             call(&mut sim, id, at);
             step_to_closed(&mut sim, id);
-            let mut departures = sim.drain_events();
-            departures.retain(|e| matches!(e, Event::ElevatorDeparted { .. }));
-            let stop_exists = name != "remove stop";
-            assert_eq!(departures.len(), usize::from(stop_exists), "{name}");
-            for event in departures {
-                assert!(
-                    matches!(event, Event::ElevatorDeparted { from_stop, .. } if from_stop == at)
-                );
-            }
+            let events = sim.drain_events().into_iter();
+            let departures = events.filter_map(|e| match e {
+                Event::ElevatorDeparted { from_stop, .. } => Some(from_stop),
+                _ => None,
+            });
+            let expected = (name != "remove stop").then_some(at);
+            assert!(departures.eq(expected), "{name}");
         }
     }
+}
+
+/// The schedule must not see the same dwell as a second arrival and hold it.
+#[cfg(feature = "loop_lines")]
+#[test]
+fn a_loop_car_that_is_enabled_again_keeps_its_dwell() {
+    let config = crate::tests::multi_line_tests::loop_only_config();
+    let dwell = |disable: bool| {
+        let dispatch = crate::dispatch::LoopScheduleDispatch::new(30, 600, 200);
+        let mut sim = Simulation::new(&config, dispatch).unwrap();
+        let id = first_car(&sim);
+        step_to(&mut sim, id, ElevatorPhase::Loading);
+        sim.step();
+        if disable {
+            HOST_CALLS[2].1(&mut sim, id, EntityId::default());
+        }
+        let start = sim.current_tick();
+        step_to_closed(&mut sim, id);
+        sim.current_tick() - start
+    };
+    assert_eq!(dwell(true), dwell(false));
 }

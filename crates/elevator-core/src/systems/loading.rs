@@ -1,6 +1,8 @@
 //! Phase 5: board and exit riders at stops with open doors.
 
-use crate::components::{ElevatorPhase, Line, Preferences, RiderPhase, Route, TransportMode};
+use crate::components::{
+    CallDirection, ElevatorPhase, Line, Preferences, RiderPhase, Route, TransportMode,
+};
 use crate::entity::EntityId;
 use crate::error::{RejectionContext, RejectionReason};
 use crate::events::{Event, EventBus};
@@ -11,6 +13,7 @@ use ordered_float::OrderedFloat;
 
 use super::PhaseContext;
 use super::dispatch::update_indicators;
+use super::doors::clear_matching_hall_calls;
 
 /// Intermediate action collected in the read-only pass, applied in the mutation pass.
 enum LoadAction {
@@ -444,6 +447,19 @@ fn apply_actions(
                         capacity: OrderedFloat(car.weight_capacity.value()),
                         tick: ctx.tick,
                     });
+                }
+                // The door system clears calls when the doors open. A rider can
+                // also call after that, so the last rider of a call clears it.
+                for dir in [CallDirection::Up, CallDirection::Down] {
+                    let Some(call) = world.hall_call_mut(stop, dir) else {
+                        continue;
+                    };
+                    let had_riders = !call.pending_riders.is_empty();
+                    call.pending_riders.retain(|r| *r != rider);
+                    if had_riders && call.pending_riders.is_empty() {
+                        let up = dir == CallDirection::Up;
+                        clear_matching_hall_calls(world, events, elevator, stop, up, !up, ctx.tick);
+                    }
                 }
                 // Car-call registration: the rider "presses a floor
                 // button" for their destination. Aggregates with any

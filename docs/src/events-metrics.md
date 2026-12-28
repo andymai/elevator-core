@@ -66,7 +66,7 @@ Every rider-bearing variant carries a `tag: u64` that mirrors the rider's opaque
 |---|---|
 | `HallButtonPressed { stop, direction, tick }` | First press per (stop, direction) |
 | `HallCallAcknowledged { stop, direction, tick }` | Ack-latency window elapsed |
-| `HallCallCleared { stop, direction, car, tick }` | Assigned car opened doors at stop |
+| `HallCallCleared { stop, direction, car, tick }` | Assigned car opened doors at stop, or the last rider of the call boarded |
 | `CarButtonPressed { car, floor, rider: Option, tag: Option, tick }` | Floor button pressed inside a car |
 
 ## Draining events

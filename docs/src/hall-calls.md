@@ -39,7 +39,7 @@ A hall call moves through four stages:
 1. **Press** -- either implicit (via `sim.spawn_rider()`) or explicit (`sim.press_hall_button()`). The first press for a given `(stop, direction)` emits `HallButtonPressed`.
 2. **Acknowledge** -- after the group's `ack_latency_ticks` have elapsed, the call becomes visible to dispatch and `HallCallAcknowledged` fires. This models real-world controller latency.
 3. **Assign** -- dispatch commits a car and writes it to `HallCall::assigned_cars_by_line`, keyed by the car's line entity. Stops shared by multiple lines (e.g. a sky-lobby served by low, high, and express banks) carry one entry per line; within a single line the latest assignment replaces the previous one. Games can read a single representative car via `sim.assigned_car(stop, direction)` for lobby displays, or the full per-line set via `sim.assigned_cars_by_line(stop, direction)`.
-4. **Clear** -- when the assigned car opens doors at the stop with direction indicators matching the call direction, the `HallCall` is removed and `HallCallCleared` fires.
+4. **Clear** -- when the assigned car opens doors at the stop with direction indicators matching the call direction, the `HallCall` is removed and `HallCallCleared` fires. A call that a rider makes while the doors are already open is cleared when that rider boards.
 
 Car calls follow the same pattern: `CarButtonPressed` fires on the first press per `(car, floor)`, and the loading phase removes a `CarCall` when the last pending rider for that floor exits.
 
@@ -106,7 +106,7 @@ Both knobs generate events (`RiderSkipped`, `RiderAbandoned`) so game UI can rea
 |-------|------|-------|
 | `HallButtonPressed` | First press per `(stop, direction)` | Pre-latency; use for button-light animation |
 | `HallCallAcknowledged` | Ack-latency window elapsed | UI confirmation signal |
-| `HallCallCleared` | Assigned car opens doors at stop | Clears the button light |
+| `HallCallCleared` | Assigned car opens doors at stop, or the last rider of the call boards | Clears the button light |
 | `CarButtonPressed` | First press per `(car, floor)` | `rider` field is `None` for synthetic presses |
 | `RiderSkipped` | Preference filter rejects a candidate car | Rider may still board a later car unless `abandon_on_full` is set |
 

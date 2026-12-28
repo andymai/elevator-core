@@ -186,6 +186,12 @@ impl DispatchStrategy for LoopScheduleDispatch {
             .resource::<crate::arrival_log::CurrentTick>()
             .map(|ct| ct.0);
 
+        // Drop bookkeeping for cars that left the group so the map doesn't
+        // grow without bound. `notify_removed` is not the place for it: it
+        // also runs for a disabled car, which can come back in the same dwell.
+        self.seen
+            .retain(|car, _| group.elevator_entities().contains(car));
+
         for line in group.lines() {
             let line_eid = line.entity();
             if !world
@@ -213,6 +219,14 @@ impl DispatchStrategy for LoopScheduleDispatch {
                 let Some(car) = world.elevator(eid) else {
                     continue;
                 };
+                // A disabled car stands still. When the host enables it, the
+                // same dwell continues, and that is not a new arrival.
+                if world.is_disabled(eid)
+                    && let Some(now) = now
+                    && let Some(seen) = self.seen.get_mut(&eid)
+                {
+                    seen.0 = now;
+                }
                 // Fixed-dwell override applied to every Loop car, every
                 // tick. Idempotent — the same value is written
                 // regardless of the car's current phase, so a car
@@ -338,12 +352,5 @@ impl DispatchStrategy for LoopScheduleDispatch {
             restored.hold_cap_ticks,
         );
         Ok(())
-    }
-
-    fn notify_removed(&mut self, elevator: EntityId) {
-        // Drop bookkeeping for removed elevators so the map doesn't
-        // grow without bound across long-running sims that swap cars
-        // in and out (e.g. test harnesses).
-        self.seen.remove(&elevator);
     }
 }

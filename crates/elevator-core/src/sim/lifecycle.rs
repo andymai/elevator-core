@@ -793,42 +793,14 @@ impl Simulation {
     /// Continue the door cycle that [`Self::disable`] stopped, at the stop
     /// where the car stands. No-op for closed doors and for other entities.
     fn resume_door_cycle(&mut self, id: EntityId) {
-        if self
-            .world
-            .elevator(id)
-            .is_none_or(|car| car.door.is_closed())
-        {
-            return;
-        }
         let pos = self.world.position(id).map_or(0.0, |p| p.value);
         let serves = crate::dispatch::elevator_line_serves(&self.world, &self.groups, id);
         let stop = serves.map_or_else(
             || self.world.find_stop_at_position(pos),
             |s| self.world.find_stop_at_position_in(pos, s),
         );
-        let Some(car) = self.world.elevator_mut(id) else {
-            return;
-        };
-        car.end_trip(stop);
-        let (up, down) = (car.going_up, car.going_down);
-        if let crate::door::DoorState::Open {
-            ticks_remaining: 2..,
-            ..
-        } = car.door
-            && let Some(stop) = stop
-        {
-            // The riders who called while the car was disabled board now, but
-            // the door system clears calls only when the doors open. On the
-            // last open tick, the doors close before a rider can board.
-            crate::systems::doors::clear_matching_hall_calls(
-                &mut self.world,
-                &mut self.events,
-                id,
-                stop,
-                up,
-                down,
-                self.tick,
-            );
+        if let Some(car) = self.world.elevator_mut(id) {
+            car.end_trip(stop);
         }
     }
 
