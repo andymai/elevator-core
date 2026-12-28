@@ -1,0 +1,38 @@
+docs/src/hall-calls.md
+  s_b0482ed9d21681::t_28789995e16844 42,109
+crates/elevator-core/src/sim/lifecycle.rs
+  s_b0482ed9d21681::t_bf2c4879613458 802-803
+crates/elevator-core/src/tests/door_phase_tests.rs
+  s_b0482ed9d21681::t_a25930b14f89ed 67-70,81,148,169-181,191-193,208,228,249,253,255-256,262
+  s_b0482ed9d21681::t_82e22eebdfdcb3 238
+  s_b0482ed9d21681::t_28789995e16844 7,66,154-165,167,182,186,188-190,194-196,243-248,250-252,254,257-261,263
+  s_b0482ed9d21681::t_8088d87e92a3bf 134,136,233-237,239
+crates/elevator-core/src/systems/loading.rs
+  s_b0482ed9d21681::t_bf2c4879613458 3-5
+  s_b0482ed9d21681::t_5204bcc18fc41a 16,451-462
+  s_b0482ed9d21681::t_fb0a61aa467f92 463
+crates/elevator-core/src/dispatch/loop_schedule.rs
+  s_b0482ed9d21681::t_bf2c4879613458 222-229
+  s_b0482ed9d21681::t_5204bcc18fc41a 190-191
+  s_b0482ed9d21681::t_88eff0419de8a7 189,192-194
+docs/src/events-metrics.md
+  s_b0482ed9d21681::t_28789995e16844 69
+crates/elevator-core/src/events.rs
+  s_b0482ed9d21681::t_28789995e16844 602-605
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42d841d26f5ee2e88cb672ad0788269548257168",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
