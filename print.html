@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ab920b25.js";
+            window.path_to_searchindex_js = "searchindex-1c95ff2d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -1089,7 +1089,7 @@ fn main() -&gt; Result&lt;(), SimError&gt; {
 <li><strong>Press</strong> – either implicit (via <code>sim.spawn_rider()</code>) or explicit (<code>sim.press_hall_button()</code>). The first press for a given <code>(stop, direction)</code> emits <code>HallButtonPressed</code>.</li>
 <li><strong>Acknowledge</strong> – after the group’s <code>ack_latency_ticks</code> have elapsed, the call becomes visible to dispatch and <code>HallCallAcknowledged</code> fires. This models real-world controller latency.</li>
 <li><strong>Assign</strong> – dispatch commits a car and writes it to <code>HallCall::assigned_cars_by_line</code>, keyed by the car’s line entity. Stops shared by multiple lines (e.g. a sky-lobby served by low, high, and express banks) carry one entry per line; within a single line the latest assignment replaces the previous one. Games can read a single representative car via <code>sim.assigned_car(stop, direction)</code> for lobby displays, or the full per-line set via <code>sim.assigned_cars_by_line(stop, direction)</code>.</li>
-<li><strong>Clear</strong> – when the assigned car opens doors at the stop with direction indicators matching the call direction, the <code>HallCall</code> is removed and <code>HallCallCleared</code> fires.</li>
+<li><strong>Clear</strong> – when the assigned car opens doors at the stop with direction indicators matching the call direction, the <code>HallCall</code> is removed and <code>HallCallCleared</code> fires. A call that a rider makes while the doors are already open is cleared when that rider boards.</li>
 </ol>
 <p>Car calls follow the same pattern: <code>CarButtonPressed</code> fires on the first press per <code>(car, floor)</code>, and the loading phase removes a <code>CarCall</code> when the last pending rider for that floor exits.</p>
 <h2 id="scripted-control"><a class="header" href="#scripted-control">Scripted control</a></h2>
@@ -1158,7 +1158,7 @@ sim.unpin_assignment(er, CallDirection::Up);
 <tbody>
 <tr><td><code>HallButtonPressed</code></td><td>First press per <code>(stop, direction)</code></td><td>Pre-latency; use for button-light animation</td></tr>
 <tr><td><code>HallCallAcknowledged</code></td><td>Ack-latency window elapsed</td><td>UI confirmation signal</td></tr>
-<tr><td><code>HallCallCleared</code></td><td>Assigned car opens doors at stop</td><td>Clears the button light</td></tr>
+<tr><td><code>HallCallCleared</code></td><td>Assigned car opens doors at stop, or the last rider of the call boards</td><td>Clears the button light</td></tr>
 <tr><td><code>CarButtonPressed</code></td><td>First press per <code>(car, floor)</code></td><td><code>rider</code> field is <code>None</code> for synthetic presses</td></tr>
 <tr><td><code>RiderSkipped</code></td><td>Preference filter rejects a candidate car</td><td>Rider may still board a later car unless <code>abandon_on_full</code> is set</td></tr>
 </tbody>
@@ -1980,7 +1980,7 @@ if let Some((car, eta)) = sim.best_eta(lobby, Direction::Down) {
 <tbody>
 <tr><td><code>HallButtonPressed { stop, direction, tick }</code></td><td>First press per (stop, direction)</td></tr>
 <tr><td><code>HallCallAcknowledged { stop, direction, tick }</code></td><td>Ack-latency window elapsed</td></tr>
-<tr><td><code>HallCallCleared { stop, direction, car, tick }</code></td><td>Assigned car opened doors at stop</td></tr>
+<tr><td><code>HallCallCleared { stop, direction, car, tick }</code></td><td>Assigned car opened doors at stop, or the last rider of the call boarded</td></tr>
 <tr><td><code>CarButtonPressed { car, floor, rider: Option, tag: Option, tick }</code></td><td>Floor button pressed inside a car</td></tr>
 </tbody>
 </table>
@@ -3309,7 +3309,7 @@ sim.abort_movement(elev)?;
 <li>Ejects all current riders</li>
 <li>Emits an <code>EntityDisabled</code> event</li>
 </ul>
-<p>Re-enable with <code>sim.enable()</code>, which emits <code>EntityEnabled</code>. Most <code>Simulation</code> methods return <code>SimError::ElevatorDisabled</code> when called on a disabled elevator.</p>
+<p>Re-enable with <code>sim.enable()</code>, which emits <code>EntityEnabled</code>. Most <code>Simulation</code> methods return <code>SimError::ElevatorDisabled</code> when called on a disabled elevator. An elevator that was disabled with open doors completes its door cycle before it moves.</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span><span class="boring">use elevator_core::prelude::*;
