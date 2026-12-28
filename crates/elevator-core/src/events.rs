@@ -599,9 +599,10 @@ pub enum Event {
         /// Tick acknowledgement completed.
         tick: u64,
     },
-    /// A hall call was cleared when an assigned car arrived at the stop
-    /// with matching direction indicators. Corresponds to the real-world
-    /// button-light turning off.
+    /// A hall call was cleared: a car opened its doors at the stop with
+    /// matching direction indicators, or the last rider of a call made at
+    /// open doors boarded. Corresponds to the real-world button-light
+    /// turning off.
     HallCallCleared {
         /// Stop whose call was cleared.
         stop: EntityId,

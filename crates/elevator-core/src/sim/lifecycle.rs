@@ -603,7 +603,8 @@ impl Simulation {
     /// zero velocity to prevent stale target references on re-enable.
     ///
     /// If the entity is a stop, any `Resident` riders parked there are
-    /// transitioned to `Abandoned` and appropriate events are emitted.
+    /// transitioned to `Abandoned` and appropriate events are emitted. A car
+    /// with open doors at the stop completes its door cycle before it moves.
     ///
     /// Emits `EntityDisabled`. Returns `Err` if the entity does not exist.
     ///
@@ -676,6 +677,7 @@ impl Simulation {
                 car.current_load = crate::components::Weight::ZERO;
                 car.phase = ElevatorPhase::Idle;
                 car.target_stop = None;
+                car.repositioning = false;
             }
             // Wipe any pressed floor buttons. On re-enable they'd
             // otherwise resurface as active demand with stale press
@@ -732,7 +734,7 @@ impl Simulation {
     /// [`Self::remove_stop`]. `removed` flips the route-invalidation
     /// reason to [`RouteInvalidReason::StopRemoved`](crate::events::RouteInvalidReason::StopRemoved).
     pub(super) fn disable_stop_inner(&mut self, id: EntityId, removed: bool) {
-        self.scrub_stop_from_elevators(id);
+        self.scrub_stop_from_elevators(id, removed);
         let resident_ids: Vec<EntityId> =
             self.rider_index.residents_at(id).iter().copied().collect();
         for rid in resident_ids {
@@ -763,6 +765,9 @@ impl Simulation {
 
     /// Re-enable a disabled entity.
     ///
+    /// An elevator that was disabled with open doors completes its door
+    /// cycle before it moves.
+    ///
     /// Emits `EntityEnabled`. Returns `Err` if the entity does not exist.
     ///
     /// # Errors
@@ -773,12 +778,30 @@ impl Simulation {
         if !self.world.is_alive(id) {
             return Err(SimError::EntityNotFound(id));
         }
+        let was_disabled = self.world.is_disabled(id);
         self.world.enable(id);
         self.events.emit(Event::EntityEnabled {
             entity: id,
             tick: self.tick,
         });
+        if was_disabled {
+            self.resume_door_cycle(id);
+        }
         Ok(())
+    }
+
+    /// Continue the door cycle that [`Self::disable`] stopped, at the stop
+    /// where the car stands. No-op for closed doors and for other entities.
+    fn resume_door_cycle(&mut self, id: EntityId) {
+        let pos = self.world.position(id).map_or(0.0, |p| p.value);
+        let serves = crate::dispatch::elevator_line_serves(&self.world, &self.groups, id);
+        let stop = serves.map_or_else(
+            || self.world.find_stop_at_position(pos),
+            |s| self.world.find_stop_at_position_in(pos, s),
+        );
+        if let Some(car) = self.world.elevator_mut(id) {
+            car.end_trip(stop);
+        }
     }
 
     /// Invalidate routes for all riders referencing a disabled stop.
@@ -909,8 +932,10 @@ impl Simulation {
         // it up via `riding_to_stop` regardless, but setting target_stop
         // avoids one tick of idle drift. Phase is left untouched — a
         // car mid-travel keeps `MovingToStop` and decelerates naturally.
+        // During a door cycle, `target_stop` is the stop of that cycle.
         if let Some(car) = self.world.elevator_mut(car_eid)
             && car.target_stop.is_none()
+            && car.door.is_closed()
         {
             car.target_stop = Some(alt_stop);
         }
@@ -1062,16 +1087,17 @@ impl Simulation {
         });
     }
 
-    /// Remove a disabled stop from all elevator targets and queues.
-    fn scrub_stop_from_elevators(&mut self, stop: EntityId) {
+    /// Remove a disabled stop from all elevator targets and queues. A car
+    /// with open doors at the stop keeps it as the stop of its door cycle,
+    /// unless the stop is `removed`.
+    fn scrub_stop_from_elevators(&mut self, stop: EntityId, removed: bool) {
         let elevator_ids: Vec<EntityId> =
             self.world.iter_elevators().map(|(eid, _, _)| eid).collect();
         for eid in elevator_ids {
             if let Some(car) = self.world.elevator_mut(eid)
                 && car.target_stop == Some(stop)
             {
-                car.target_stop = None;
-                car.phase = ElevatorPhase::Idle;
+                car.end_trip((!removed).then_some(stop));
             }
             if let Some(q) = self.world.destination_queue_mut(eid) {
                 q.retain(|s| s != stop);

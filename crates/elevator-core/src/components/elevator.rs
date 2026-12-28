@@ -459,6 +459,20 @@ impl Elevator {
         &self.door_command_queue
     }
 
+    /// Take the car off its trip. The doors give the phase, so a car with
+    /// doors that are not closed completes its door cycle before it moves.
+    ///
+    /// `stop` is the stop where such a car stands, if that stop exists.
+    pub(crate) const fn end_trip(&mut self, stop: Option<EntityId>) {
+        (self.phase, self.target_stop) = match self.door {
+            DoorState::Closed => (ElevatorPhase::Idle, None),
+            DoorState::Opening { .. } => (ElevatorPhase::DoorOpening, stop),
+            DoorState::Open { .. } => (ElevatorPhase::Loading, stop),
+            DoorState::Closing { .. } => (ElevatorPhase::DoorClosing, stop),
+        };
+        self.repositioning = false;
+    }
+
     /// Currently commanded target velocity for
     /// [`ServiceMode::Manual`](crate::components::ServiceMode::Manual).
     ///

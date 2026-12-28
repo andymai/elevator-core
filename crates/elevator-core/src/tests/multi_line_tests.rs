@@ -1162,7 +1162,7 @@ fn config_rejects_loop_with_duplicate_position_stops() {
 /// The base helper ships a Linear two-group setup; this collapses to one
 /// group with a 100-unit loop serving 4 stops at 0 / 25 / 50 / 75.
 #[cfg(feature = "loop_lines")]
-fn loop_only_config() -> SimConfig {
+pub(super) fn loop_only_config() -> SimConfig {
     use crate::components::LineKind;
     let mut config = two_group_config();
     config.building.stops = vec![

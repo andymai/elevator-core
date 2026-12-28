@@ -670,6 +670,24 @@ fn open_and_hold_on_each_tick_of_a_trip_keep_the_holds() {
     }
 }
 
+/// A `Close` waits in the queue while the doors open. The holds after it are
+/// for the next stop.
+#[test]
+fn close_and_hold_on_each_tick_of_a_trip_keep_the_holds() {
+    let mut config = default_config();
+    config.elevators[0].door_transition_ticks = 40;
+    let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+    let elev = ElevatorId::from(sim.world().iter_elevators().next().unwrap().0);
+    start_trip(&mut sim, elev);
+    while phase(&sim, elev) != ElevatorPhase::DoorClosing {
+        sim.close_door(elev).unwrap();
+        sim.hold_door(elev, 20).unwrap();
+        sim.step();
+    }
+    let dwell = dwell_of_another_trip(&mut sim, elev);
+    assert_eq!(dwell, base_dwell() + 20 * 15);
+}
+
 #[test]
 fn a_cancel_after_a_hold_is_not_a_repeat() {
     let (mut sim, elev) = make_sim();
