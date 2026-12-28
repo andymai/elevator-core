@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.27.3](https://github.com/andymai/elevator-core/compare/elevator-wasm-v0.27.2...elevator-wasm-v0.27.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **elevator-core:** give a loop car the direction label "forward" ([#1023](https://github.com/andymai/elevator-core/issues/1023)) ([504853a](https://github.com/andymai/elevator-core/commit/504853af378861f87f520728549f6125e282bddd))
+* keep a door hold until the doors are open ([#1035](https://github.com/andymai/elevator-core/issues/1035)) ([55aff52](https://github.com/andymai/elevator-core/commit/55aff52aae360d8768abb238658da64759a5ee4f))
+* keep the parking window and home stop in a snapshot ([#1029](https://github.com/andymai/elevator-core/issues/1029)) ([bf99c69](https://github.com/andymai/elevator-core/commit/bf99c690e8b07636dd056c7c0406083f5a9a7cea))
+* refuse invalid stops in reroutes and stop lists, and invalid numbers from hosts ([#1020](https://github.com/andymai/elevator-core/issues/1020)) ([0909e41](https://github.com/andymai/elevator-core/commit/0909e41dc6a424235f624a7586e75da07902c3e1))
+* reroute riders in every group and return ticks from eta_for_call ([#1018](https://github.com/andymai/elevator-core/issues/1018)) ([e4748d9](https://github.com/andymai/elevator-core/commit/e4748d98cadf197c6a8f1175a40622d7aec47b07))
+
 ## [0.27.2](https://github.com/andymai/elevator-core/compare/elevator-wasm-v0.27.1...elevator-wasm-v0.27.2) (2026-11-13)
 
 

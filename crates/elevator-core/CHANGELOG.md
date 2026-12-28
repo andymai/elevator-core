@@ -1,5 +1,24 @@
 # Changelog
 
+## [21.1.0](https://github.com/andymai/elevator-core/compare/elevator-core-v21.0.3...elevator-core-v21.1.0) (2026-12-28)
+
+
+### Features
+
+* **elevator-core:** list every event category in EventCategory::ALL ([#1032](https://github.com/andymai/elevator-core/issues/1032)) ([6c873a4](https://github.com/andymai/elevator-core/commit/6c873a45cf0b41a7ebdf6b90d3a99812945d9b9b))
+
+
+### Bug Fixes
+
+* **elevator-core:** give a loop car the direction label "forward" ([#1023](https://github.com/andymai/elevator-core/issues/1023)) ([504853a](https://github.com/andymai/elevator-core/commit/504853af378861f87f520728549f6125e282bddd))
+* **elevator-core:** keep a parked car at its hot stop ([#1021](https://github.com/andymai/elevator-core/issues/1021)) ([584a704](https://github.com/andymai/elevator-core/commit/584a7046abb53cb6dc9d2d39180fea507deeb1f8))
+* keep a door hold until the doors are open ([#1035](https://github.com/andymai/elevator-core/issues/1035)) ([55aff52](https://github.com/andymai/elevator-core/commit/55aff52aae360d8768abb238658da64759a5ee4f))
+* keep the parking window and home stop in a snapshot ([#1029](https://github.com/andymai/elevator-core/issues/1029)) ([bf99c69](https://github.com/andymai/elevator-core/commit/bf99c690e8b07636dd056c7c0406083f5a9a7cea))
+* make the phase of a car follow its doors ([#1037](https://github.com/andymai/elevator-core/issues/1037)) ([514e208](https://github.com/andymai/elevator-core/commit/514e20887b18256c855786e6d50f68c4d895ff89))
+* refuse a complete route in reroute and a bad weight range in the auto-spawn ([#1036](https://github.com/andymai/elevator-core/issues/1036)) ([e34d508](https://github.com/andymai/elevator-core/commit/e34d5087350370770d74ac6881a72d91bf8e3512))
+* refuse invalid stops in reroutes and stop lists, and invalid numbers from hosts ([#1020](https://github.com/andymai/elevator-core/issues/1020)) ([0909e41](https://github.com/andymai/elevator-core/commit/0909e41dc6a424235f624a7586e75da07902c3e1))
+* reroute riders in every group and return ticks from eta_for_call ([#1018](https://github.com/andymai/elevator-core/issues/1018)) ([e4748d9](https://github.com/andymai/elevator-core/commit/e4748d98cadf197c6a8f1175a40622d7aec47b07))
+
 ## [21.0.3](https://github.com/andymai/elevator-core/compare/elevator-core-v21.0.2...elevator-core-v21.0.3) (2026-11-13)
 
 
