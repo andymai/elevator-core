@@ -502,16 +502,25 @@ pub enum Event {
         tick: u64,
     },
 
-    /// A manual door-control command was received and either applied
-    /// immediately or stored for later.
+    /// A manual door-control command was received.
     ///
     /// Emitted by
     /// [`Simulation::open_door`](crate::sim::Simulation::open_door),
     /// [`Simulation::close_door`](crate::sim::Simulation::close_door),
     /// [`Simulation::hold_door`](crate::sim::Simulation::hold_door),
     /// and [`Simulation::cancel_door_hold`](crate::sim::Simulation::cancel_door_hold)
-    /// when the command is accepted. Paired with
-    /// [`Event::DoorCommandApplied`] when the command eventually takes effect.
+    /// for each call that returns `Ok`.
+    ///
+    /// [`Event::DoorCommandApplied`] follows when the command acts on the
+    /// doors. It does not follow when the command never does so:
+    ///
+    /// - it is an `Open` or a `Close`, and only holds follow the last equal
+    ///   command in the queue,
+    /// - it is a `CancelHold`, and the last command in the queue is one too,
+    /// - it is a hold, and a later `cancel_door_hold` removes it,
+    /// - the queue is over its [limit](crate::components::DOOR_COMMAND_QUEUE_CAP)
+    ///   and drops it,
+    /// - the car leaves Manual mode first.
     DoorCommandQueued {
         /// The elevator targeted by the command.
         elevator: EntityId,
@@ -520,8 +529,9 @@ pub enum Event {
         /// The tick when the command was submitted.
         tick: u64,
     },
-    /// A queued door-control command actually took effect — doors began
-    /// opening/closing or a hold was applied.
+    /// A queued door-control command left the queue to act on the doors:
+    /// they started to open or close, or a hold changed. Also emitted when
+    /// the doors were already in the state that the command asks for.
     DoorCommandApplied {
         /// The elevator the command applied to.
         elevator: EntityId,

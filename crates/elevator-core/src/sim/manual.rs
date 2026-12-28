@@ -79,8 +79,18 @@ impl super::Simulation {
     /// Extend the doors' open dwell by `ticks`.
     ///
     /// Cumulative — two calls of 30 ticks each extend the dwell by 60
-    /// ticks in total. If the doors aren't open yet, the hold is queued
-    /// and applied when they next reach the fully-open state.
+    /// ticks in total. If the doors are not fully open, for example because
+    /// the car moves or the doors close, the hold waits in the queue and
+    /// applies when they are next fully open.
+    ///
+    /// [`cancel_door_hold`](Self::cancel_door_hold) and a change out of
+    /// Manual mode remove a hold that waits.
+    /// [`close_door`](Self::close_door) does not. The queue also has a
+    /// [limit](crate::components::DOOR_COMMAND_QUEUE_CAP), and the oldest
+    /// hold is the first command that it drops.
+    ///
+    /// [`eta`](Self::eta) and [`best_eta`](Self::best_eta) do not count a
+    /// hold that waits.
     ///
     /// # Errors
     ///
@@ -105,10 +115,11 @@ impl super::Simulation {
         Ok(())
     }
 
-    /// Cancel any pending hold extension.
+    /// Cancel the hold extensions that were made before this call.
     ///
-    /// If the base open timer has already elapsed the doors close on
-    /// the next doors-phase tick.
+    /// With open doors, the remaining dwell drops to at most
+    /// [`door_open_ticks`](crate::components::Elevator::door_open_ticks).
+    /// A hold that still waits for the doors to open is removed.
     ///
     /// # Errors
     ///
@@ -250,24 +261,31 @@ impl super::Simulation {
         Ok(())
     }
 
-    /// Internal: push a command onto the queue, collapsing adjacent
-    /// duplicates, capping length, and emitting `DoorCommandQueued`.
+    /// Internal: push a command onto the queue, collapsing repeats, capping
+    /// length, and emitting `DoorCommandQueued`.
     fn enqueue_door_command(&mut self, elevator: EntityId, command: crate::door::DoorCommand) {
         if let Some(car) = self.world.elevator_mut(elevator) {
             let q = &mut car.door_command_queue;
-            // Collapse adjacent duplicates for idempotent commands
-            // (Open/Close/CancelHold) — repeating them adds nothing.
-            // HoldOpen is explicitly cumulative, so never collapsed.
-            let collapse = matches!(
-                command,
-                crate::door::DoorCommand::Open
-                    | crate::door::DoorCommand::Close
-                    | crate::door::DoorCommand::CancelHold
-            ) && q.last().copied() == Some(command);
+            // A repeat of Open or Close adds nothing. A hold between the two
+            // does not change that, because a hold does not change the phase.
+            // CancelHold acts on the holds before it, so it is a repeat only
+            // when it is the last command. HoldOpen is cumulative.
+            let is_hold = |c: &crate::door::DoorCommand| {
+                matches!(c, crate::door::DoorCommand::HoldOpen { .. })
+            };
+            let collapse = match command {
+                crate::door::DoorCommand::Open | crate::door::DoorCommand::Close => {
+                    q.iter().rev().find(|c| !is_hold(c)) == Some(&command)
+                }
+                crate::door::DoorCommand::CancelHold => q.last() == Some(&command),
+                crate::door::DoorCommand::HoldOpen { .. } => false,
+            };
             if !collapse {
                 q.push(command);
                 if q.len() > crate::components::DOOR_COMMAND_QUEUE_CAP {
-                    q.remove(0);
+                    // A game can hold the doors on each tick of a trip. Those
+                    // holds must not push out an `Open` for the next stop.
+                    q.remove(q.iter().position(is_hold).unwrap_or(0));
                 }
             }
         }

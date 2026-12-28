@@ -1877,6 +1877,47 @@ fn loop_schedule_hold_recovery_respects_cap() {
 
 #[cfg(feature = "loop_lines")]
 #[test]
+fn loop_schedule_skips_recovery_when_the_host_closes_the_doors() {
+    use crate::components::ElevatorPhase;
+    use crate::dispatch::LoopScheduleDispatch;
+    use crate::door::DoorCommand;
+    use crate::entity::ElevatorId;
+
+    let mut config = loop_only_config();
+    if let Some(groups) = config.building.groups.as_mut() {
+        groups[0].dispatch = crate::dispatch::BuiltinStrategy::LoopSchedule;
+    }
+    // The headway is longer than a lap, so each arrival after the first lap
+    // is early.
+    let strategy = LoopScheduleDispatch::new(20, 1_000_000, 50);
+    let mut sim = Simulation::new(&config, strategy).unwrap();
+    let elev = ElevatorId::from(sim.world().elevator_ids()[0]);
+    let car = |sim: &Simulation| sim.world().elevator(elev.entity()).unwrap().clone();
+
+    let mut openings = 0;
+    while openings < 6 {
+        let before = car(&sim).phase();
+        sim.step();
+        let after = car(&sim).phase();
+        if before != after && after == ElevatorPhase::DoorOpening {
+            openings += 1;
+        }
+    }
+    sim.close_door(elev).unwrap();
+    while car(&sim).phase() != ElevatorPhase::DoorClosing {
+        sim.step();
+    }
+    assert!(
+        !car(&sim)
+            .door_command_queue()
+            .iter()
+            .any(|c| matches!(c, DoorCommand::HoldOpen { .. })),
+        "the recovery hold must not wait for the next stop"
+    );
+}
+
+#[cfg(feature = "loop_lines")]
+#[test]
 fn loop_schedule_skips_recovery_when_gap_meets_target() {
     // Follower arrives *at or beyond* the target headway: no
     // recovery, no HoldOpen. Confirms the strategy doesn't issue

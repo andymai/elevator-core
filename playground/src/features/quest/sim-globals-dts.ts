@@ -85,9 +85,9 @@ declare const sim: {
   setServiceMode(carRef: Ref, mode: ServiceMode): void;
   /** Drive a manual-mode car directly. Positive is up, negative is down. */
   setTargetVelocity(carRef: Ref, vMps: number): void;
-  /** Hold the car's doors open for extra ticks. */
+  /** Hold the car's doors open for extra ticks. If the doors are not open, the hold waits for the next stop. */
   holdDoor(carRef: Ref, ticks: number): void;
-  /** Release a holdDoor; doors close on the next loading-complete tick. */
+  /** Cancel the holds that were made before this call. Open doors then close after at most their normal open time. */
   cancelDoorHold(carRef: Ref): void;
   /** Brake a manual-mode car at once, also between two floors. */
   emergencyStop(carRef: Ref): void;

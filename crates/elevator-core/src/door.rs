@@ -47,12 +47,13 @@ pub enum DoorCommand {
     Open,
     /// Close the doors now (or as soon as loading is done).
     Close,
-    /// Extend the open dwell by `ticks`. Cumulative across calls.
+    /// Extend the open dwell by `ticks`, or the next dwell when the doors
+    /// are not fully open. Cumulative across calls.
     HoldOpen {
         /// Additional ticks to hold the doors open.
         ticks: u32,
     },
-    /// Cancel any pending hold extension.
+    /// Cancel the hold extensions made before this command, applied or not.
     CancelHold,
 }
 

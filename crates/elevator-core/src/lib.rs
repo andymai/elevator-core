@@ -254,15 +254,16 @@
 //! - `Close` — forces an early close from `Loading`. Waits one tick if a
 //!   rider is mid-boarding/exiting (safe-close).
 //! - `HoldOpen { ticks }` — adds to the remaining open dwell; two calls
-//!   of 30 ticks stack to 60. Queues if doors aren't open yet.
-//! - `CancelHold` — clamps any accumulated hold back to the base dwell.
+//!   of 30 ticks stack to 60. Queues until the doors are fully open.
+//! - `CancelHold` — clamps any accumulated hold back to the base dwell and
+//!   removes the holds that still wait in the queue.
 //!
-//! Every command emits
-//! [`Event::DoorCommandQueued`](events::Event::DoorCommandQueued) when
-//! submitted and
-//! [`Event::DoorCommandApplied`](events::Event::DoorCommandApplied) when
-//! it actually takes effect — useful for driving UI feedback (button
-//! flashes, SFX) without polling the elevator every tick.
+//! Every call emits
+//! [`Event::DoorCommandQueued`](events::Event::DoorCommandQueued), and
+//! [`Event::DoorCommandApplied`](events::Event::DoorCommandApplied) follows
+//! when the command leaves the queue to act on the doors — useful for
+//! driving UI feedback (button flashes, SFX) without polling the elevator
+//! every tick.
 //!
 //! See [`examples/door_commands.rs`][dex] for a runnable demo.
 //!

@@ -5085,8 +5085,12 @@ pub unsafe extern "C" fn ev_sim_close_door(
 }
 
 /// Extend the doors' open dwell by `ticks`. Cumulative — repeat calls add.
-/// If doors aren't open yet, the hold queues and applies when they reach
-/// fully-open.
+///
+/// If the doors are not fully open, the hold waits and applies when they
+/// are next fully open. [`ev_sim_cancel_door_hold`] and a change out of
+/// Manual mode remove a hold that waits. [`ev_sim_close_door`] does not.
+/// A car keeps 16 door commands. Over that limit, it drops the oldest hold
+/// first. The ETA calls do not count a hold that waits.
 ///
 /// # Safety
 ///
@@ -5120,8 +5124,11 @@ pub unsafe extern "C" fn ev_sim_hold_door(
     })
 }
 
-/// Cancel any pending hold extension on the doors. If the base open timer
-/// has already elapsed, the doors close on the next doors-phase tick.
+/// Cancel the hold extensions that were made before this call.
+///
+/// With open doors, the remaining dwell drops to at most the door-open
+/// ticks of the car. A hold that still waits for the doors to open is
+/// removed.
 ///
 /// # Safety
 ///

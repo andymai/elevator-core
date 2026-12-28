@@ -1308,6 +1308,11 @@ impl WasmSim {
     }
 
     /// Extend the doors' open dwell by `ticks`. Cumulative across calls.
+    /// If the doors are not fully open, the hold waits and applies when
+    /// they are next fully open. `cancelDoorHold` and a change out of
+    /// Manual mode remove a hold that waits. `closeDoor` does not. A car
+    /// keeps 16 door commands. Over that limit, it drops the oldest hold
+    /// first. The ETA calls do not count a hold that waits.
     ///
     /// # Errors
     ///
@@ -1324,7 +1329,8 @@ impl WasmSim {
             .into()
     }
 
-    /// Cancel any pending hold extension on the doors.
+    /// Cancel the hold extensions that were made before this call,
+    /// including a hold that still waits for the doors to open.
     ///
     /// # Errors
     ///

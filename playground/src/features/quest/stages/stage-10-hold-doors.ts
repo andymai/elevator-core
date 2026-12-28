@@ -44,8 +44,8 @@ const STAGE_10_RON = `SimConfig(
 const STAGE_10_STARTER = `// Stage 10 — Patient Boarding
 //
 // holdDoor(carRef, ticks) keeps the doors open for that many extra
-// ticks. cancelDoorHold(carRef) releases the hold early so doors
-// close on the next loading-complete tick. The door cycle in this stage is
+// ticks. cancelDoorHold(carRef) cancels the holds, so open doors close
+// after at most their normal open time. The door cycle in this stage is
 // deliberately tight (30 ticks instead of 55) — without holdDoor,
 // passengers can't always board in time.
 //
@@ -84,7 +84,7 @@ export const STAGE_10_HOLD_DOORS: Stage = {
   starFns: [({ metrics }) => metrics.avg_wait_s < 10.5, ({ metrics }) => metrics.avg_wait_s < 9.8],
   starterCode: STAGE_10_STARTER,
   hints: [
-    "`holdDoor(carRef, ticks)` extends the open phase by that many ticks; a fresh call resets the timer, and `cancelDoorHold(carRef)` ends it early. Watch for `door-opened` events and hold briefly there.",
+    "`holdDoor(carRef, ticks)` extends the open phase by that many ticks; a second call adds its ticks to the first, and `cancelDoorHold(carRef)` cancels them all. Watch for `door-opened` events and hold briefly there.",
     "Holding too long stalls dispatch. Try a hold of 20 to 60 ticks.",
     "3★ requires an average wait under 9.8 s. Hold only as long as riders need to board: a shorter hold gets the car back to the lobby sooner.",
   ],
