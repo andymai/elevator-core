@@ -1,0 +1,24 @@
+crates/elevator-core/src/systems/advance_queue.rs
+  s_b0482ed9d21681::t_758902a3b2eb88 18-22,126
+crates/elevator-core/src/tests/destination_queue_tests.rs
+  s_b0482ed9d21681::t_1f2e645d1066a0 6-7,9,12-13,541-562,567,582-584,587,589,607-610,616-617,621-622,624-629,631,650
+  s_b0482ed9d21681::t_758902a3b2eb88 586,588,590-594,597-606,615,618-620,623,630,632
+  s_b0482ed9d21681::t_0209ef048f5fc6 585
+  s_b0482ed9d21681::t_32c9e5717cfa06 611-614
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f50950da9d63e80ca598d40ebbeb1ea878479433",
+  "prompts": {},
+  "sessions": {
+    "s_b0482ed9d21681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255e66ff-9b15-4843-bb22-3d1ffca02014",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
