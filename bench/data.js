@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798384278977,
+  "lastUpdate": 1798483140379,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -55013,6 +55013,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 103809,
             "range": "± 4805",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "release-kun[bot]",
+            "username": "release-kun[bot]",
+            "email": "276042328+release-kun[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "13503a14ea111a784195eea74af0912c2b68a853",
+          "message": "chore: release main (#1019)\n\n:robot: I have created a release *beep* *boop*\n---\n\n\n<details><summary>elevator-core: 21.1.0</summary>\n\n##\n[21.1.0](https://github.com/andymai/elevator-core/compare/elevator-core-v21.0.3...elevator-core-v21.1.0)\n(2026-12-28)\n\n\n### Features\n\n* **elevator-core:** list every event category in EventCategory::ALL\n([#1032](https://github.com/andymai/elevator-core/issues/1032))\n([6c873a4](https://github.com/andymai/elevator-core/commit/6c873a45cf0b41a7ebdf6b90d3a99812945d9b9b))\n\n\n### Bug Fixes\n\n* **elevator-core:** give a loop car the direction label \"forward\"\n([#1023](https://github.com/andymai/elevator-core/issues/1023))\n([504853a](https://github.com/andymai/elevator-core/commit/504853af378861f87f520728549f6125e282bddd))\n* **elevator-core:** keep a parked car at its hot stop\n([#1021](https://github.com/andymai/elevator-core/issues/1021))\n([584a704](https://github.com/andymai/elevator-core/commit/584a7046abb53cb6dc9d2d39180fea507deeb1f8))\n* keep a door hold until the doors are open\n([#1035](https://github.com/andymai/elevator-core/issues/1035))\n([55aff52](https://github.com/andymai/elevator-core/commit/55aff52aae360d8768abb238658da64759a5ee4f))\n* keep the parking window and home stop in a snapshot\n([#1029](https://github.com/andymai/elevator-core/issues/1029))\n([bf99c69](https://github.com/andymai/elevator-core/commit/bf99c690e8b07636dd056c7c0406083f5a9a7cea))\n* make the phase of a car follow its doors\n([#1037](https://github.com/andymai/elevator-core/issues/1037))\n([514e208](https://github.com/andymai/elevator-core/commit/514e20887b18256c855786e6d50f68c4d895ff89))\n* refuse a complete route in reroute and a bad weight range in the\nauto-spawn\n([#1036](https://github.com/andymai/elevator-core/issues/1036))\n([e34d508](https://github.com/andymai/elevator-core/commit/e34d5087350370770d74ac6881a72d91bf8e3512))\n* refuse invalid stops in reroutes and stop lists, and invalid numbers\nfrom hosts\n([#1020](https://github.com/andymai/elevator-core/issues/1020))\n([0909e41](https://github.com/andymai/elevator-core/commit/0909e41dc6a424235f624a7586e75da07902c3e1))\n* reroute riders in every group and return ticks from eta_for_call\n([#1018](https://github.com/andymai/elevator-core/issues/1018))\n([e4748d9](https://github.com/andymai/elevator-core/commit/e4748d98cadf197c6a8f1175a40622d7aec47b07))\n</details>\n\n<details><summary>elevator-wasm: 0.27.3</summary>\n\n##\n[0.27.3](https://github.com/andymai/elevator-core/compare/elevator-wasm-v0.27.2...elevator-wasm-v0.27.3)\n(2026-12-28)\n\n\n### Bug Fixes\n\n* **elevator-core:** give a loop car the direction label \"forward\"\n([#1023](https://github.com/andymai/elevator-core/issues/1023))\n([504853a](https://github.com/andymai/elevator-core/commit/504853af378861f87f520728549f6125e282bddd))\n* keep a door hold until the doors are open\n([#1035](https://github.com/andymai/elevator-core/issues/1035))\n([55aff52](https://github.com/andymai/elevator-core/commit/55aff52aae360d8768abb238658da64759a5ee4f))\n* keep the parking window and home stop in a snapshot\n([#1029](https://github.com/andymai/elevator-core/issues/1029))\n([bf99c69](https://github.com/andymai/elevator-core/commit/bf99c690e8b07636dd056c7c0406083f5a9a7cea))\n* refuse invalid stops in reroutes and stop lists, and invalid numbers\nfrom hosts\n([#1020](https://github.com/andymai/elevator-core/issues/1020))\n([0909e41](https://github.com/andymai/elevator-core/commit/0909e41dc6a424235f624a7586e75da07902c3e1))\n* reroute riders in every group and return ticks from eta_for_call\n([#1018](https://github.com/andymai/elevator-core/issues/1018))\n([e4748d9](https://github.com/andymai/elevator-core/commit/e4748d98cadf197c6a8f1175a40622d7aec47b07))\n</details>\n\n<details><summary>elevator-ffi: 0.23.3</summary>\n\n##\n[0.23.3](https://github.com/andymai/elevator-core/compare/elevator-ffi-v0.23.2...elevator-ffi-v0.23.3)\n(2026-12-28)\n\n\n### Bug Fixes\n\n* **elevator-core:** give a loop car the direction label \"forward\"\n([#1023](https://github.com/andymai/elevator-core/issues/1023))\n([504853a](https://github.com/andymai/elevator-core/commit/504853af378861f87f520728549f6125e282bddd))\n* **ffi:** set the last error when a caller gives an invalid id\n([#1026](https://github.com/andymai/elevator-core/issues/1026))\n([e3035f2](https://github.com/andymai/elevator-core/commit/e3035f268734fb4c03ee97a4d357b3c1e0514d57))\n* keep a door hold until the doors are open\n([#1035](https://github.com/andymai/elevator-core/issues/1035))\n([55aff52](https://github.com/andymai/elevator-core/commit/55aff52aae360d8768abb238658da64759a5ee4f))\n* keep the parking window and home stop in a snapshot\n([#1029](https://github.com/andymai/elevator-core/issues/1029))\n([bf99c69](https://github.com/andymai/elevator-core/commit/bf99c690e8b07636dd056c7c0406083f5a9a7cea))\n* refuse invalid stops in reroutes and stop lists, and invalid numbers\nfrom hosts\n([#1020](https://github.com/andymai/elevator-core/issues/1020))\n([0909e41](https://github.com/andymai/elevator-core/commit/0909e41dc6a424235f624a7586e75da07902c3e1))\n* reroute riders in every group and return ticks from eta_for_call\n([#1018](https://github.com/andymai/elevator-core/issues/1018))\n([e4748d9](https://github.com/andymai/elevator-core/commit/e4748d98cadf197c6a8f1175a40622d7aec47b07))\n</details>\n\n---\nThis PR was generated with [Release\nPlease](https://github.com/googleapis/release-please). See\n[documentation](https://github.com/googleapis/release-please#release-please).\n\n---------\n\nCo-authored-by: release-kun[bot] <276042328+release-kun[bot]@users.noreply.github.com>\nCo-authored-by: release-kun[bot] <release-kun[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-28T05:43:14Z",
+          "url": "https://github.com/andymai/elevator-core/commit/13503a14ea111a784195eea74af0912c2b68a853"
+        },
+        "date": 1798483139022,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3717744,
+            "range": "± 80426",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 680773,
+            "range": "± 3089",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 613444,
+            "range": "± 3430",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 878868,
+            "range": "± 2670",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 585187,
+            "range": "± 3532",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 33596,
+            "range": "± 1258",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 7462,
+            "range": "± 1393",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 3508514,
+            "range": "± 69141",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 19654038,
+            "range": "± 86481",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 526096,
+            "range": "± 4314",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1672634,
+            "range": "± 13359",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 9421290,
+            "range": "± 30567",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 210110,
+            "range": "± 3157",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1619854,
+            "range": "± 8935",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 9192045,
+            "range": "± 34209",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 204056,
+            "range": "± 802",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 1573396,
+            "range": "± 15028",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 8928035,
+            "range": "± 53836",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 197590,
+            "range": "± 2603",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1576551,
+            "range": "± 8060",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 8958217,
+            "range": "± 64170",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 197764,
+            "range": "± 1430",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1626978,
+            "range": "± 38172",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 9195840,
+            "range": "± 79925",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 203797,
+            "range": "± 2528",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 4071,
+            "range": "± 411",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 4237,
+            "range": "± 3732",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 4418,
+            "range": "± 1838",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 4143,
+            "range": "± 379",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 21700,
+            "range": "± 497",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 2863890,
+            "range": "± 27417",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 3049541,
+            "range": "± 9667",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 7091,
+            "range": "± 5528",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 20865,
+            "range": "± 3208",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 9850,
+            "range": "± 1633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 112377,
+            "range": "± 10573",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 19322,
+            "range": "± 2019",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 963557,
+            "range": "± 62064",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 108015,
+            "range": "± 10509",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 17224,
+            "range": "± 3733",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 972470,
+            "range": "± 25026",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 112567,
+            "range": "± 10649",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 20311,
+            "range": "± 6152",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 7637490860,
+            "range": "± 25797651",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 77633599,
+            "range": "± 325321",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 21635064,
+            "range": "± 77923",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 80218919,
+            "range": "± 705830",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 8214626,
+            "range": "± 62060",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 31239,
+            "range": "± 637",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 13225,
+            "range": "± 2273",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 5715,
+            "range": "± 326",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 201869,
+            "range": "± 3732",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 193916,
+            "range": "± 3043",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 127873,
+            "range": "± 5468",
             "unit": "ns/iter"
           }
         ]
