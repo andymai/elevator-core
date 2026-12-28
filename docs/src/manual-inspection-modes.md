@@ -149,7 +149,7 @@ Separate from `ServiceMode`, elevators can be taken out of service entirely usin
 - Ejects all current riders
 - Emits an `EntityDisabled` event
 
-Re-enable with `sim.enable()`, which emits `EntityEnabled`. Most `Simulation` methods return `SimError::ElevatorDisabled` when called on a disabled elevator.
+Re-enable with `sim.enable()`, which emits `EntityEnabled`. Most `Simulation` methods return `SimError::ElevatorDisabled` when called on a disabled elevator. An elevator that was disabled with open doors completes its door cycle before it moves.
 
 ```rust,no_run
 # use elevator_core::prelude::*;

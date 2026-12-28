@@ -156,7 +156,7 @@ pub fn run(
 
 /// Clear hall calls at `stop` whose direction matches the car's lamps.
 /// Both lamps lit (idle-at-stop) clears both sides.
-fn clear_matching_hall_calls(
+pub fn clear_matching_hall_calls(
     world: &mut World,
     events: &mut EventBus,
     car: EntityId,

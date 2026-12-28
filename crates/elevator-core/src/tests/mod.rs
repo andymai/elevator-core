@@ -55,6 +55,7 @@ mod direction_stall_tests;
 mod dispatch_commitment_tests;
 mod dispatch_pruning_tests;
 mod door_control_tests;
+mod door_phase_tests;
 #[cfg(feature = "energy")]
 mod energy_tests;
 mod eta_tests;
