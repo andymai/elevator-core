@@ -13,10 +13,12 @@ use serde::{Deserialize, Serialize};
 
 /// FIFO queue of target stop `EntityId`s for a single elevator.
 ///
-/// Adjacent duplicates are collapsed on push:
+/// Adjacent duplicates are collapsed:
 ///
 /// - `push_back` is a no-op if the *last* entry already equals the new stop.
 /// - `push_front` is a no-op if the *first* entry already equals the new stop.
+/// - When a host disables or removes the stop between two equal entries, the
+///   second entry is removed too.
 ///
 /// Games interact with the queue via
 /// [`Simulation::push_destination`](crate::sim::Simulation::push_destination),
@@ -97,11 +99,13 @@ impl DestinationQueue {
         self.queue = stops;
     }
 
-    /// Retain only entries that satisfy `predicate`.
+    /// Retain only entries that satisfy `predicate`, and collapse the
+    /// adjacent duplicates that this leaves.
     ///
-    /// Used by `remove_stop` to scrub references to a despawned stop.
+    /// Used to scrub references to a disabled or despawned stop.
     pub(crate) fn retain(&mut self, mut predicate: impl FnMut(EntityId) -> bool) {
         self.queue.retain(|&eid| predicate(eid));
+        self.queue.dedup();
     }
 
     /// `true` if the queue contains `stop` anywhere.

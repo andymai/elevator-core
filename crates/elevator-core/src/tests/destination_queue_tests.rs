@@ -534,6 +534,60 @@ fn disable_stop_scrubs_destination_queues() {
     assert_eq!(q.len(), 1, "only the non-disabled stop should remain");
 }
 
+/// The host takes out the stop between two visits to the top stop. The car
+/// goes to the top stop and opens its doors one time, also after a restore.
+#[test]
+fn equal_stops_collapse_when_the_stop_between_them_goes_away() {
+    let calls: [fn(&mut crate::sim::Simulation, crate::entity::EntityId); 2] = [
+        |sim, stop| sim.disable(stop).unwrap(),
+        |sim, stop| sim.remove_stop(stop).unwrap(),
+    ];
+    for call in calls {
+        let mut sim = build_sim();
+        let elev = first_elevator(&sim);
+        let top = sim.stop_entity(StopId(2)).unwrap();
+        for id in [2, 1, 2] {
+            sim.push_destination(elev, StopId(id)).unwrap();
+        }
+        let middle = sim.stop_entity(StopId(1)).unwrap();
+        call(&mut sim, middle);
+        assert_eq!(sim.destination_queue(elev).unwrap(), [top]);
+
+        sim.drain_events();
+        for _ in 0..1_000 {
+            sim.step();
+        }
+        let opened = |e: &Event| matches!(e, Event::DoorOpened { .. });
+        assert_eq!(sim.drain_events().iter().filter(|e| opened(e)).count(), 1);
+    }
+}
+
+#[test]
+fn a_restored_car_follows_the_same_queue_after_a_stop_goes_away() {
+    let mut sim = build_sim();
+    let elev = first_elevator(&sim);
+    for id in [2, 1, 2, 0] {
+        sim.push_destination(elev, StopId(id)).unwrap();
+    }
+    let middle = sim.stop_entity(StopId(1)).unwrap();
+    sim.disable(middle).unwrap();
+    let mut restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let state = |s: &crate::sim::Simulation| {
+        let car = first_elevator(s).entity();
+        let position = s.world().position(car).unwrap().value();
+        (position.to_bits(), *s.world().elevator(car).unwrap().door())
+    };
+    for tick in 0..1_500 {
+        assert_eq!(state(&sim), state(&restored), "tick {tick}");
+        sim.step();
+        restored.step();
+    }
+}
+
 /// Disabling a stop that a car is actively targeting resets the car to `Idle`.
 #[test]
 fn disable_stop_resets_inflight_car() {
