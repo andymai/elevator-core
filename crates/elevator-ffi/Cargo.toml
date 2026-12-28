@@ -1,6 +1,6 @@
 [package]
 name = "elevator-ffi"
-version = "0.23.2"
+version = "0.23.3"
 edition.workspace = true
 description = "C ABI for elevator-core (Unity, .NET, GameMaker and other native hosts)"
 license.workspace = true

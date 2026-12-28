@@ -2940,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "elevator-core"
-version = "21.0.3"
+version = "21.1.0"
 dependencies = [
  "criterion",
  "ordered-float",
@@ -2957,7 +2957,7 @@ dependencies = [
 
 [[package]]
 name = "elevator-ffi"
-version = "0.23.2"
+version = "0.23.3"
 dependencies = [
  "cbindgen",
  "elevator-core",
@@ -3023,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "elevator-wasm"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "elevator-core",
  "getrandom 0.4.4",
