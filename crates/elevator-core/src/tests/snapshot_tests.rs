@@ -1201,9 +1201,9 @@ fn migrate_rejects_unknown_version() {
     ));
 }
 
-/// The restored entities get new IDs. After `remove_stop`, the ID of an
-/// entity can be the old ID of a different one, so a reference must not keep
-/// its old value.
+/// The restored entities get new IDs. In a legacy snapshot without
+/// `free_slots`, the new ID of an entity can be the old ID of a removed one,
+/// so a reference must not keep its old value.
 #[test]
 fn a_reference_to_a_removed_stop_does_not_point_to_a_different_entity() {
     let mut sim =
@@ -1217,8 +1217,9 @@ fn a_reference_to_a_removed_stop_does_not_point_to_a_different_entity() {
         Some(removed)
     );
 
-    let restored = sim
-        .snapshot()
+    let mut snapshot = sim.snapshot();
+    snapshot.free_slots.clear();
+    let restored = snapshot
         .restore(crate::snapshot::RestoreOptions::default())
         .unwrap();
 
@@ -1268,6 +1269,79 @@ fn a_restored_rider_keeps_the_assigned_car_after_remove_stop() {
     assert_eq!(assigned(&sim).len(), 3);
     assert!(assigned(&sim).iter().all(Option::is_some));
     assert_eq!(assigned(&restored), assigned(&sim));
+}
+
+/// A new rider takes the slot of a removed entity, and riders board in the
+/// order of their slots. The restored simulation has the same free slots, so
+/// the same rider boards first.
+#[test]
+fn riders_board_in_the_same_order_after_a_restore() {
+    let config = helpers::multi_floor_config(4, 1);
+    let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
+    let gone: Vec<_> = (0..3)
+        .map(|_| sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap())
+        .collect();
+    let spawn = |s: &mut crate::sim::Simulation, tag| {
+        let rider = s.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
+        s.set_rider_tag(rider, tag).unwrap();
+    };
+    spawn(&mut sim, 1);
+    for rider in [gone[1], gone[2], gone[0]] {
+        sim.despawn_rider(rider).unwrap();
+    }
+    sim.remove_stop(sim.stop_entity(StopId(3)).unwrap())
+        .unwrap();
+
+    let mut restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let boarded = |mut s: crate::sim::Simulation| -> Vec<u64> {
+        for tag in 2..=6 {
+            spawn(&mut s, tag);
+        }
+        s.drain_events();
+        for _ in 0..1_000 {
+            s.step();
+        }
+        s.drain_events()
+            .iter()
+            .filter_map(|event| match event {
+                crate::events::Event::RiderBoarded { tag, .. } => Some(*tag),
+                _ => None,
+            })
+            .collect()
+    };
+    let second = restored
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+    restored.drain_events();
+    let live = boarded(sim);
+    assert_eq!(live.len(), 6);
+    assert_ne!(live, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(boarded(restored), live);
+    assert_eq!(boarded(second), live);
+}
+
+/// A snapshot from before `free_slots` has gaps without an entry.
+#[test]
+fn a_snapshot_without_free_slots_restores() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+    sim.despawn_rider(rider).unwrap();
+    let mut snapshot = sim.snapshot();
+    assert_eq!(snapshot.free_slots.len(), 1);
+    snapshot.free_slots.clear();
+
+    let restored = snapshot
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    assert_eq!(restored.world().iter_riders().count(), 1);
+    assert_eq!(restored.world().entity_count(), sim.world().entity_count());
 }
 
 /// An edited snapshot can name a car that it does not contain. The rider

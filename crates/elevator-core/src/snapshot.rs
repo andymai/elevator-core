@@ -103,6 +103,12 @@ pub struct WorldSnapshot {
     /// All entities indexed by position in this vec.
     /// `EntityId`s are regenerated on restore.
     pub entities: Vec<EntitySnapshot>,
+    /// The slots of the removed entities, in the order in which the next
+    /// entities take them. Riders board in the order of their slots, so the
+    /// restored entities get their old slots back. Absent in legacy
+    /// snapshots, whose entities get new slots without a gap.
+    #[serde(default)]
+    pub free_slots: Vec<u32>,
     /// Elevator groups (references into entities by index).
     pub groups: Vec<GroupSnapshot>,
     /// Stop ID → entity index mapping. `BTreeMap` for deterministic
@@ -400,7 +406,8 @@ impl WorldSnapshot {
         let mut world = World::new();
 
         // Phase 1: spawn all entities and build old→new EntityId mapping.
-        let (index_to_id, id_remap) = Self::spawn_entities(&mut world, &self.entities);
+        let (index_to_id, id_remap) =
+            Self::spawn_entities(&mut world, &self.entities, &self.free_slots);
 
         // Phase 2: attach components with remapped EntityIds.
         Self::attach_components(&mut world, &self.entities, &index_to_id, &id_remap);
@@ -615,17 +622,42 @@ impl WorldSnapshot {
     }
 
     /// Spawn entities in the world and build the old→new `EntityId` mapping.
+    ///
+    /// Each entity gets its old slot, and the free slots keep their order. A
+    /// legacy snapshot has no entry in `free_slots` for the gaps between the
+    /// slots, so its entities get the first slots in the order of the list.
     fn spawn_entities(
         world: &mut crate::world::World,
         entities: &[EntitySnapshot],
+        free_slots: &[u32],
     ) -> (Vec<EntityId>, HashMap<EntityId, EntityId>) {
-        let mut index_to_id: Vec<EntityId> = Vec::with_capacity(entities.len());
-        let mut id_remap: HashMap<EntityId, EntityId> = HashMap::new();
-        for snap in entities {
-            let new_id = world.spawn();
-            index_to_id.push(new_id);
-            id_remap.insert(snap.original_id, new_id);
-        }
+        let old_ids = entities.iter().map(|snap| snap.original_id);
+        let spawned: Vec<EntityId> = (0..entities.len() + free_slots.len())
+            .map(|_| world.spawn())
+            .collect();
+        let mut old_slots: Vec<u32> = old_ids
+            .clone()
+            .map(EntityId::slot)
+            .chain(free_slots.iter().copied())
+            .collect();
+        old_slots.sort_unstable();
+        let fills_each_gap = old_slots.into_iter().eq(spawned.iter().map(|id| id.slot()));
+
+        let index_to_id: Vec<EntityId> = if fills_each_gap {
+            let by_slot: HashMap<u32, EntityId> =
+                spawned.iter().map(|&id| (id.slot(), id)).collect();
+            // The next entity takes the slot of the last despawned one.
+            for slot in free_slots.iter().rev() {
+                world.despawn(by_slot[slot]);
+            }
+            old_ids.clone().map(|old| by_slot[&old.slot()]).collect()
+        } else {
+            for &id in &spawned[entities.len()..] {
+                world.despawn(id);
+            }
+            spawned[..entities.len()].to_vec()
+        };
+        let id_remap = old_ids.zip(index_to_id.iter().copied()).collect();
         (index_to_id, id_remap)
     }
 
@@ -1218,6 +1250,7 @@ impl crate::sim::Simulation {
             tick: self.current_tick(),
             dt: self.dt(),
             entities,
+            free_slots: world.free_slots(),
             groups,
             stop_lookup,
             elevator_lookup,
