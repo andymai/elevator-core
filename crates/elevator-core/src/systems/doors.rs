@@ -258,7 +258,11 @@ fn apply_open(
         // Already open or opening — no-op.
         ElevatorPhase::DoorOpening | ElevatorPhase::Loading => true,
         ElevatorPhase::Stopped | ElevatorPhase::Idle => {
-            // Must actually be parked at a stop on the car's line.
+            // Must actually be parked at a stop on the car's line. A car in
+            // Manual mode has these phases also while it moves.
+            if world.velocity(eid).is_some_and(|v| v.value != 0.0) {
+                return false;
+            }
             let pos = world.position(eid).map_or(0.0, |p| p.value);
             let serves = crate::dispatch::elevator_line_serves(world, groups, eid);
             let at_stop = serves.map_or_else(
