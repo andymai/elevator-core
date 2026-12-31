@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7fbb6af7.js";
+            window.path_to_searchindex_js = "searchindex-071caa34.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -219,7 +219,7 @@ sim.abort_movement(elev).unwrap();                  // stop the current leg too
 let queue: &amp;[EntityId] = sim.destination_queue(elev).unwrap();
 <span class="boring">}</span></code></pre>
 <p>Adjacent duplicates are suppressed: pushing the same stop twice in a row is a no-op and emits a single <code>DestinationQueued</code> event.</p>
-<p><code>clear_destinations</code> is a soft clear – it only drains the pending queue. An elevator that is already mid-flight will finish its current leg and then go idle. To stop a moving car immediately, use <code>abort_movement</code>: it brakes the car along its normal deceleration profile, parks it at the nearest reachable stop (doors stay closed; onboard riders stay aboard), clears the queue, and emits <code>MovementAborted</code> so UI/metrics can react.</p>
+<p><code>clear_destinations</code> is a soft clear – it only drains the pending queue. An elevator that is already mid-flight will finish its current leg and then go idle; the stop of that leg stays in the queue until the car arrives. To stop a moving car immediately, use <code>abort_movement</code>: it brakes the car along its normal deceleration profile, parks it at the nearest reachable stop (doors stay closed; onboard riders stay aboard), clears the queue, and emits <code>MovementAborted</code> so UI/metrics can react.</p>
 <p>Between the Dispatch and Movement phases, the <strong>AdvanceQueue</strong> phase reconciles each elevator’s phase/target with the front of its queue. Idle elevators with a non-empty queue begin moving; elevators mid-flight whose queue front changed (because you called <code>push_destination_front</code>) are redirected. Movement pops the front on arrival.</p>
 <p>You can mix imperative and strategy-driven dispatch freely. Dispatch keeps the queue in sync with its own decisions, so games can observe the queue for visualization and intervene only when needed.</p>
 <h2 id="built-in-strategies"><a class="header" href="#built-in-strategies">Built-in strategies</a></h2>
