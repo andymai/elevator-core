@@ -1115,8 +1115,7 @@ impl Simulation {
                 crate::components::rider_state::InternalRiderPhase::Waiting { stop },
             );
             if let Some(car) = self.world.elevator_mut(car_eid) {
-                car.riders.retain(|r| *r != rid);
-                car.current_load -= rider_weight;
+                car.remove_rider(rid, rider_weight);
             }
             // Replace the now-stale Route (still references the removed
             // stop) with a self-loop at the eject stop. Dispatch sees a
@@ -1145,8 +1144,7 @@ impl Simulation {
                 },
             );
             if let Some(car) = self.world.elevator_mut(car_eid) {
-                car.riders.retain(|r| *r != rid);
-                car.current_load -= rider_weight;
+                car.remove_rider(rid, rider_weight);
             }
             self.world.scrub_rider_from_pending_calls(rid);
             self.emit_capacity_changed(car_eid);

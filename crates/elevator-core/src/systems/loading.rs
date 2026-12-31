@@ -368,8 +368,7 @@ fn apply_actions(
                     _ => continue,
                 };
                 if let Some(car) = world.elevator_mut(elevator) {
-                    car.riders.retain(|r| *r != rider);
-                    car.current_load -= rider_weight;
+                    car.remove_rider(rider, rider_weight);
                 }
                 // Gateway routes Riding -> Exiting at the arrival stop.
                 let _ = crate::sim::transition::transition_rider(

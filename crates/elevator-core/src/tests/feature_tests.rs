@@ -1221,3 +1221,30 @@ fn a_car_that_loses_its_target_stop_has_no_velocity() {
         }
     }
 }
+
+/// A rider who exits is not in the car any more, so the load is already
+/// without their weight.
+#[test]
+fn a_rider_who_despawns_while_they_exit_does_not_change_the_load() {
+    let config = multi_floor_config(4, 1);
+    let mut sim = crate::sim::Simulation::new(&config, scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let first = sim.spawn_rider(StopId(0), StopId(1), 70.0).unwrap();
+    sim.spawn_rider(StopId(0), StopId(3), 100.0).unwrap();
+    for _ in 0..2_000 {
+        if sim.world().rider(first.entity()).unwrap().phase() == RiderPhase::Exiting(car) {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.world().rider(first.entity()).unwrap().phase(),
+        RiderPhase::Exiting(car)
+    );
+
+    sim.despawn_rider(first).unwrap();
+
+    let car = sim.world().elevator(car).unwrap();
+    assert_eq!(car.riders().len(), 1);
+    assert_eq!(car.current_load().value(), 100.0);
+}
