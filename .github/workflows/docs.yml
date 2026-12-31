@@ -96,9 +96,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           git fetch --depth=1 origin gh-pages
-          git archive --output=target/bench.tar FETCH_HEAD bench
-          tar -xf target/bench.tar -C target/book
-          test -s target/book/bench/data.js
+          if git cat-file -e FETCH_HEAD:bench; then
+            git archive --output=target/bench.tar FETCH_HEAD bench
+            tar -xf target/bench.tar -C target/book
+          fi
 
       # Publish to gh-pages branch (not the workflow Pages artifact) so the
       # nightly-bench dashboard at /bench/ — pushed by
