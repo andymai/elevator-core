@@ -1,5 +1,5 @@
 {
-  "crates/elevator-core": "21.1.1",
+  "crates/elevator-core": "21.1.2",
   "crates/elevator-wasm": "0.27.3",
   "crates/elevator-ffi": "0.23.3"
 }
