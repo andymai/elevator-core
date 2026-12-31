@@ -727,12 +727,7 @@ impl WorldSnapshot {
                 world.set_service_mode(eid, mode);
             }
             if let Some(ref dq) = snap.destination_queue {
-                use crate::components::DestinationQueue as DQ;
-                let mut new_dq = DQ::new();
-                for &e in dq.queue() {
-                    new_dq.push_back(remap(e));
-                }
-                world.set_destination_queue(eid, new_dq);
+                world.set_destination_queue(eid, dq.map_entries(|e, _| Some(remap(e))));
             }
             Self::attach_car_calls(world, eid, &snap.car_calls, id_remap);
         }

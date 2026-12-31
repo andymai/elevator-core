@@ -1,8 +1,8 @@
 # Golden snapshot checksums for contract scenarios.
 # Regenerate via: cargo run -p elevator-contract -- --update-golden
 # tick budget: 600
-default 0x7805f6ad9e788e0c
-dense_traffic 0x81d2b8f4e23d3113
-extreme_load 0x5f67d27755e37009
-multi_group 0x887d7e8fd00bd411
-sparse 0x12ee60b3a668f151
+default 0xd1fe9838fc496bbc
+dense_traffic 0x82da9857cd7aef69
+extreme_load 0x42f2656761dd21d7
+multi_group 0x716976de6b3ea989
+sparse 0x46fc51ecac061b3f

@@ -15,10 +15,11 @@
 //!   transition to `MovingToStop(front)`.
 //! - If phase is `MovingToStop(t)` and `queue.front() != Some(t)`:
 //!   redirect to the new front.
-//! - If phase is `Repositioning(t)` and `queue.front()` exists and differs
-//!   from `t`: the imperative push wins. The repositioning move is
-//!   cancelled (flag cleared, variant promoted to `MovingToStop(front)`)
-//!   so game-driven itineraries override opportunistic reposition moves.
+//! - If phase is `Repositioning(t)` and `queue.front()` exists: the
+//!   imperative push wins, also when the front is `t`. The repositioning
+//!   move is cancelled (flag cleared, variant promoted to
+//!   `MovingToStop(front)`) so game-driven itineraries override
+//!   opportunistic reposition moves.
 
 use crate::components::ElevatorPhase;
 use crate::door::DoorState;
@@ -122,7 +123,7 @@ pub fn run(
                 }
             }
             ElevatorPhase::MovingToStop(t) | ElevatorPhase::Repositioning(t) => {
-                if front == Some(t) {
+                if front == Some(t) && !is_repositioning {
                     // In sync — nothing to do.
                     continue;
                 }

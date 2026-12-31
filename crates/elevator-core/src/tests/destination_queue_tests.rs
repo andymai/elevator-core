@@ -3,13 +3,17 @@
 
 use crate::builder::SimulationBuilder;
 use crate::components::ElevatorPhase;
+use crate::dispatch::BuiltinReposition;
+use crate::dispatch::reposition::ReturnToLobby;
 use crate::dispatch::scan::ScanDispatch;
-use crate::entity::ElevatorId;
+use crate::entity::{ElevatorId, EntityId};
 use crate::error::SimError;
 use crate::events::Event;
+use crate::ids::GroupId;
+use crate::sim::Simulation;
 use crate::stop::StopId;
 
-use super::helpers::default_config;
+use super::helpers::{default_config, scan};
 
 fn build_sim() -> crate::sim::Simulation {
     SimulationBuilder::from_config(default_config())
@@ -581,4 +585,200 @@ fn disable_stop_resets_inflight_car() {
         None,
         "target_stop should be cleared for the disabled stop"
     );
+}
+
+/// A host call that takes a stop out of service.
+type TakeOut = fn(&mut Simulation, EntityId);
+/// A simulation, the stop that its car repositions to, and one more stop.
+type NewSim = fn() -> (Simulation, StopId, StopId);
+
+/// The stops where the car opens its doors in the next 1,000 ticks.
+fn visits(sim: &mut Simulation) -> Vec<EntityId> {
+    let car = first_elevator(sim).entity();
+    let mut stops = Vec::new();
+    sim.drain_events();
+    for _ in 0..1_000 {
+        sim.step();
+        for event in sim.drain_events() {
+            if matches!(event, Event::DoorOpened { .. }) {
+                let position = sim.world().position(car).unwrap().value();
+                stops.push(sim.world().find_stop_at_position(position).unwrap());
+            }
+        }
+    }
+    stops
+}
+
+/// The host takes out the stop between two visits to the top stop. The car
+/// goes to the top stop and opens its doors one time, also after a restore.
+#[test]
+fn equal_stops_collapse_when_the_stop_between_them_goes_away() {
+    let calls: [TakeOut; 2] = [
+        |sim, stop| sim.disable(stop).unwrap(),
+        |sim, stop| sim.remove_stop(stop).unwrap(),
+    ];
+    for call in calls {
+        let mut sim = build_sim();
+        let elev = first_elevator(&sim);
+        let top = sim.stop_entity(StopId(2)).unwrap();
+        for id in [2, 1, 2] {
+            sim.push_destination(elev, StopId(id)).unwrap();
+        }
+        let middle = sim.stop_entity(StopId(1)).unwrap();
+        call(&mut sim, middle);
+        assert_eq!(sim.destination_queue(elev).unwrap(), [top]);
+
+        assert_eq!(visits(&mut sim), [top]);
+    }
+}
+
+/// A car that repositions to a stop does not open its doors there. When the
+/// host pushes that stop, the car makes one normal visit.
+#[test]
+fn a_repositioning_car_visits_a_stop_that_the_host_pushes() {
+    let after_abort = || {
+        let mut sim = build_sim();
+        let elev = first_elevator(&sim);
+        sim.push_destination(elev, StopId(2)).unwrap();
+        for _ in 0..30 {
+            sim.step();
+        }
+        sim.abort_movement(elev).unwrap();
+        (sim, StopId(1), StopId(2))
+    };
+    let to_home = || {
+        let mut sim = build_sim();
+        let home = Box::new(ReturnToLobby::with_home(2));
+        sim.set_reposition(GroupId(0), home, BuiltinReposition::ReturnToLobby);
+        sim.step();
+        (sim, StopId(2), StopId(1))
+    };
+    let setups: [(&str, NewSim); 2] = [("abort_movement", after_abort), ("ReturnToLobby", to_home)];
+    let calls: [(&str, Option<TakeOut>); 3] = [
+        ("one push", None),
+        ("disable", Some(|sim, stop| sim.disable(stop).unwrap())),
+        (
+            "remove_stop",
+            Some(|sim, stop| sim.remove_stop(stop).unwrap()),
+        ),
+    ];
+    for (setup, new_sim) in setups {
+        for (name, take_out) in calls {
+            let (mut sim, target, other) = new_sim();
+            let elev = first_elevator(&sim);
+            let stop = sim.stop_entity(target).unwrap();
+            let phase = sim.world().elevator(elev.entity()).unwrap().phase();
+            assert_eq!(phase, ElevatorPhase::Repositioning(stop));
+
+            sim.push_destination(elev, target).unwrap();
+            if let Some(take_out) = take_out {
+                sim.push_destination(elev, other).unwrap();
+                sim.push_destination(elev, target).unwrap();
+                let other = sim.stop_entity(other).unwrap();
+                take_out(&mut sim, other);
+            }
+            assert_eq!(visits(&mut sim), [stop], "{setup}, {name}");
+        }
+    }
+}
+
+#[test]
+fn a_restored_car_follows_the_same_queue_after_a_stop_goes_away() {
+    let mut sim = build_sim();
+    let elev = first_elevator(&sim);
+    for id in [2, 1, 2, 0] {
+        sim.push_destination(elev, StopId(id)).unwrap();
+    }
+    let middle = sim.stop_entity(StopId(1)).unwrap();
+    sim.disable(middle).unwrap();
+    let mut restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let state = |s: &Simulation| {
+        let car = first_elevator(s).entity();
+        let position = s.world().position(car).unwrap().value();
+        (position.to_bits(), *s.world().elevator(car).unwrap().door())
+    };
+    for tick in 0..1_500 {
+        assert_eq!(state(&sim), state(&restored), "tick {tick}");
+        sim.step();
+        restored.step();
+    }
+}
+
+/// The car has room for one of two riders, and its first visit clears their
+/// hall call. The second rider gives up while the car comes back, and the
+/// reposition strategy then selects the same stop. The car repositions there
+/// one time and keeps its doors closed, because no rider is there.
+#[test]
+fn a_car_repositions_one_time_when_the_rider_at_its_target_gives_up() {
+    let mut sim = SimulationBuilder::from_config(default_config())
+        .dispatch(scan())
+        .reposition(ReturnToLobby::new(), BuiltinReposition::ReturnToLobby)
+        .build()
+        .unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let lobby = sim.stop_entity(StopId(0)).unwrap();
+    for patience in [10_000, 550] {
+        sim.build_rider(StopId(0), StopId(2))
+            .unwrap()
+            .weight(500.0)
+            .patience(patience)
+            .spawn()
+            .unwrap();
+    }
+
+    for _ in 0..500 {
+        sim.step();
+    }
+    let phase = sim.world().elevator(car).unwrap().phase();
+    assert_eq!(phase, ElevatorPhase::MovingToStop(lobby));
+    sim.drain_events();
+
+    for _ in 0..1_000 {
+        sim.step();
+    }
+    let events = sim.drain_events();
+    let count = |matches: fn(&Event) -> bool| events.iter().filter(|e| matches(e)).count();
+    assert_eq!(count(|e| matches!(e, Event::RiderAbandoned { .. })), 1);
+    assert_eq!(sim.world().position(car).unwrap().value(), 0.0);
+    assert_eq!(
+        (
+            count(|e| matches!(e, Event::ElevatorRepositioning { .. })),
+            count(|e| matches!(e, Event::DoorOpened { .. })),
+        ),
+        (1, 0),
+        "(ElevatorRepositioning events, door openings)"
+    );
+}
+
+/// The strategy selects the lobby for an idle car. A car that the host sends
+/// to a different stop goes there, without a reposition trip on each tick.
+#[test]
+fn a_car_with_a_stop_from_the_host_does_not_reposition() {
+    let mut sim = build_sim();
+    let elev = first_elevator(&sim);
+    let home = Box::new(ReturnToLobby::with_home(1));
+    sim.set_reposition(GroupId(0), home, BuiltinReposition::ReturnToLobby);
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    sim.push_destination(elev, top).unwrap();
+    let mut repositions = 0;
+    let mut opened_at = Vec::new();
+    for _ in 0..2_000 {
+        sim.step();
+        for event in sim.drain_events() {
+            match event {
+                Event::ElevatorRepositioning { .. } => repositions += 1,
+                Event::DoorOpened { .. } => {
+                    let position = sim.world().position(elev.entity()).unwrap().value();
+                    opened_at.push(sim.world().find_stop_at_position(position).unwrap());
+                }
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(opened_at, [top]);
+    assert_eq!(repositions, 1);
 }

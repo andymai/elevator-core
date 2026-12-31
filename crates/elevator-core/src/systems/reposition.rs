@@ -4,7 +4,7 @@
 //! (no pending assignment from the dispatch phase). Each group's
 //! [`RepositionStrategy`] decides where to send idle cars.
 
-use crate::components::ElevatorPhase;
+use crate::components::{DestinationQueue, ElevatorPhase};
 use crate::dispatch::reposition::RepositionCooldowns;
 use crate::dispatch::{ElevatorGroup, RepositionStrategy};
 use crate::entity::EntityId;
@@ -55,6 +55,13 @@ pub fn run(
                 // to avoid.
                 if let Some(cd) = &cooldowns_snapshot
                     && cd.is_cooling_down(eid, ctx.tick)
+                {
+                    return None;
+                }
+                // A car with a stop from the host is not idle.
+                if world
+                    .destination_queue(eid)
+                    .is_some_and(DestinationQueue::has_committed_entry)
                 {
                     return None;
                 }
@@ -110,11 +117,7 @@ pub fn run(
         strategy.reposition(&strategy_pool, &stop_positions, group, world, decisions);
 
         for &(elev_eid, target_stop) in decisions.iter() {
-            if let Some(car) = world.elevator_mut(elev_eid) {
-                car.phase = ElevatorPhase::Repositioning(target_stop);
-                car.target_stop = Some(target_stop);
-                car.repositioning = true;
-            }
+            start_trip(world, elev_eid, target_stop);
 
             // Update direction indicators from target vs current position so
             // loading-phase direction gating matches the actual travel
@@ -158,6 +161,20 @@ pub fn run(
                 }
             }
         }
+    }
+}
+
+/// Send `car` to `target_stop` on a reposition trip.
+fn start_trip(world: &mut World, car: EntityId, target_stop: EntityId) {
+    // The last target of the dispatch can still be in the queue. A stop in
+    // the queue of a repositioning car ends the reposition.
+    if let Some(queue) = world.destination_queue_mut(car) {
+        queue.remove_dispatch_entries();
+    }
+    if let Some(car) = world.elevator_mut(car) {
+        car.phase = ElevatorPhase::Repositioning(target_stop);
+        car.target_stop = Some(target_stop);
+        car.repositioning = true;
     }
 }
 
