@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2ad01787.js";
+            window.path_to_searchindex_js = "searchindex-76c8772d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -3306,7 +3306,7 @@ sim.abort_movement(elev)?;
 <p>Separate from <code>ServiceMode</code>, elevators can be taken out of service entirely using <code>sim.disable()</code>. A disabled elevator:</p>
 <ul>
 <li>Is excluded from all simulation phases (dispatch, movement, doors, loading)</li>
-<li>Ejects all current riders</li>
+<li>Ejects all current riders at the nearest enabled stop of its line. Their routes start there, so another car can take them to their destination. A rider whose destination is that stop arrives</li>
 <li>Emits an <code>EntityDisabled</code> event</li>
 </ul>
 <p>Re-enable with <code>sim.enable()</code>, which emits <code>EntityEnabled</code>. Most <code>Simulation</code> methods return <code>SimError::ElevatorDisabled</code> when called on a disabled elevator. An elevator that was disabled with open doors completes its door cycle before it moves.</p>
