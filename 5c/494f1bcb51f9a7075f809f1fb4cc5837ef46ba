@@ -1,0 +1,19 @@
+playground/pnpm-lock.yaml
+  s_450504ca0195b3::t_c45df9b24e3ea6 417-418,1218-1219,1832-1833,2571,2610,3053,3191,3447,3788,3790-3791
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c494f1bcb51f9a7075f809f1fb4cc5837ef46ba",
+  "prompts": {},
+  "sessions": {
+    "s_450504ca0195b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "457f66cd-3aa8-45aa-a8b3-e07ffd701956",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
