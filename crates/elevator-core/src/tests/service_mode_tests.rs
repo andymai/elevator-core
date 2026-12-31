@@ -1,8 +1,12 @@
 use crate::components::{RiderPhase, ServiceMode};
+use crate::dispatch::AssignedCar;
+use crate::dispatch::destination::ASSIGNED_CAR_KEY;
+use crate::entity::ElevatorId;
 use crate::events::Event;
+use crate::ids::GroupId;
 use crate::stop::StopId;
 
-use super::helpers::{default_config, scan};
+use super::helpers::{default_config, multi_floor_config, scan};
 
 /// 1. Default mode is Normal -- dispatch assigns elevator, rider arrives.
 #[test]
@@ -46,6 +50,75 @@ fn independent_skips_dispatch() {
         "rider should still be waiting with Independent elevator"
     );
     assert_eq!(sim.metrics().total_delivered(), 0);
+}
+
+/// Only a car in Normal mode boards riders. A car in a different mode does
+/// not keep the other car away: not from a stop where it stands with open
+/// doors or goes to, and not from a rider who already has it as the
+/// assigned car.
+#[test]
+fn a_car_that_takes_no_riders_does_not_keep_the_other_car_away() {
+    use crate::components::ElevatorPhase;
+    use crate::dispatch::BuiltinStrategy;
+
+    let modes = [
+        ServiceMode::Independent,
+        ServiceMode::Inspection,
+        ServiceMode::Manual,
+        ServiceMode::OutOfService,
+    ];
+    for strategy in [BuiltinStrategy::Scan, BuiltinStrategy::Destination] {
+        for mode in modes {
+            for at_stop in [false, true] {
+                for spawn_first in [false, true] {
+                    let case = format!("{strategy}, {mode}, {at_stop}, {spawn_first}");
+                    let config = multi_floor_config(4, 2);
+                    let mut sim = crate::sim::Simulation::new(&config, scan()).unwrap();
+                    let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+                    let stop = sim.stop_entity(StopId(2)).unwrap();
+                    sim.push_destination(car, stop).unwrap();
+                    let wanted = if at_stop {
+                        ElevatorPhase::Loading
+                    } else {
+                        ElevatorPhase::MovingToStop(stop)
+                    };
+                    for _ in 0..1_000 {
+                        if sim.world().elevator(car.entity()).unwrap().phase() == wanted {
+                            break;
+                        }
+                        sim.step();
+                    }
+                    assert_eq!(sim.world().elevator(car.entity()).unwrap().phase(), wanted);
+                    sim.set_dispatch(
+                        GroupId(0),
+                        strategy.instantiate().unwrap(),
+                        strategy.clone(),
+                    );
+
+                    if !spawn_first {
+                        sim.set_service_mode(car.entity(), mode).unwrap();
+                    }
+                    let rider = sim.spawn_rider(StopId(2), StopId(0), 75.0).unwrap();
+                    if spawn_first {
+                        if strategy == BuiltinStrategy::Destination {
+                            sim.world_mut().insert_ext(
+                                rider.entity(),
+                                AssignedCar(car.entity()),
+                                ASSIGNED_CAR_KEY,
+                            );
+                        }
+                        sim.set_service_mode(car.entity(), mode).unwrap();
+                    }
+                    for _ in 0..3_000 {
+                        sim.step();
+                    }
+
+                    let phase = sim.world().rider(rider.entity()).unwrap().phase();
+                    assert_eq!(phase, RiderPhase::Arrived, "{case}");
+                }
+            }
+        }
+    }
 }
 
 /// 3. Inspection mode -- reduced speed, travel time is significantly longer.

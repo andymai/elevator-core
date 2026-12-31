@@ -139,7 +139,8 @@ fn scale_cost(cost: f64) -> i64 {
 /// `Stopped` (parked-with-doors-closed) is deliberately *not* in
 /// the list: that's a legitimately reassignable state.
 /// `Repositioning` is also excluded — a repositioning car doesn't
-/// open doors on arrival, so it cannot absorb waiting riders.
+/// open doors on arrival, so it cannot absorb waiting riders. The same is
+/// true of a car in a service mode without automatic loading.
 ///
 /// Line-pinned riders (`TransportMode::Line(L)`) keep a stop
 /// pending even when a car is present, because a car on Shaft A
@@ -172,6 +173,10 @@ fn pending_stops_minus_covered(
                 | ElevatorPhase::Loading
                 | ElevatorPhase::DoorClosing
         ) {
+            continue;
+        }
+        let mode = world.service_mode(eid).copied().unwrap_or_default();
+        if !mode.allows_auto_loading() {
             continue;
         }
         let remaining = car.weight_capacity().value() - car.current_load().value();
