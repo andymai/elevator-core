@@ -364,4 +364,10 @@ fn eta_with_a_very_small_tick_rate_does_not_panic() {
     sim.push_destination(car, top).unwrap();
 
     assert_eq!(sim.eta(car, top), Ok(std::time::Duration::MAX));
+
+    let down = crate::components::CallDirection::Down;
+    sim.press_hall_button(top, down).unwrap();
+    sim.pin_assignment(car, top, down).unwrap();
+    let ticks = sim.eta_for_call(top, down).unwrap();
+    assert!(ticks > u64::from(u32::MAX), "{ticks}");
 }

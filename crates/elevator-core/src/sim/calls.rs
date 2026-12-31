@@ -207,8 +207,13 @@ impl super::Simulation {
         if !route.contains(&stop) {
             route.push(stop);
         }
-        let time = self.time_along_route(car, elevator, &route, stop)?;
-        Ok(self.time.duration_to_ticks(time))
+        let seconds = self.seconds_along_route(car, elevator, &route, stop)?;
+        // The number of ticks can be small also when the time is too long for
+        // a `Duration`.
+        Ok(std::time::Duration::try_from_secs_f64(seconds).map_or_else(
+            |_| self.time.seconds_to_ticks(seconds),
+            |time| self.time.duration_to_ticks(time),
+        ))
     }
 
     /// Create or aggregate into the hall call at `(stop, direction)`.

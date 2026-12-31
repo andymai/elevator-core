@@ -52,7 +52,8 @@ impl super::Simulation {
         }
 
         let route = self.committed_route(elev, elevator);
-        self.time_along_route(elev, elevator, &route, stop)
+        let seconds = self.seconds_along_route(elev, elevator, &route, stop)?;
+        Ok(Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
     }
 
     /// Stops `elevator` is committed to, in service order: current target
@@ -73,7 +74,7 @@ impl super::Simulation {
         route
     }
 
-    /// Time until `elevator` arrives at `stop` when it serves the stops of
+    /// Seconds until `elevator` arrives at `stop` when it serves the stops of
     /// `route` in order.
     ///
     /// # Errors
@@ -81,13 +82,13 @@ impl super::Simulation {
     /// - [`EtaError::StopNotQueued`] if `stop` is not in `route`.
     /// - [`EtaError::NotAnElevator`] if the elevator has no position.
     /// - [`EtaError::StopVanished`] if a stop in `route` has no position.
-    pub(super) fn time_along_route(
+    pub(super) fn seconds_along_route(
         &self,
         elev: EntityId,
         elevator: &Elevator,
         route: &[EntityId],
         stop: EntityId,
-    ) -> Result<Duration, EtaError> {
+    ) -> Result<f64, EtaError> {
         if !route.contains(&stop) {
             return Err(EtaError::StopNotQueued {
                 elevator: elev,
@@ -155,7 +156,7 @@ impl super::Simulation {
             };
             total += crate::eta::travel_time(dist, v0, max_speed, accel, decel);
             if s == stop {
-                return Ok(Duration::try_from_secs_f64(total.max(0.0)).unwrap_or(Duration::MAX));
+                return Ok(total.max(0.0));
             }
             total += door_cycle_secs;
             pos = s_pos;
