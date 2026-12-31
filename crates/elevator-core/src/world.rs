@@ -108,6 +108,8 @@ impl<T> Default for ExtKey<T> {
 pub struct World {
     /// Primary key storage. An entity exists iff its key is here.
     pub(crate) alive: SlotMap<EntityId, ()>,
+    /// The highest slot that an entity had.
+    highest_slot: u32,
 
     // -- Built-in component storages (crate-internal) --
     /// Shaft-axis positions.
@@ -169,6 +171,7 @@ impl World {
     pub fn new() -> Self {
         Self {
             alive: SlotMap::with_key(),
+            highest_slot: 0,
             positions: SecondaryMap::new(),
             prev_positions: SecondaryMap::new(),
             velocities: SecondaryMap::new(),
@@ -197,7 +200,9 @@ impl World {
 
     /// Allocate a new entity. Returns its id. No components attached yet.
     pub fn spawn(&mut self) -> EntityId {
-        self.alive.insert(())
+        let id = self.alive.insert(());
+        self.highest_slot = self.highest_slot.max(id.slot());
+        id
     }
 
     /// Remove an entity and all its components (built-in and extensions).
@@ -263,6 +268,15 @@ impl World {
         for ext in self.extensions.values_mut() {
             ext.remove(id);
         }
+    }
+
+    /// The slots of the removed entities, in the order in which the next
+    /// entities take them.
+    pub(crate) fn free_slots(&self) -> Vec<u32> {
+        let mut alive = self.alive.clone();
+        (alive.len()..self.highest_slot as usize)
+            .map(|_| alive.insert(()).slot())
+            .collect()
     }
 
     /// Check if an entity is alive.
