@@ -1373,3 +1373,38 @@ fn a_missing_assigned_car_is_reported() {
         crate::events::Event::SnapshotDanglingReference { stale_id, .. } if *stale_id == missing
     )));
 }
+
+/// The free slots of an edited snapshot can name one slot two times. The new
+/// riders must then still take the slots in ascending order.
+#[test]
+fn new_riders_keep_their_order_after_a_snapshot_with_a_repeated_free_slot() {
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.despawn_rider(rider).unwrap();
+    let mut snapshot = sim.snapshot();
+    snapshot.free_slots.push(snapshot.free_slots[0]);
+
+    let mut restored = snapshot
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let first = restored.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    let second = restored.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    assert!(first.entity() < second.entity());
+}
+
+/// The payload of a different crate version can have a different layout, so
+/// the version must be compared before the payload is decoded.
+#[test]
+fn bytes_from_a_different_version_with_a_different_layout_give_a_version_error() {
+    let mut bytes = b"ELEVSNAP".to_vec();
+    bytes.extend(postcard::to_allocvec(&("0.0.1", 0xFFu8)).unwrap());
+
+    let result =
+        crate::sim::Simulation::restore_bytes(&bytes, crate::snapshot::RestoreOptions::default());
+
+    assert!(matches!(
+        result,
+        Err(crate::error::SimError::SnapshotVersion { saved, .. }) if saved == "0.0.1"
+    ));
+}

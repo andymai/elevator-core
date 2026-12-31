@@ -103,12 +103,6 @@ pub struct WorldSnapshot {
     /// All entities indexed by position in this vec.
     /// `EntityId`s are regenerated on restore.
     pub entities: Vec<EntitySnapshot>,
-    /// The slots of the removed entities, in the order in which the next
-    /// entities take them. Riders board in the order of their slots, so the
-    /// restored entities get their old slots back. Absent in legacy
-    /// snapshots, whose entities get new slots without a gap.
-    #[serde(default)]
-    pub free_slots: Vec<u32>,
     /// Elevator groups (references into entities by index).
     pub groups: Vec<GroupSnapshot>,
     /// Stop ID → entity index mapping. `BTreeMap` for deterministic
@@ -191,6 +185,12 @@ pub struct WorldSnapshot {
     /// [`BuiltinReposition::instantiate`](crate::dispatch::BuiltinReposition::instantiate).
     #[serde(default)]
     pub reposition_config: BTreeMap<GroupId, String>,
+    /// The slots of the removed entities, in the order in which the next
+    /// entities take them. Riders board in the order of their slots, so the
+    /// restored entities get their old slots back. Absent in legacy
+    /// snapshots, whose entities get new slots without a gap.
+    #[serde(default)]
+    pub free_slots: Vec<u32>,
 }
 
 /// Per-line snapshot info within a group.
@@ -652,7 +652,7 @@ impl WorldSnapshot {
             }
             old_ids.clone().map(|old| by_slot[&old.slot()]).collect()
         } else {
-            for &id in &spawned[entities.len()..] {
+            for &id in spawned[entities.len()..].iter().rev() {
                 world.despawn(id);
             }
             spawned[..entities.len()].to_vec()
@@ -1093,7 +1093,7 @@ const SNAPSHOT_SCHEMA_VERSION: u32 = 1;
 /// Serialized via postcard. The magic and version fields are checked on
 /// restore to reject blobs from other tools or from a different
 /// `elevator-core` version.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize)]
 struct SnapshotEnvelope {
     /// Magic bytes; must equal [`SNAPSHOT_MAGIC`] or the blob is rejected.
     magic: [u8; 8],
@@ -1401,8 +1401,28 @@ impl crate::sim::Simulation {
         bytes: &[u8],
         options: RestoreOptions<'_>,
     ) -> Result<Self, crate::error::SimError> {
-        let (envelope, tail): (SnapshotEnvelope, &[u8]) = postcard::take_from_bytes(bytes)
-            .map_err(|e| crate::error::SimError::SnapshotFormat(e.to_string()))?;
+        let format_error =
+            |e: postcard::Error| crate::error::SimError::SnapshotFormat(e.to_string());
+        // The layout of the payload can differ between crate versions, so
+        // the payload is decoded only after the version matches.
+        let (magic, rest): ([u8; 8], &[u8]) =
+            postcard::take_from_bytes(bytes).map_err(format_error)?;
+        if magic != SNAPSHOT_MAGIC {
+            return Err(crate::error::SimError::SnapshotFormat(
+                "magic bytes do not match".to_string(),
+            ));
+        }
+        let (version, rest): (String, &[u8]) =
+            postcard::take_from_bytes(rest).map_err(format_error)?;
+        let current = env!("CARGO_PKG_VERSION");
+        if version != current {
+            return Err(crate::error::SimError::SnapshotVersion {
+                saved: version,
+                current: current.to_owned(),
+            });
+        }
+        let (payload, tail): (WorldSnapshot, &[u8]) =
+            postcard::take_from_bytes(rest).map_err(format_error)?;
         if !tail.is_empty() {
             return Err(crate::error::SimError::SnapshotFormat(format!(
                 "trailing bytes: {} unread of {}",
@@ -1410,18 +1430,6 @@ impl crate::sim::Simulation {
                 bytes.len()
             )));
         }
-        if envelope.magic != SNAPSHOT_MAGIC {
-            return Err(crate::error::SimError::SnapshotFormat(
-                "magic bytes do not match".to_string(),
-            ));
-        }
-        let current = env!("CARGO_PKG_VERSION");
-        if envelope.version != current {
-            return Err(crate::error::SimError::SnapshotVersion {
-                saved: envelope.version,
-                current: current.to_owned(),
-            });
-        }
-        envelope.payload.restore(options)
+        payload.restore(options)
     }
 }
