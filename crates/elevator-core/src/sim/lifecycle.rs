@@ -279,8 +279,8 @@ impl Simulation {
     /// End the trip of a rider who leaves `car` at `stop`, their destination,
     /// when the car goes out of service.
     ///
-    /// The metrics count the delivery here. Their phase runs later, when the
-    /// rider does not have the tick of boarding any more.
+    /// The metrics count the delivery here. Their phase runs after the next
+    /// tick makes the rider `Arrived`, without the tick of boarding.
     fn arrive_from_disabled_car(
         &mut self,
         id: EntityId,
@@ -291,13 +291,17 @@ impl Simulation {
             .world
             .rider(id)
             .map_or((0, None), |r| (r.tag, r.board_tick));
-        self.transition_rider(
-            id,
-            crate::components::rider_state::InternalRiderPhase::Arrived { stop },
-        )?;
+        // The legs to a transfer stop are not necessary any more.
         if let Some(route) = self.world.route_mut(id) {
             route.current_leg = route.legs.len().saturating_sub(1);
         }
+        self.transition_rider(
+            id,
+            crate::components::rider_state::InternalRiderPhase::Exiting {
+                elevator: car,
+                stop,
+            },
+        )?;
         let ride_ticks = board_tick.map_or(0, |board| self.tick.saturating_sub(board));
         self.metrics.record_delivery(ride_ticks, self.tick);
         if let Some(tags) = self

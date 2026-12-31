@@ -550,8 +550,11 @@ fn a_rider_ejected_at_the_final_stop_does_not_go_to_the_transfer_stop() {
         .serves
         .push(StopId(2));
 
-    let (sim, rider) = eject_transfer_rider(&config, 9.0);
+    let (mut sim, rider) = eject_transfer_rider(&config, 9.0);
+    assert!(sim.world().route(rider).unwrap().is_last_leg());
+    sim.step();
 
+    assert!(sim.world().route(rider).unwrap().is_complete());
     let rider = sim.world().rider(rider).unwrap();
     assert_eq!(rider.phase(), RiderPhase::Arrived);
     assert_eq!(rider.current_stop(), sim.stop_entity(StopId(2)));
