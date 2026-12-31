@@ -791,7 +791,12 @@ impl Simulation {
     }
 
     /// Continue the door cycle that [`Self::disable`] stopped, at the stop
-    /// where the car stands. No-op for closed doors and for other entities.
+    /// where the car stands. No-op for other entities.
+    ///
+    /// A car with closed doors has no trip after `disable`, so this changes
+    /// nothing. A host can also disable a car through
+    /// [`World::disable`](crate::world::World::disable), which keeps the
+    /// trip. This function then ends that trip.
     fn resume_door_cycle(&mut self, id: EntityId) {
         let pos = self.world.position(id).map_or(0.0, |p| p.value);
         let serves = crate::dispatch::elevator_line_serves(&self.world, &self.groups, id);

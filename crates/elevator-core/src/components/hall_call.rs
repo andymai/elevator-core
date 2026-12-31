@@ -21,8 +21,10 @@
 //!    a single line the latest assignment replaces the previous one; across
 //!    lines the map grows until the call is cleared or the car is removed.
 //! 4. **Cleared** — the assigned car arrives at this stop with its
-//!    indicator lamps matching `direction` and opens doors. The HallCall
-//!    is removed; an `Event::HallCallCleared` is emitted.
+//!    indicator lamps matching `direction` and opens doors. A rider can also
+//!    call while the doors are open. The last rider of such a call clears it
+//!    when they board. The HallCall is removed; an `Event::HallCallCleared`
+//!    is emitted.
 
 use std::collections::BTreeMap;
 
