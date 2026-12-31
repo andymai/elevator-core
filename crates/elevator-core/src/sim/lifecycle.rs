@@ -236,17 +236,37 @@ impl Simulation {
     /// Make the route of a rider who left a car at `stop` start there.
     /// The other legs stay when a car can take the rider to the end of the
     /// current leg. If not, the rider gets a new route to the destination.
+    ///
+    /// A rider at the end of a leg starts the next leg. A Walk leg is an
+    /// exception, because a rider starts it only when they leave a car.
     fn restart_route_at(&mut self, id: EntityId, stop: EntityId) {
         let Some(mut route) = self.world.route(id).cloned() else {
             return;
         };
-        let group = self.group_from_route(Some(&route));
         let destination = route.final_destination();
+        let is_at_destination = destination == Some(stop);
+        if !is_at_destination
+            && route.current_destination() == Some(stop)
+            && let Some(next) = route.legs.get(route.current_leg + 1)
+            && next.via != TransportMode::Walk
+        {
+            route.advance();
+        }
         let current = route.current_leg;
+        if is_at_destination {
+            route.legs.truncate(current + 1);
+        }
         let Some(leg) = route.legs.get_mut(current) else {
             return;
         };
         leg.from = stop;
+        if is_at_destination {
+            leg.to = stop;
+        }
+        let group = self.group_from_route(Some(&route));
+        let Some(leg) = route.current() else {
+            return;
+        };
         let is_served = self.groups.iter().any(|g| {
             g.lines()
                 .iter()
