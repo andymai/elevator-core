@@ -974,12 +974,14 @@ impl Simulation {
         };
         let is_waiting = phase == RiderPhase::Waiting;
         let aboard_car = match phase {
-            RiderPhase::Boarding(c) | RiderPhase::Riding(c) | RiderPhase::Exiting(c) => Some(c),
-            _ => None,
+            RiderPhase::Waiting => None,
+            RiderPhase::Boarding(c) | RiderPhase::Riding(c) => Some(c),
+            RiderPhase::Exiting(_) => {
+                self.invalidate_route_for_exiting_rider(rid, disabled_stop, reroute_reason);
+                return;
+            }
+            _ => return,
         };
-        if !is_waiting && aboard_car.is_none() {
-            return;
-        }
 
         let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         if is_waiting
@@ -1000,31 +1002,12 @@ impl Simulation {
             return;
         }
 
-        let disabled_stop_pos = self.world.stop(disabled_stop).map_or(0.0, |s| s.position);
         let group = self.group_from_route(self.world.route(rid));
         let car_line = aboard_car
             .and_then(|c| self.world.elevator(c))
             .map(|c| c.line);
-        let is_usable = |g: &ElevatorGroup, line: &LineInfo| match (car_line, rider_current_stop) {
-            (Some(own), _) => line.entity() == own,
-            (None, Some(from)) => g.id() == group && line.serves().contains(&from),
-            (None, None) => false,
-        };
-        let alternative = self
-            .groups
-            .iter()
-            .flat_map(|g| g.lines().iter().filter(move |line| is_usable(g, line)))
-            .flat_map(|line| line.serves().iter().copied())
-            .filter(|&s| {
-                s != disabled_stop && Some(s) != rider_current_stop && !self.world.is_disabled(s)
-            })
-            .filter_map(|s| {
-                self.world
-                    .stop(s)
-                    .map(|stop| (s, (stop.position - disabled_stop_pos).abs()))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)))
-            .map(|(s, _)| s);
+        let alternative =
+            self.nearest_alternative(disabled_stop, rider_current_stop, group, car_line);
 
         if let Some(alt_stop) = alternative {
             self.reroute_to_alternative(rid, disabled_stop, alt_stop, aboard_car, reroute_reason);
@@ -1033,6 +1016,92 @@ impl Simulation {
         } else {
             self.abandon_waiting_rider(rid, disabled_stop, rider_current_stop, reroute_reason);
         }
+    }
+
+    /// The enabled stop nearest to `disabled_stop` that a rider reaches
+    /// without a transfer: on `car_line`, or on a line of `group` that serves
+    /// `from`.
+    fn nearest_alternative(
+        &self,
+        disabled_stop: EntityId,
+        from: Option<EntityId>,
+        group: GroupId,
+        car_line: Option<EntityId>,
+    ) -> Option<EntityId> {
+        let disabled_stop_pos = self.world.stop(disabled_stop).map_or(0.0, |s| s.position);
+        let is_usable = |g: &ElevatorGroup, line: &LineInfo| match (car_line, from) {
+            (Some(own), _) => line.entity() == own,
+            (None, Some(stop)) => g.id() == group && line.serves().contains(&stop),
+            (None, None) => false,
+        };
+        self.groups
+            .iter()
+            .flat_map(|g| g.lines().iter().filter(move |line| is_usable(g, line)))
+            .flat_map(|line| line.serves().iter().copied())
+            .filter(|&s| s != disabled_stop && Some(s) != from && !self.world.is_disabled(s))
+            .filter_map(|s| {
+                self.world
+                    .stop(s)
+                    .map(|stop| (s, (stop.position - disabled_stop_pos).abs()))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)))
+            .map(|(s, _)| s)
+    }
+
+    /// Per-rider invalidation for a rider who left the car. The current leg
+    /// is complete, so only the legs after it are important. The complete leg
+    /// stays in the route, because the next tick advances the route.
+    fn invalidate_route_for_exiting_rider(
+        &mut self,
+        rid: EntityId,
+        disabled_stop: EntityId,
+        reroute_reason: crate::events::RouteInvalidReason,
+    ) {
+        let Some(mut route) = self.world.route(rid).cloned() else {
+            return;
+        };
+        let Some(next) = (route.current_leg + 1..route.legs.len())
+            .find(|&i| route.legs[i].via != TransportMode::Walk)
+        else {
+            return;
+        };
+        let (leg, later) = (&route.legs[next], &route.legs[next + 1..]);
+        let from = leg.from;
+        let no_car_comes = from == disabled_stop
+            && reroute_reason == crate::events::RouteInvalidReason::StopRemoved;
+        let references_stop = leg.to == disabled_stop
+            || later
+                .iter()
+                .any(|leg| leg.to == disabled_stop || leg.from == disabled_stop);
+        if !no_car_comes && !references_stop {
+            return;
+        }
+
+        let group = self
+            .first_group(route.legs[next..].iter())
+            .unwrap_or(GroupId(0));
+        let alternative = if no_car_comes {
+            None
+        } else {
+            self.nearest_alternative(disabled_stop, Some(from), group, None)
+        };
+        let rider = self.world.rider(rid);
+        let Some(alt_stop) = alternative else {
+            let stop = rider.and_then(|r| r.current_stop);
+            self.abandon_waiting_rider(rid, disabled_stop, stop, reroute_reason);
+            return;
+        };
+        let tag = rider.map_or(0, crate::components::Rider::tag);
+        route.legs.truncate(next);
+        route.legs.extend(Route::direct(from, alt_stop, group).legs);
+        self.world.set_route(rid, route);
+        self.events.emit(Event::RouteInvalidated {
+            rider: rid,
+            affected_stop: disabled_stop,
+            reason: reroute_reason,
+            tag,
+            tick: self.tick,
+        });
     }
 
     /// Rewrite the rider's route to point at `alt_stop` and (if aboard a

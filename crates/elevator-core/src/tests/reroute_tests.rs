@@ -731,3 +731,48 @@ fn a_rider_who_waits_at_a_removed_stop_is_abandoned_one_time() {
     let arrived = |p| p == RiderPhase::Arrived;
     assert!(step_until_phase(&mut sim, elsewhere, arrived, 5_000));
 }
+
+/// A rider who exits is not in the car any more. The leg that ends there is
+/// complete, so only the legs after it can change.
+#[test]
+fn a_rider_who_exits_at_a_transfer_goes_on_with_the_next_leg() {
+    // The stop that goes away, and where the trip from 0 to 1 to 3 ends.
+    for (gone, remove, end, phase) in [
+        (1, false, 3, RiderPhase::Arrived),
+        (1, true, 1, RiderPhase::Abandoned),
+        (3, false, 2, RiderPhase::Arrived),
+        (3, true, 2, RiderPhase::Arrived),
+        (0, true, 3, RiderPhase::Arrived),
+    ] {
+        let config = multi_floor_config(4, 1);
+        let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+        let stops = [0, 1, 2, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+        let leg = |from: usize, to: usize| RouteLeg {
+            from: stops[from],
+            to: stops[to],
+            via: TransportMode::Group(GroupId(0)),
+        };
+        let route = Route {
+            legs: vec![leg(0, 1), leg(1, 3)],
+            current_leg: 0,
+        };
+        let rider = sim.build_rider(stops[0], stops[3]).unwrap();
+        let rider = rider.route(route).spawn().unwrap();
+        let exiting = |p| matches!(p, RiderPhase::Exiting(_));
+        assert!(step_until_phase(&mut sim, rider, exiting, 2_000));
+
+        if remove {
+            sim.remove_stop(stops[gone]).unwrap();
+        } else {
+            sim.disable(stops[gone]).unwrap();
+        }
+
+        let name = format!("stop {gone}, remove {remove}");
+        assert!(
+            step_until_phase(&mut sim, rider, |p| p == phase, 5_000),
+            "{name}"
+        );
+        let stop = sim.world().rider(rider.entity()).unwrap().current_stop();
+        assert_eq!(stop, Some(stops[end]), "{name}");
+    }
+}
