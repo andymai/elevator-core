@@ -726,6 +726,8 @@ fn a_rider_who_waits_at_a_removed_stop_is_abandoned_one_time() {
         assert_eq!(kinds, expected);
     }
     assert_eq!(sim.metrics().total_abandoned(), 2);
+    sim.settle_rider(there).unwrap();
+    assert_eq!(sim.resident_count_at(removed), 0);
     let arrived = |p| p == RiderPhase::Arrived;
     assert!(step_until_phase(&mut sim, elsewhere, arrived, 5_000));
 }
