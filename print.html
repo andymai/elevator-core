@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-61c6cc47.js";
+            window.path_to_searchindex_js = "searchindex-7fbb6af7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -1513,7 +1513,7 @@ fn main() -&gt; Result&lt;(), SimError&gt; {
     Exiting --&gt; Walking: AdvanceTransient (multi-leg route)
     Walking --&gt; Waiting: Teleported to next leg origin
 
-    Waiting --&gt; Abandoned: Patience expired / abandon_on_full
+    Waiting --&gt; Abandoned: Patience expired / abandon_on_full / remove_stop()
 
     Arrived --&gt; Resident: settle_rider()
     Abandoned --&gt; Resident: settle_rider()
@@ -1537,7 +1537,7 @@ fn main() -&gt; Result&lt;(), SimError&gt; {
 <tr><td><code>Exiting</code></td><td>Leaving the elevator</td><td>AdvanceTransient: becomes <code>Arrived</code> (route complete), or <code>Walking</code> (multi-leg)</td></tr>
 <tr><td><code>Walking</code></td><td>Transferring between stops</td><td>Teleported immediately to the next leg’s origin, then becomes <code>Waiting</code></td></tr>
 <tr><td><code>Arrived</code></td><td>At final destination</td><td>Caller decides: <code>settle_rider()</code>, <code>despawn_rider()</code>, or leave in place</td></tr>
-<tr><td><code>Abandoned</code></td><td>Left the queue at a stop</td><td>Patience ran out or <code>abandon_on_full</code> triggered; caller can settle or despawn</td></tr>
+<tr><td><code>Abandoned</code></td><td>Left the queue at a stop</td><td>Patience ran out, <code>abandon_on_full</code> triggered, or the stop went away; caller can settle or despawn</td></tr>
 <tr><td><code>Resident</code></td><td>Parked at a stop, not seeking an elevator</td><td>Caller invoked <code>settle_rider()</code> on an Arrived or Abandoned rider</td></tr>
 </tbody>
 </table>
@@ -1559,6 +1559,13 @@ fn main() -&gt; Result&lt;(), SimError&gt; {
     .unwrap();
 <span class="boring">}</span></code></pre>
 <p>The <code>Patience</code> component tracks <code>max_wait_ticks</code> and <code>waited_ticks</code>. The counter increments only while the rider is in the <code>Waiting</code> phase – ride time on multi-leg routes does not count against the budget. When <code>waited_ticks</code> exceeds <code>max_wait_ticks</code>, the rider transitions to <code>Abandoned</code> and a <code>RiderAbandoned</code> event fires.</p>
+<h2 id="when-a-stop-goes-away"><a class="header" href="#when-a-stop-goes-away">When a stop goes away</a></h2>
+<p><code>sim.disable(stop)</code> and <code>sim.remove_stop(stop)</code> treat a rider who waits at that stop in different ways:</p>
+<ul>
+<li><strong>Disabled:</strong> the rider stays <code>Waiting</code> and keeps the destination. A car still comes for the rider.</li>
+<li><strong>Removed:</strong> the rider becomes <code>Abandoned</code>, because no car can come any more. <code>RouteInvalidated</code> and <code>RiderAbandoned</code> fire, and <code>total_abandoned</code> goes up by one.</li>
+</ul>
+<p>A rider who is already in a car completes the trip in both cases. A rider whose destination goes away gets the nearest enabled stop that they reach without a transfer. If there is none, a <code>Waiting</code> rider becomes <code>Abandoned</code>.</p>
 <h2 id="preferences"><a class="header" href="#preferences">Preferences</a></h2>
 <p>The <code>Preferences</code> component controls boarding behavior:</p>
 <div class="table-wrapper">
