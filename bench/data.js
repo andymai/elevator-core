@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798646162343,
+  "lastUpdate": 1798713820970,
   "repoUrl": "https://github.com/andymai/elevator-core",
   "entries": {
     "Benchmark": [
@@ -56051,6 +56051,352 @@ window.BENCHMARK_DATA = {
             "name": "topology_queries/transfer_points",
             "value": 127655,
             "range": "± 4674",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "release-kun[bot]",
+            "username": "release-kun[bot]",
+            "email": "276042328+release-kun[bot]@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "c3177e0c8c8917c53f044ec954984c93a4aad01a",
+          "message": "chore: release main (#1076)\n\n:robot: I have created a release *beep* *boop*\n---\n\n\n<details><summary>elevator-core: 21.1.3</summary>\n\n##\n[21.1.3](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.2...elevator-core-v21.1.3)\n(2026-12-31)\n\n\n### Bug Fixes\n\n* **elevator-core:** count each event one time when the host drains\nfirst ([#1078](https://github.com/andymai/elevator-core/issues/1078))\n([95f1269](https://github.com/andymai/elevator-core/commit/95f12690a3efc87bf07d4e3f8aef446df3673208))\n* **elevator-core:** let a moving car complete its leg after\nclear_destinations\n([#1077](https://github.com/andymai/elevator-core/issues/1077))\n([c9ab5fc](https://github.com/andymai/elevator-core/commit/c9ab5fcb8714acce39d41b6644afb8af260f9f96)),\ncloses [#1074](https://github.com/andymai/elevator-core/issues/1074)\n\n\n### Performance Improvements\n\n* **elevator-core:** find the stops of a line faster in dispatch\n([#1073](https://github.com/andymai/elevator-core/issues/1073))\n([3ffcd27](https://github.com/andymai/elevator-core/commit/3ffcd27b610c037aa0f6d4063ca4cb55d1b40b52))\n</details>\n\n---\nThis PR was generated with [Release\nPlease](https://github.com/googleapis/release-please). See\n[documentation](https://github.com/googleapis/release-please#release-please).\n\n---------\n\nCo-authored-by: release-kun[bot] <276042328+release-kun[bot]@users.noreply.github.com>\nCo-authored-by: release-kun[bot] <release-kun[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-31T10:29:30Z",
+          "url": "https://github.com/andymai/elevator-core/commit/c3177e0c8c8917c53f044ec954984c93a4aad01a"
+        },
+        "date": 1798713820490,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "calibration/fixed_workload",
+            "value": 3034813,
+            "range": "± 33830",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/10_groups",
+            "value": 391138,
+            "range": "± 4841",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/1_groups",
+            "value": 349349,
+            "range": "± 11576",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/20_groups",
+            "value": 501682,
+            "range": "± 16982",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "cross_group_routing/5_groups",
+            "value": 332792,
+            "range": "± 5453",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/10e_50s",
+            "value": 19482,
+            "range": "± 843",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch/3e_10s",
+            "value": 4195,
+            "range": "± 233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_20e_50s",
+            "value": 2099822,
+            "range": "± 29969",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_50e_200s",
+            "value": 11136975,
+            "range": "± 330764",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/destination_5e_10s",
+            "value": 312611,
+            "range": "± 3282",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_20e_50s",
+            "value": 1051642,
+            "range": "± 25705",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_50e_200s",
+            "value": 6841473,
+            "range": "± 55468",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/etd_5e_10s",
+            "value": 110216,
+            "range": "± 1999",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_20e_50s",
+            "value": 1028912,
+            "range": "± 24194",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_50e_200s",
+            "value": 6703264,
+            "range": "± 126279",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/look_5e_10s",
+            "value": 111374,
+            "range": "± 2505",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_20e_50s",
+            "value": 992203,
+            "range": "± 13342",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_50e_200s",
+            "value": 6597441,
+            "range": "± 108614",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/nearest_car_5e_10s",
+            "value": 103529,
+            "range": "± 1187",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_20e_50s",
+            "value": 1013081,
+            "range": "± 6828",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_50e_200s",
+            "value": 6540214,
+            "range": "± 62753",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/rsr_5e_10s",
+            "value": 104101,
+            "range": "± 2840",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_20e_50s",
+            "value": 1013097,
+            "range": "± 8637",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_50e_200s",
+            "value": 6635673,
+            "range": "± 183456",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dispatch_comparison/scan_5e_10s",
+            "value": 107982,
+            "range": "± 2758",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_line",
+            "value": 6586,
+            "range": "± 11200",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/add_stop_to_line",
+            "value": 5223,
+            "range": "± 2657",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/assign_line_to_group",
+            "value": 5546,
+            "range": "± 9281",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/remove_line",
+            "value": 5321,
+            "range": "± 2387",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "dynamic_topology/topology_rebuild",
+            "value": 14396,
+            "range": "± 2539",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/multi_3g_2l_5e_20s",
+            "value": 1599221,
+            "range": "± 31859",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "multi_group_step/single_30e_50s_baseline",
+            "value": 1763196,
+            "range": "± 15750",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/10_elevators",
+            "value": 9204,
+            "range": "± 19813",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/200_elevators",
+            "value": 20683,
+            "range": "± 6806",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_elevators/50_elevators",
+            "value": 10944,
+            "range": "± 3792",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/1000_riders",
+            "value": 84491,
+            "range": "± 18634",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_optional/100_riders",
+            "value": 16058,
+            "range": "± 4814",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/10000_riders",
+            "value": 1162945,
+            "range": "± 65465",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/1000_riders",
+            "value": 109223,
+            "range": "± 30746",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_riders/100_riders",
+            "value": 18956,
+            "range": "± 28458",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/10000_entities",
+            "value": 1271337,
+            "range": "± 65287",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/1000_entities",
+            "value": 111822,
+            "range": "± 39537",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "query_tuple/100_entities",
+            "value": 24433,
+            "range": "± 23685",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_extreme/500e_5000s_50000r_10ticks",
+            "value": 4172235951,
+            "range": "± 36231859",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_realistic/50e_200s_2000r_100ticks",
+            "value": 62177390,
+            "range": "± 602257",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/realistic_up_peak_300r_100ticks",
+            "value": 13145193,
+            "range": "± 168752",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "scaling_shanghai_tower/stress_2000r_100ticks",
+            "value": 46025732,
+            "range": "± 637045",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "spawn_pressure/10k_spawns",
+            "value": 4818103,
+            "range": "± 25152",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/100_riders",
+            "value": 18979,
+            "range": "± 2740",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/10_riders",
+            "value": 7501,
+            "range": "± 359",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "step/1_riders",
+            "value": 3253,
+            "range": "± 156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/reachable_stops_from",
+            "value": 106394,
+            "range": "± 8970",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/shortest_route",
+            "value": 105933,
+            "range": "± 12558",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "topology_queries/transfer_points",
+            "value": 78718,
+            "range": "± 14399",
             "unit": "ns/iter"
           }
         ]
