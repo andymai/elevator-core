@@ -1238,3 +1238,39 @@ fn assigned_car_is_set_only_on_the_call_in_the_travel_direction() {
     assert_eq!(sim.assigned_car(middle, CallDirection::Up), Some(car));
     assert_eq!(sim.assigned_car(middle, CallDirection::Down), None);
 }
+
+/// The doors open and clear the call. One rider does not fit, and a light
+/// rider calls and boards after that. The call stays for the heavy rider.
+#[test]
+fn a_call_stays_lit_while_a_rider_who_did_not_fit_waits() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let origin = sim.stop_entity(StopId(0)).unwrap();
+    let step_until = |sim: &mut Simulation, rider: EntityId, phase: fn(RiderPhase) -> bool| {
+        for _ in 0..1_000 {
+            if phase(sim.world().rider(rider).unwrap().phase()) {
+                return;
+            }
+            sim.step();
+        }
+        panic!("the rider does not reach the phase");
+    };
+    let first = sim.spawn_rider(StopId(0), StopId(2), 700.0).unwrap();
+    let heavy = sim.spawn_rider(StopId(0), StopId(2), 700.0).unwrap();
+    step_until(&mut sim, first.entity(), |p| {
+        matches!(p, RiderPhase::Riding(_))
+    });
+    assert!(sim.world().hall_call(origin, CallDirection::Up).is_none());
+
+    let light = sim.spawn_rider(StopId(0), StopId(2), 60.0).unwrap();
+    step_until(&mut sim, light.entity(), |p| {
+        matches!(p, RiderPhase::Riding(_))
+    });
+
+    let heavy_phase = sim.world().rider(heavy.entity()).unwrap().phase();
+    assert_eq!(heavy_phase, RiderPhase::Waiting);
+    let call = sim.world().hall_call(origin, CallDirection::Up).unwrap();
+    assert_eq!(call.pending_riders, [heavy.entity()]);
+
+    step_until(&mut sim, heavy.entity(), |p| p == RiderPhase::Arrived);
+    assert!(sim.world().hall_call(origin, CallDirection::Up).is_none());
+}
