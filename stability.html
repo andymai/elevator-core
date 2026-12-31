@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-33162808.js";
+            window.path_to_searchindex_js = "searchindex-61c6cc47.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -191,7 +191,7 @@
 <li><strong>Deprecation precedes removal.</strong> A stable API on its way out is marked <code>#[deprecated]</code> for at least one major before deletion. Compiler warnings point you at the replacement.</li>
 <li><strong>Semver is honoured strictly.</strong> Bug fixes that change behaviour either land behind a new function or wait for the next major.</li>
 </ul>
-<p>The current stable surface includes <code>Simulation</code>, <code>SimulationBuilder</code>, <code>Event</code>, <code>SimError</code>, <code>Metrics</code>, the entity IDs (<code>StopId</code>, <code>RiderId</code>, <code>ElevatorId</code> — declared in <code>entity::</code> and <code>stop::</code>), <code>WorldSnapshot</code>, and the <code>DispatchStrategy</code> trait with all built-in strategies. See <code>STABILITY.md</code> for the full enumeration.</p>
+<p>The current stable surface includes the main methods of <code>Simulation</code> (for example <code>new</code>, <code>step</code>, <code>spawn_rider</code>, and <code>snapshot</code>), <code>SimulationBuilder</code>, <code>Event</code>, <code>SimError</code>, <code>Metrics</code>, the entity IDs (<code>StopId</code>, <code>RiderId</code>, <code>ElevatorId</code> — declared in <code>entity::</code> and <code>stop::</code>), <code>WorldSnapshot</code>, and the <code>DispatchStrategy</code> trait with all built-in strategies. The other methods of <code>Simulation</code> are not in this list. See <code>STABILITY.md</code> for the full enumeration.</p>
 <h3 id="experimental"><a class="header" href="#experimental">Experimental</a></h3>
 <p>Experimental APIs signal <em>the shape is still being discovered</em>. They may break in any minor version with no deprecation cycle. The API is real — fully implemented and tested — but the contract can shift as the design matures.</p>
 <p>Currently experimental: <code>hooks::*</code>, <code>topology::*</code>, <code>tagged_metrics::*</code>, <code>scenario::*</code>, <code>traffic::*</code>, <code>query::*</code>, the extension-component APIs on <code>World</code>, the RON <code>config::*</code> surface, <code>movement::*</code> primitives, <code>energy::*</code>, <code>time::TimeAdapter</code>, and <code>ids::*</code> (config-level identifiers like <code>GroupId</code> — distinct from the entity IDs above, which are stable).</p>
