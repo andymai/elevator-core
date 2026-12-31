@@ -739,6 +739,7 @@ fn a_rider_who_exits_at_a_transfer_goes_on_with_the_next_leg() {
     let (ride, walk) = (TransportMode::Group(GroupId(0)), TransportMode::Walk);
     let two_rides = vec![(0, 1, ride), (1, 3, ride)];
     let last_walk = vec![(0, 1, ride), (1, 3, walk)];
+    let two_walks = vec![(0, 1, ride), (1, 2, walk), (2, 3, walk)];
     let walk_between = vec![(0, 1, ride), (1, 2, walk), (2, 3, ride)];
     // The trip, the stop that goes away, and where the trip ends.
     for (trip, gone, remove, end, phase) in [
@@ -750,6 +751,8 @@ fn a_rider_who_exits_at_a_transfer_goes_on_with_the_next_leg() {
         (&last_walk, 1, true, 3, RiderPhase::Arrived),
         (&last_walk, 3, false, 2, RiderPhase::Arrived),
         (&last_walk, 3, true, 2, RiderPhase::Arrived),
+        (&two_walks, 2, false, 3, RiderPhase::Arrived),
+        (&two_walks, 3, true, 2, RiderPhase::Arrived),
         (&walk_between, 1, true, 3, RiderPhase::Arrived),
         (&walk_between, 2, false, 3, RiderPhase::Arrived),
         (&walk_between, 2, true, 1, RiderPhase::Abandoned),

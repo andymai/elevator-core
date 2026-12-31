@@ -1067,7 +1067,11 @@ impl Simulation {
         let next_ride =
             (after..route.legs.len()).find(|&i| route.legs[i].via != TransportMode::Walk);
         let next = next_ride.unwrap_or(after);
-        let Some((leg, later)) = route.legs.get(next..).and_then(<[_]>::split_first) else {
+        // Without a ride, only the end of the last walk is important.
+        let first_checked =
+            next_ride.unwrap_or_else(|| after.max(route.legs.len().saturating_sub(1)));
+        let Some((leg, later)) = route.legs.get(first_checked..).and_then(<[_]>::split_first)
+        else {
             return;
         };
         let from = next_ride.map_or(stop, |_| leg.from);
