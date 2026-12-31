@@ -1187,3 +1187,37 @@ fn passing_floor_events_emitted() {
         }
     }
 }
+
+/// A car that loses the stop of its trip stands still, so its velocity is 0.
+/// The operator still moves a car in Manual mode.
+#[test]
+fn a_car_that_loses_its_target_stop_has_no_velocity() {
+    use crate::components::ServiceMode;
+    for remove in [false, true] {
+        for mode in [ServiceMode::Normal, ServiceMode::Manual] {
+            let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+            let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+            let target = sim.stop_entity(StopId(2)).unwrap();
+            sim.push_destination(car, target).unwrap();
+            for _ in 0..100 {
+                sim.step();
+            }
+            assert!(sim.velocity(car.entity()).unwrap() > 0.0);
+            sim.set_service_mode(car.entity(), mode).unwrap();
+            let velocity = sim.velocity(car.entity()).unwrap();
+
+            if remove {
+                sim.remove_stop(target).unwrap();
+            } else {
+                sim.disable(target).unwrap();
+            }
+
+            let expected = if mode == ServiceMode::Manual {
+                velocity
+            } else {
+                0.0
+            };
+            assert_eq!(sim.velocity(car.entity()), Some(expected), "{mode:?}");
+        }
+    }
+}
