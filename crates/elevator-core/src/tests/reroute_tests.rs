@@ -1,15 +1,17 @@
 use crate::components::RiderPhase;
-use crate::components::{Accel, Route, Speed, Weight};
+use crate::components::{Accel, Route, RouteLeg, Speed, TransportMode, Weight};
 use crate::config::{
     BuildingConfig, ElevatorConfig, PassengerSpawnConfig, SimConfig, SimulationParams,
 };
 use crate::dispatch::scan::ScanDispatch;
 use crate::entity::RiderId;
 use crate::error::SimError;
-use crate::events::{Event, RouteInvalidReason};
+use crate::events::{Event, EventKind, RouteInvalidReason};
 use crate::ids::GroupId;
 use crate::sim::Simulation;
 use crate::stop::{StopConfig, StopId};
+
+use super::helpers::multi_floor_config;
 
 fn three_stop_config() -> SimConfig {
     SimConfig {
@@ -635,4 +637,97 @@ fn remove_stop_evicts_rider_index_entries() {
     assert_eq!(sim.waiting_count_at(stop1), 0);
     assert_eq!(sim.resident_count_at(stop1), 0);
     assert_eq!(sim.abandoned_count_at(stop1), 0);
+}
+
+/// The origin of a trip is not necessary after the rider is in a car. For a
+/// rider who still waits there, a car comes also to a disabled stop.
+#[test]
+fn a_rider_keeps_the_destination_when_the_origin_goes_away() {
+    type Phase = fn(RiderPhase) -> bool;
+    let waiting: Phase = |p| p == RiderPhase::Waiting;
+    let boarding: Phase = |p| matches!(p, RiderPhase::Boarding(_));
+    let riding: Phase = |p| matches!(p, RiderPhase::Riding(_));
+    for (phase, remove) in [
+        (waiting, false),
+        (boarding, false),
+        (boarding, true),
+        (riding, false),
+        (riding, true),
+    ] {
+        let config = multi_floor_config(4, 1);
+        let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+        let [origin, top] = [0, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+        let rider = sim.spawn_rider(StopId(0), StopId(3), 70.0).unwrap();
+        assert!(step_until_phase(&mut sim, rider, phase, 500));
+        sim.drain_events();
+
+        if remove {
+            sim.remove_stop(origin).unwrap();
+        } else {
+            sim.disable(origin).unwrap();
+        }
+
+        let arrived = |p| p == RiderPhase::Arrived;
+        assert!(step_until_phase(&mut sim, rider, arrived, 5_000));
+        let stop = sim.world().rider(rider.entity()).unwrap().current_stop();
+        assert_eq!(stop, Some(top));
+        let mut events = sim.drain_events().into_iter();
+        assert!(!events.any(|e| matches!(e, Event::RouteInvalidated { .. })));
+        assert_eq!(sim.metrics().total_abandoned(), 0);
+    }
+}
+
+/// No car can come to a removed stop. The second rider wants to go away from
+/// it, and the third rider wants to go back to it later.
+#[test]
+fn a_rider_who_waits_at_a_removed_stop_is_abandoned_one_time() {
+    let config = multi_floor_config(4, 1);
+    let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
+    let [removed, top] = [2, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let there = sim.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
+    let leg = |from, to| RouteLeg {
+        from,
+        to,
+        via: TransportMode::Group(GroupId(0)),
+    };
+    let there_and_back = sim
+        .build_rider(removed, top)
+        .unwrap()
+        .route(Route {
+            legs: vec![leg(removed, top), leg(top, removed)],
+            current_leg: 0,
+        })
+        .spawn()
+        .unwrap();
+    let elsewhere = sim.spawn_rider(StopId(1), StopId(0), 70.0).unwrap();
+    sim.step();
+    sim.drain_events();
+
+    sim.remove_stop(removed).unwrap();
+    assert_eq!(sim.waiting_count_at(removed), 0);
+    assert_eq!(sim.abandoned_count_at(removed), 0);
+    // The metrics count the events of a host call in the next tick.
+    sim.step();
+
+    let events = sim.drain_events();
+    for rider in [there, there_and_back].map(RiderId::entity) {
+        let phase = sim.world().rider(rider).unwrap().phase();
+        assert_eq!(phase, RiderPhase::Abandoned);
+        let kinds: Vec<_> = events
+            .iter()
+            .filter(|e| e.involves(rider) || matches!(e, Event::StopRemoved { .. }))
+            .map(Event::kind)
+            .collect();
+        let expected = [
+            EventKind::RouteInvalidated,
+            EventKind::RiderAbandoned,
+            EventKind::StopRemoved,
+        ];
+        assert_eq!(kinds, expected);
+    }
+    assert_eq!(sim.metrics().total_abandoned(), 2);
+    sim.settle_rider(there).unwrap();
+    assert_eq!(sim.resident_count_at(removed), 0);
+    let arrived = |p| p == RiderPhase::Arrived;
+    assert!(step_until_phase(&mut sim, elsewhere, arrived, 5_000));
 }

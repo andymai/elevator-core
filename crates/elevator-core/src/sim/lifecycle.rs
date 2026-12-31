@@ -933,7 +933,10 @@ impl Simulation {
         }
     }
 
-    /// Invalidate routes for all riders referencing a disabled stop.
+    /// Invalidate routes for all riders who must still go to a disabled stop.
+    ///
+    /// A Waiting rider at a removed stop is abandoned, because no car can
+    /// come there. At a disabled stop, the rider keeps their route.
     ///
     /// Reroutes Waiting and in-car riders to the nearest enabled
     /// alternative stop that they reach without a transfer: on a line of
@@ -978,18 +981,25 @@ impl Simulation {
             return;
         }
 
+        let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
+        if is_waiting
+            && rider_current_stop == Some(disabled_stop)
+            && reroute_reason == crate::events::RouteInvalidReason::StopRemoved
+        {
+            self.abandon_waiting_rider(rid, disabled_stop, rider_current_stop, reroute_reason);
+            return;
+        }
+
+        // The rider is already at the origin of the current leg, or left it.
         let references_stop = self.world.route(rid).is_some_and(|route| {
-            route
-                .legs
-                .iter()
-                .skip(route.current_leg)
-                .any(|leg| leg.to == disabled_stop || leg.from == disabled_stop)
+            let mut legs = route.legs.iter().skip(route.current_leg);
+            legs.next().is_some_and(|leg| leg.to == disabled_stop)
+                || legs.any(|leg| leg.to == disabled_stop || leg.from == disabled_stop)
         });
         if !references_stop {
             return;
         }
 
-        let rider_current_stop = self.world.rider(rid).and_then(|r| r.current_stop);
         let disabled_stop_pos = self.world.stop(disabled_stop).map_or(0.0, |s| s.position);
         let group = self.group_from_route(self.world.route(rid));
         let car_line = aboard_car
@@ -1173,11 +1183,11 @@ impl Simulation {
     }
 
     /// Abandon a Waiting rider in place when no alternative stop exists
-    /// in their group. The reroute reason is forwarded so consumers can
-    /// distinguish a permanent removal (`StopRemoved`) from a transient
-    /// disable (`StopDisabled`); the supplementary "no alternative was
-    /// found" signal is implicit in the `RiderAbandoned` event that
-    /// fires alongside this one.
+    /// in their group, or when their own stop is removed. The reroute reason
+    /// is forwarded so consumers can distinguish a permanent removal
+    /// (`StopRemoved`) from a transient disable (`StopDisabled`); the
+    /// supplementary "no alternative was found" signal is implicit in the
+    /// `RiderAbandoned` event that fires alongside this one.
     fn abandon_waiting_rider(
         &mut self,
         rid: EntityId,

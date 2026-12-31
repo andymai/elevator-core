@@ -106,8 +106,10 @@ pub(crate) fn transition_rider(
     // Sync the rider_index: remove from the old at-stop bucket (if any),
     // insert into the new one (if any). When neither old nor new state
     // is indexed, this is a no-op.
+    // A removed stop gets no entry, the same as in `RiderIndex::rebuild`.
     let old_bucket = indexed_bucket(from_kind).zip(old_stop);
-    let new_bucket = indexed_bucket(to_kind).zip(new_state.at_stop());
+    let new_stop = new_state.at_stop().filter(|&s| world.stop(s).is_some());
+    let new_bucket = indexed_bucket(to_kind).zip(new_stop);
     if old_bucket != new_bucket {
         if let Some((bucket, stop)) = old_bucket {
             bucket.remove_from(rider_index, stop, id);
