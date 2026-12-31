@@ -44,7 +44,7 @@ let queue: &[EntityId] = sim.destination_queue(elev).unwrap();
 
 Adjacent duplicates are suppressed: pushing the same stop twice in a row is a no-op and emits a single `DestinationQueued` event.
 
-`clear_destinations` is a soft clear -- it only drains the pending queue. An elevator that is already mid-flight will finish its current leg and then go idle. To stop a moving car immediately, use `abort_movement`: it brakes the car along its normal deceleration profile, parks it at the nearest reachable stop (doors stay closed; onboard riders stay aboard), clears the queue, and emits `MovementAborted` so UI/metrics can react.
+`clear_destinations` is a soft clear -- it only drains the pending queue. An elevator that is already mid-flight will finish its current leg and then go idle; the stop of that leg stays in the queue until the car arrives. To stop a moving car immediately, use `abort_movement`: it brakes the car along its normal deceleration profile, parks it at the nearest reachable stop (doors stay closed; onboard riders stay aboard), clears the queue, and emits `MovementAborted` so UI/metrics can react.
 
 Between the Dispatch and Movement phases, the **AdvanceQueue** phase reconciles each elevator's phase/target with the front of its queue. Idle elevators with a non-empty queue begin moving; elevators mid-flight whose queue front changed (because you called `push_destination_front`) are redirected. Movement pops the front on arrival.
 
