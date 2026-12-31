@@ -82,7 +82,7 @@ let sim = snapshot.restore(RestoreOptions::default())?;
 
 ### Entity ID remapping
 
-On restore, fresh `EntityId` values are generated (SlotMap keys are not stable across sessions). The snapshot stores entity data by index; `restore()` builds an `old_id -> new_id` mapping and remaps all cross-references (elevator riders, rider phases, route legs, group caches). This is transparent to callers.
+On restore, fresh `EntityId` values are generated (SlotMap keys are not stable across sessions). The snapshot stores entity data by index; `restore()` builds an `old_id -> new_id` mapping and remaps all cross-references (elevator riders, rider phases, route legs, group caches). This is transparent to callers. A reference to an entity that the host removed before the snapshot, such as a stop, becomes the null ID, and the restore emits a `SnapshotDanglingReference` event.
 
 ### Custom dispatch across restore
 

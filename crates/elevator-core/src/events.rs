@@ -654,9 +654,9 @@ pub enum Event {
         /// Tick of the skip.
         tick: u64,
     },
-    /// A snapshot restore encountered an entity reference that could not
-    /// be remapped. The original (now-invalid) ID was kept. This signals
-    /// a corrupted or hand-edited snapshot.
+    /// A snapshot restore found a reference to an entity that is not in the
+    /// snapshot, such as a removed stop. The restored simulation has the null
+    /// ID (`EntityId::default()`) in its place.
     SnapshotDanglingReference {
         /// The entity ID from the snapshot that had no mapping.
         stale_id: EntityId,

@@ -181,8 +181,9 @@ impl MetricTags {
     pub(crate) fn remap_entity_ids(&mut self, remap: &HashMap<EntityId, EntityId>) {
         let old_tags: BTreeMap<EntityId, Vec<String>> = std::mem::take(&mut self.entity_tags);
         for (old_id, tags) in old_tags {
-            let new_id = remap.get(&old_id).copied().unwrap_or(old_id);
-            self.entity_tags.insert(new_id, tags);
+            if let Some(&new_id) = remap.get(&old_id) {
+                self.entity_tags.insert(new_id, tags);
+            }
         }
     }
 }
