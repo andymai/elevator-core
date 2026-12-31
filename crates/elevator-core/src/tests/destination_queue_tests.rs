@@ -814,3 +814,34 @@ fn a_car_repositions_after_the_plan_of_the_destination_dispatch() {
     assert_eq!(sim.destination_queue(elev), Some(&[][..]));
     assert_eq!(sim.world().position(elev.entity()).unwrap().value(), 0.0);
 }
+
+/// The docs promise that a car in motion completes its current leg.
+#[test]
+fn a_moving_car_completes_its_leg_after_clear_destinations() {
+    let mut sim = build_sim();
+    let elev = first_elevator(&sim);
+    let [s1, s2] = [1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    sim.push_destination(elev, s2).unwrap();
+    sim.push_destination(elev, s1).unwrap();
+    while sim.velocity(elev.entity()) == Some(0.0) {
+        sim.step();
+    }
+    sim.drain_events();
+
+    sim.clear_destinations(elev).unwrap();
+    assert_eq!(sim.destination_queue(elev).unwrap(), &[s2]);
+
+    let mut arrivals = Vec::new();
+    for _ in 0..3_000 {
+        sim.step();
+        for event in sim.drain_events() {
+            if let Event::ElevatorArrived { at_stop, .. } = event {
+                arrivals.push(at_stop);
+            }
+        }
+    }
+    assert_eq!(arrivals, [s2]);
+    assert!(sim.destination_queue(elev).unwrap().is_empty());
+    let car = sim.world().elevator(elev.entity()).unwrap();
+    assert_eq!(car.phase(), ElevatorPhase::Idle);
+}

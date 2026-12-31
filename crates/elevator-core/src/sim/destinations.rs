@@ -99,6 +99,7 @@ impl super::Simulation {
     ///
     /// Does **not** affect an in-flight movement — the elevator will
     /// finish its current leg and then go idle (since the queue is empty).
+    /// The stop of that leg stays in the queue until the car arrives.
     /// To stop a moving car immediately, use
     /// [`abort_movement`](Self::abort_movement), which brakes the car to
     /// the nearest reachable stop and also clears the queue.
@@ -108,11 +109,18 @@ impl super::Simulation {
     /// Returns [`SimError::NotAnElevator`] if `elev` is not an elevator.
     pub fn clear_destinations(&mut self, elev: ElevatorId) -> Result<(), SimError> {
         let elev = elev.entity();
-        if self.world.elevator(elev).is_none() {
+        let Some(car) = self.world.elevator(elev) else {
             return Err(SimError::NotAnElevator(elev));
-        }
+        };
+        let current_leg = match car.phase() {
+            ElevatorPhase::MovingToStop(stop) => Some(stop),
+            _ => None,
+        };
         if let Some(q) = self.world.destination_queue_mut(elev) {
             q.clear();
+            if let Some(stop) = current_leg {
+                q.push_back(stop);
+            }
         }
         Ok(())
     }
