@@ -1,6 +1,6 @@
 use crate::components::RiderPhase;
 use crate::dispatch::DispatchStrategy;
-use crate::entity::ElevatorId;
+use crate::entity::{ElevatorId, EntityId};
 use crate::stop::StopId;
 use crate::tests::helpers;
 use crate::world::ExtKey;
@@ -1199,4 +1199,73 @@ fn migrate_rejects_unknown_version() {
         err,
         crate::error::SimError::SnapshotVersion { .. }
     ));
+}
+
+/// The restored entities get new IDs. After `remove_stop`, the ID of an
+/// entity can be the old ID of a different one, so a reference must not keep
+/// its old value.
+#[test]
+fn a_reference_to_a_removed_stop_does_not_point_to_a_different_entity() {
+    let mut sim =
+        crate::sim::Simulation::new(&helpers::multi_floor_config(4, 1), helpers::scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(1), StopId(3), 70.0).unwrap();
+    let removed = sim.stop_entity(StopId(1)).unwrap();
+    sim.tag_entity(removed, "closed").unwrap();
+    sim.remove_stop(removed).unwrap();
+    assert_eq!(
+        sim.world().rider(rider.entity()).unwrap().current_stop(),
+        Some(removed)
+    );
+
+    let restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    assert!(
+        restored.world().is_alive(removed),
+        "a different entity has the old ID of the stop"
+    );
+    let (_, rider) = restored.world().iter_riders().next().unwrap();
+    assert_eq!(rider.current_stop(), Some(EntityId::default()));
+    let tags = restored
+        .world()
+        .resource::<crate::tagged_metrics::MetricTags>()
+        .unwrap();
+    assert!(tags.tags_for(removed).is_empty());
+}
+
+#[test]
+fn a_restored_rider_keeps_the_assigned_car_after_remove_stop() {
+    use crate::dispatch::{AssignedCar, DestinationDispatch, HallCallMode};
+
+    let config = helpers::multi_floor_config(4, 3);
+    let mut sim = crate::sim::Simulation::new(&config, DestinationDispatch::new()).unwrap();
+    sim.groups_mut()[0].set_hall_call_mode(HallCallMode::Destination);
+    for (from, to) in [(1, 3), (2, 1), (3, 2)] {
+        sim.spawn_rider(StopId(from), StopId(to), 70.0).unwrap();
+    }
+    sim.step();
+    sim.remove_stop(sim.stop_entity(StopId(0)).unwrap())
+        .unwrap();
+
+    let restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let assigned = |s: &crate::sim::Simulation| -> Vec<_> {
+        let car_of = |rider| s.world().ext::<AssignedCar>(rider).unwrap().0;
+        s.world()
+            .iter_riders()
+            .map(|(id, _)| {
+                s.elevator_lookup_iter()
+                    .find(|(_, car)| **car == car_of(id))
+            })
+            .map(|found| found.map(|(id, _)| *id))
+            .collect()
+    };
+    assert_eq!(assigned(&sim).len(), 3);
+    assert!(assigned(&sim).iter().all(Option::is_some));
+    assert_eq!(assigned(&restored), assigned(&sim));
 }

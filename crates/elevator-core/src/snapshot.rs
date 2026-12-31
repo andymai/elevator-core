@@ -627,6 +627,13 @@ impl WorldSnapshot {
         (index_to_id, id_remap)
     }
 
+    /// The new ID of an entity. A reference to an entity that is not in the
+    /// snapshot becomes the null ID, because the old ID can be the new ID of
+    /// a different entity.
+    fn remap_id(id_remap: &HashMap<EntityId, EntityId>, old: EntityId) -> EntityId {
+        id_remap.get(&old).copied().unwrap_or_default()
+    }
+
     /// Attach components to spawned entities, remapping cross-references.
     fn attach_components(
         world: &mut crate::world::World,
@@ -634,7 +641,7 @@ impl WorldSnapshot {
         index_to_id: &[EntityId],
         id_remap: &HashMap<EntityId, EntityId>,
     ) {
-        let remap = |old: EntityId| -> EntityId { id_remap.get(&old).copied().unwrap_or(old) };
+        let remap = |old: EntityId| Self::remap_id(id_remap, old);
         let remap_opt = |old: Option<EntityId>| -> Option<EntityId> { old.map(remap) };
 
         for (i, snap) in entities.iter().enumerate() {
@@ -739,7 +746,7 @@ impl WorldSnapshot {
         if car_calls.is_empty() {
             return;
         }
-        let remap = |old: EntityId| -> EntityId { id_remap.get(&old).copied().unwrap_or(old) };
+        let remap = |old: EntityId| Self::remap_id(id_remap, old);
         let Some(slot) = world.car_calls_mut(car) else {
             return;
         };
@@ -765,7 +772,7 @@ impl WorldSnapshot {
         world: &mut crate::world::World,
         id_remap: &HashMap<EntityId, EntityId>,
     ) {
-        let remap = |old: EntityId| -> EntityId { id_remap.get(&old).copied().unwrap_or(old) };
+        let remap = |old: EntityId| Self::remap_id(id_remap, old);
         let remap_opt = |old: Option<EntityId>| -> Option<EntityId> { old.map(remap) };
         for hc in &self.hall_calls {
             let mut c = hc.clone();
@@ -905,19 +912,31 @@ impl WorldSnapshot {
         ))
     }
 
-    /// Remap `EntityId`s in extension data using the old→new mapping.
+    /// Remap `EntityId`s in extension data using the old→new mapping. The
+    /// value of an extension is opaque, except for `AssignedCar`, which holds
+    /// the ID of a car.
     fn remap_extensions(
         extensions: &BTreeMap<String, BTreeMap<EntityId, String>>,
         id_remap: &HashMap<EntityId, EntityId>,
     ) -> BTreeMap<String, BTreeMap<EntityId, String>> {
+        use crate::dispatch::destination::{ASSIGNED_CAR_KEY, AssignedCar};
+
+        let remap_car = |data: &str| {
+            let AssignedCar(car) = ron::from_str(data).ok()?;
+            ron::to_string(&AssignedCar(*id_remap.get(&car)?)).ok()
+        };
         extensions
             .iter()
             .map(|(name, entries)| {
                 let remapped: BTreeMap<EntityId, String> = entries
                     .iter()
-                    .map(|(old_id, data)| {
-                        let new_id = id_remap.get(old_id).copied().unwrap_or(*old_id);
-                        (new_id, data.clone())
+                    .filter_map(|(old_id, data)| {
+                        let data = if name == ASSIGNED_CAR_KEY.name() {
+                            remap_car(data)?
+                        } else {
+                            data.clone()
+                        };
+                        Some((*id_remap.get(old_id)?, data))
                     })
                     .collect();
                 (name.clone(), remapped)
