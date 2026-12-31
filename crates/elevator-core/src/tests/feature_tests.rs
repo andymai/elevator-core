@@ -1248,3 +1248,29 @@ fn a_rider_who_despawns_while_they_exit_does_not_change_the_load() {
     assert_eq!(car.riders().len(), 1);
     assert_eq!(car.current_load().value(), 100.0);
 }
+
+/// Dispatch ends the trip of an empty car when nobody waits any more. The car
+/// then stands between two stops, so its velocity is 0.
+#[test]
+fn a_car_that_dispatch_makes_idle_has_no_velocity() {
+    let dispatch = crate::dispatch::DestinationDispatch::new();
+    let mut sim = crate::sim::Simulation::new(&default_config(), dispatch).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let rider = sim.spawn_rider(StopId(2), StopId(0), 70.0).unwrap();
+    for _ in 0..100 {
+        sim.step();
+    }
+    assert!(sim.velocity(car).unwrap() > 0.0);
+
+    // The rider is gone, and a different car answered the call.
+    let stop = sim.stop_entity(StopId(2)).unwrap();
+    sim.despawn_rider(rider).unwrap();
+    sim.world_mut()
+        .remove_hall_call(stop, crate::components::CallDirection::Down)
+        .unwrap();
+    sim.step();
+
+    let phase = sim.world().elevator(car).unwrap().phase();
+    assert_eq!(phase, ElevatorPhase::Idle);
+    assert_eq!(sim.velocity(car), Some(0.0));
+}

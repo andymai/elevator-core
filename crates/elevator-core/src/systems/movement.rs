@@ -118,7 +118,13 @@ pub fn run(
                 ElevatorPhase::MovingToStop(stop_eid) | ElevatorPhase::Repositioning(stop_eid) => {
                     stop_eid
                 }
-                _ => continue,
+                // Dispatch can end the trip of a car between two stops.
+                _ => {
+                    if let Some(velocity) = world.velocity_mut(eid) {
+                        velocity.value = 0.0;
+                    }
+                    continue;
+                }
             },
             None => continue,
         };
