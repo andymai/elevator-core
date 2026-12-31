@@ -782,3 +782,35 @@ fn a_car_with_a_stop_from_the_host_does_not_reposition() {
     assert_eq!(opened_at, [top]);
     assert_eq!(repositions, 1);
 }
+
+/// The group leaves the Destination mode while a car has a plan, and the
+/// rider of the plan goes away. The car completes the plan and repositions.
+#[test]
+fn a_car_repositions_after_the_plan_of_the_destination_dispatch() {
+    use crate::dispatch::HallCallMode;
+    let mut sim = build_sim();
+    let home = Box::new(ReturnToLobby::with_home(0));
+    sim.set_reposition(GroupId(0), home, BuiltinReposition::ReturnToLobby);
+    sim.set_dispatch(
+        GroupId(0),
+        Box::new(crate::dispatch::DestinationDispatch::new()),
+        crate::dispatch::BuiltinStrategy::Destination,
+    );
+    sim.groups_mut()[0].set_hall_call_mode(HallCallMode::Destination);
+    let elev = first_elevator(&sim);
+    let [middle, top] = [1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let rider = sim.spawn_rider(StopId(1), StopId(2), 70.0).unwrap();
+    for _ in 0..10 {
+        sim.step();
+    }
+    assert_eq!(sim.destination_queue(elev), Some(&[middle, top][..]));
+
+    sim.groups_mut()[0].set_hall_call_mode(HallCallMode::Classic);
+    sim.despawn_rider(rider).unwrap();
+    for _ in 0..2_000 {
+        sim.step();
+    }
+
+    assert_eq!(sim.destination_queue(elev), Some(&[][..]));
+    assert_eq!(sim.world().position(elev.entity()).unwrap().value(), 0.0);
+}
