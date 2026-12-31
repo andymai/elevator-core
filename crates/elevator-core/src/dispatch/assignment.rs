@@ -49,8 +49,9 @@ pub struct DispatchScratch {
     pub cost_matrix_mx: Option<pathfinding::matrix::Matrix<i64>>,
     /// `(stop, line, remaining_capacity)` for door-cycling cars, used
     /// by `pending_stops_minus_covered` to avoid double-dispatching
-    /// stops a car is already servicing.
-    pub servicing: Vec<(EntityId, EntityId, f64)>,
+    /// stops a car is already servicing. The capacity is `None` for a car
+    /// that boards no riders in its service mode.
+    pub servicing: Vec<(EntityId, EntityId, Option<f64>)>,
     /// Stops with live demand, returned from `pending_stops_minus_covered`.
     pub pending_stops: Vec<(EntityId, f64)>,
     /// Aboard-rider destinations across idle cars — consulted so a
@@ -176,10 +177,9 @@ fn pending_stops_minus_covered(
             continue;
         }
         let mode = world.service_mode(eid).copied().unwrap_or_default();
-        if !mode.allows_auto_loading() {
-            continue;
-        }
-        let remaining = car.weight_capacity().value() - car.current_load().value();
+        let remaining = mode
+            .allows_auto_loading()
+            .then(|| car.weight_capacity().value() - car.current_load().value());
         scratch.servicing.push((target, car.line(), remaining));
     }
 
@@ -212,14 +212,21 @@ fn pending_stops_minus_covered(
     let is_covered = |stop_eid: EntityId, lines_here: &mut Vec<(EntityId, f64)>| -> bool {
         lines_here.clear();
         let mut capacity_here = 0.0;
+        let mut has_car = false;
         for &(stop, line, rem) in servicing {
             if stop == stop_eid {
+                has_car = true;
+                let Some(rem) = rem else { continue };
                 match lines_here.iter_mut().find(|(l, _)| *l == line) {
                     Some((_, free)) => *free += rem,
                     None => lines_here.push((line, rem)),
                 }
                 capacity_here += rem;
             }
+        }
+        // Without a waiting rider, the demand is a rider in the car.
+        if manifest.waiting_riders_at(stop_eid).is_empty() {
+            return has_car;
         }
         if lines_here.is_empty() {
             return false;

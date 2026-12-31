@@ -501,3 +501,36 @@ fn leaving_manual_clears_door_command_queue() {
         "door command queue should be cleared after leaving Manual"
     );
 }
+
+/// The rider in the car is the only demand at the stop. The other car does
+/// not go there when the first car changes to Inspection mode.
+#[test]
+fn a_rider_in_an_inspection_car_does_not_call_the_other_car() {
+    let mut sim = crate::sim::Simulation::new(&multi_floor_config(4, 2), scan()).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(3), 75.0).unwrap();
+    let mut car = None;
+    for _ in 0..1_000 {
+        if let RiderPhase::Riding(eid) = sim.world().rider(rider.entity()).unwrap().phase() {
+            car = Some(eid);
+            break;
+        }
+        sim.step();
+    }
+    let car = car.unwrap();
+    for _ in 0..100 {
+        sim.step();
+    }
+    sim.set_service_mode(car, ServiceMode::Inspection).unwrap();
+    let other = sim
+        .world()
+        .elevator_ids()
+        .into_iter()
+        .find(|&eid| eid != car)
+        .unwrap();
+    let start = sim.world().position(other).unwrap().value();
+
+    for _ in 0..3_000 {
+        sim.step();
+        assert_eq!(sim.world().position(other).unwrap().value(), start);
+    }
+}
