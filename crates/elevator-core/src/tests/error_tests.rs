@@ -232,28 +232,23 @@ fn sim_with_removed_stop() -> (Simulation, crate::entity::EntityId) {
     (sim, removed)
 }
 
-/// `STABILITY.md` lists `build_rider` as stable, so an error for a removed
-/// stop can come only with a major version.
 #[test]
-fn spawn_through_a_group_accepts_a_removed_stop() {
+fn spawn_through_a_group_rejects_a_removed_stop() {
     let (mut sim, removed) = sim_with_removed_stop();
     let ground = sim.stop_entity(StopId(0)).unwrap();
     for (origin, destination) in [(removed, ground), (ground, removed)] {
-        let rider = sim
+        let result = sim
             .build_rider(origin, destination)
             .unwrap()
             .group(GroupId(0))
-            .spawn()
-            .unwrap();
-        let route = sim.world().route(rider.entity()).unwrap();
-        assert_eq!(route.current().map(|leg| leg.from), Some(origin));
-        assert_eq!(route.final_destination(), Some(destination));
+            .spawn();
+        assert_eq!(result, Err(SimError::NotAStop(removed)));
     }
-    assert_eq!(sim.world().iter_riders().count(), 2);
+    assert_eq!(sim.world().iter_riders().count(), 0);
 }
 
 #[test]
-fn spawn_with_a_route_accepts_a_removed_stop() {
+fn spawn_with_a_route_rejects_a_removed_stop() {
     let (mut sim, removed) = sim_with_removed_stop();
     let ground = sim.stop_entity(StopId(0)).unwrap();
     let first = sim.stop_entity(StopId(1)).unwrap();
@@ -261,26 +256,20 @@ fn spawn_with_a_route_accepts_a_removed_stop() {
     transfer_at_removed
         .legs
         .extend(Route::direct(removed, first, GroupId(0)).legs);
-    let mut complete = Route::direct(ground, removed, GroupId(0));
-    complete.advance();
 
     for (origin, destination, route) in [
         (removed, ground, Route::direct(removed, ground, GroupId(0))),
         (ground, removed, Route::direct(ground, removed, GroupId(0))),
         (ground, first, transfer_at_removed),
-        (ground, first, complete),
     ] {
-        let expected = format!("{route:?}");
-        let rider = sim
+        let result = sim
             .build_rider(origin, destination)
             .unwrap()
             .route(route)
-            .spawn()
-            .unwrap();
-        let stored = sim.world().route(rider.entity()).unwrap();
-        assert_eq!(format!("{stored:?}"), expected);
+            .spawn();
+        assert_eq!(result, Err(SimError::NotAStop(removed)));
     }
-    assert_eq!(sim.world().iter_riders().count(), 4);
+    assert_eq!(sim.world().iter_riders().count(), 0);
 }
 
 #[test]
@@ -321,4 +310,27 @@ fn reroute_rejects_a_complete_route() {
         let after = sim.world().route(rider.entity()).cloned();
         assert_eq!(format!("{after:?}"), format!("{before:?}"));
     }
+}
+
+/// A rider with such a route goes into a car and does not leave it.
+#[test]
+fn spawn_refuses_a_route_that_has_no_leg_left() {
+    let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    let origin = sim.stop_entity(StopId(0)).unwrap();
+    let destination = sim.stop_entity(StopId(1)).unwrap();
+    let mut complete = Route::direct(origin, destination, GroupId(0));
+    complete.advance();
+    let empty = Route {
+        legs: Vec::new(),
+        current_leg: 0,
+    };
+    for route in [complete, empty] {
+        let result = sim
+            .build_rider(origin, destination)
+            .unwrap()
+            .route(route)
+            .spawn();
+        assert_eq!(result, Err(SimError::EmptyRoute));
+    }
+    assert_eq!(sim.world().iter_riders().count(), 0);
 }

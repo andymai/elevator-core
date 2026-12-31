@@ -563,17 +563,21 @@ impl RiderBuilder<'_> {
     /// Returns [`SimError::GroupNotFound`] if an explicit group does not exist.
     /// Returns [`SimError::RouteOriginMismatch`] if an explicit route's first leg
     /// does not start at `origin`.
+    /// Returns [`SimError::EmptyRoute`] if an explicit route has no legs, or if
+    /// all its legs are complete.
+    /// Returns [`SimError::NotAStop`] if an explicit route has a leg that starts
+    /// or ends at an entity that is not a stop, or if `origin` or the
+    /// destination is not a stop and the group is explicit.
     pub fn spawn(self) -> Result<RiderId, SimError> {
         let route = if let Some(route) = self.route {
-            // Validate route origin matches the spawn origin.
-            if let Some(leg) = route.current()
-                && leg.from != self.origin
-            {
+            let first_leg = route.current().ok_or(SimError::EmptyRoute)?;
+            if first_leg.from != self.origin {
                 return Err(SimError::RouteOriginMismatch {
                     expected_origin: self.origin,
-                    route_origin: leg.from,
+                    route_origin: first_leg.from,
                 });
             }
+            self.sim.require_stops(route.remaining_stops())?;
             route
         } else {
             // The route-supplied path above is exempt from this check: a
@@ -585,6 +589,7 @@ impl RiderBuilder<'_> {
                 if !self.sim.groups.iter().any(|g| g.id() == group) {
                     return Err(SimError::GroupNotFound(group));
                 }
+                self.sim.require_stops([self.origin, self.destination])?;
                 Route::direct(self.origin, self.destination, group)
             } else {
                 self.sim.auto_route(self.origin, self.destination, None)?
