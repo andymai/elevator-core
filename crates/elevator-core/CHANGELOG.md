@@ -1,5 +1,21 @@
 # Changelog
 
+## [21.1.1](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.0...elevator-core-v21.1.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **elevator-core:** count the arrival of a loop car only at its stop ([#1057](https://github.com/andymai/elevator-core/issues/1057)) ([94d50f9](https://github.com/andymai/elevator-core/commit/94d50f995abbbebf4673bb8a20aa1320755dfe29))
+* **elevator-core:** do not count a car that takes no riders as cover ([#1056](https://github.com/andymai/elevator-core/issues/1056)) ([21d07aa](https://github.com/andymai/elevator-core/commit/21d07aaa900b58d1fdff40cca595c4da1b7a8c3c)), closes [#1043](https://github.com/andymai/elevator-core/issues/1043)
+* **elevator-core:** do not panic for a bad weight range or a long time ([#1062](https://github.com/andymai/elevator-core/issues/1062)) ([c780ce0](https://github.com/andymai/elevator-core/commit/c780ce09b3b77b12d3ed958e7f8ac691b7d461f3)), closes [#1046](https://github.com/andymai/elevator-core/issues/1046)
+* **elevator-core:** hold a manual car while its doors are not closed ([#1060](https://github.com/andymai/elevator-core/issues/1060)) ([2b50ea2](https://github.com/andymai/elevator-core/commit/2b50ea233c8cff2846c2c735faf8ad62ed4b5db1))
+* **elevator-core:** keep the hall call while a rider still waits ([#1061](https://github.com/andymai/elevator-core/issues/1061)) ([9e47abc](https://github.com/andymai/elevator-core/commit/9e47abcd43562602db91b6dd6b5ae0ce25d276fe)), closes [#1042](https://github.com/andymai/elevator-core/issues/1042)
+* **elevator-core:** keep the order of new riders after a restore ([#1055](https://github.com/andymai/elevator-core/issues/1055)) ([0b74bbb](https://github.com/andymai/elevator-core/commit/0b74bbba66488501b6373b01448b22676116ac35)), closes [#1049](https://github.com/andymai/elevator-core/issues/1049)
+* **elevator-core:** map each entity ID when a snapshot is restored ([#1053](https://github.com/andymai/elevator-core/issues/1053)) ([7035280](https://github.com/andymai/elevator-core/commit/70352805242da4312748c70931bc431a0efd998e))
+* **elevator-core:** set the velocity to zero when a trip loses its stop ([#1058](https://github.com/andymai/elevator-core/issues/1058)) ([a1d05b0](https://github.com/andymai/elevator-core/commit/a1d05b0391c4b106515ae4d5ece8b580b4f2fb2e))
+* **elevator-core:** start the route of an ejected rider at their stop ([#1052](https://github.com/andymai/elevator-core/issues/1052)) ([e876b92](https://github.com/andymai/elevator-core/commit/e876b92d1ee4112cdbfbb18246f1515e7f6d73c2)), closes [#1048](https://github.com/andymai/elevator-core/issues/1048)
+* **elevator-core:** visit a stop one time after the stop before it goes away ([#1059](https://github.com/andymai/elevator-core/issues/1059)) ([7180ec7](https://github.com/andymai/elevator-core/commit/7180ec7f44541dcc05a3b6bdc504779911be40d0)), closes [#1039](https://github.com/andymai/elevator-core/issues/1039)
+
 ## [21.1.0](https://github.com/andymai/elevator-core/compare/elevator-core-v21.0.3...elevator-core-v21.1.0) (2026-12-28)
 
 
