@@ -459,6 +459,16 @@ impl Elevator {
         &self.door_command_queue
     }
 
+    /// Take `rider` out of the car. The load changes only if the rider is in
+    /// the car: a rider who exits left it before their phase ends.
+    pub(crate) fn remove_rider(&mut self, rider: EntityId, weight: Weight) {
+        let count = self.riders.len();
+        self.riders.retain(|r| *r != rider);
+        if self.riders.len() < count {
+            self.current_load -= weight;
+        }
+    }
+
     /// Take the car off its trip. The doors give the phase, so a car with
     /// doors that are not closed completes its door cycle before it moves.
     ///

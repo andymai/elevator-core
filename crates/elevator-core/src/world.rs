@@ -235,8 +235,7 @@ impl World {
                 | crate::components::RiderPhase::Riding(elev)
                 | crate::components::RiderPhase::Exiting(elev) => {
                     if let Some(car) = self.elevators.get_mut(elev) {
-                        car.riders.retain(|r| *r != id);
-                        car.current_load -= weight;
+                        car.remove_rider(id, weight);
                     }
                 }
                 _ => {}
