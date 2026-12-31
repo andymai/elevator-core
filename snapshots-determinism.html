@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1c95ff2d.js";
+            window.path_to_searchindex_js = "searchindex-2ad01787.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -247,7 +247,7 @@ let sim = snapshot.restore(RestoreOptions::default())?;
 <span class="boring">Ok(())
 </span><span class="boring">}</span></code></pre>
 <h3 id="entity-id-remapping"><a class="header" href="#entity-id-remapping">Entity ID remapping</a></h3>
-<p>On restore, fresh <code>EntityId</code> values are generated (SlotMap keys are not stable across sessions). The snapshot stores entity data by index; <code>restore()</code> builds an <code>old_id -&gt; new_id</code> mapping and remaps all cross-references (elevator riders, rider phases, route legs, group caches). This is transparent to callers.</p>
+<p>On restore, fresh <code>EntityId</code> values are generated (SlotMap keys are not stable across sessions). The snapshot stores entity data by index; <code>restore()</code> builds an <code>old_id -&gt; new_id</code> mapping and remaps all cross-references (elevator riders, rider phases, route legs, group caches). This is transparent to callers. A reference to an entity that the host removed before the snapshot, such as a stop, becomes the null ID, and the restore emits a <code>SnapshotDanglingReference</code> event.</p>
 <h3 id="custom-dispatch-across-restore"><a class="header" href="#custom-dispatch-across-restore">Custom dispatch across restore</a></h3>
 <p>Built-in strategies (<code>Scan</code>, <code>Look</code>, <code>NearestCar</code>, <code>Etd</code>, <code>Rsr</code>, <code>Destination</code>) are auto-restored by name – <code>BuiltinStrategy::instantiate()</code> rebuilds each with default weights, and any tunable configuration applied via <code>with_*</code> builder methods is replayed from <code>snapshot_config</code> / <code>restore_config</code> immediately after. Custom strategies need a factory:</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
