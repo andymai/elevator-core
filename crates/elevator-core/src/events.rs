@@ -1236,6 +1236,21 @@ impl Event {
             Self::ResidentsAtRemovedStop { .. } => EventCategory::Topology,
         }
     }
+
+    /// Whether the metrics phase counts this event.
+    const fn has_metric(&self) -> bool {
+        #[cfg(feature = "energy")]
+        if matches!(self, Self::EnergyConsumed { .. }) {
+            return true;
+        }
+        matches!(
+            self,
+            Self::RiderSpawned { .. }
+                | Self::RiderBoarded { .. }
+                | Self::RiderExited { .. }
+                | Self::RiderAbandoned { .. }
+        )
+    }
 }
 
 /// Collects simulation events for consumers to drain.
@@ -1243,34 +1258,46 @@ impl Event {
 pub struct EventBus {
     /// The pending events not yet consumed.
     events: Vec<Event>,
-    /// Indexes of the pending events that no metric counts, in order.
-    uncounted: Vec<usize>,
+    /// The events that the metrics did not count yet. A consumer can drain
+    /// `events` before the metrics phase, so these are copies.
+    uncounted: Vec<Event>,
+    /// Whether the metrics phase ran in this tick.
+    counted: bool,
 }
 
 impl EventBus {
     /// Pushes a new event onto the bus.
     pub fn emit(&mut self, event: Event) {
+        if event.has_metric() {
+            self.uncounted.push(event.clone());
+        }
         self.events.push(event);
     }
 
     /// Pushes an event that consumers see but that no metric counts.
     pub(crate) fn emit_uncounted(&mut self, event: Event) {
-        self.uncounted.push(self.events.len());
         self.events.push(event);
     }
 
-    /// The pending events that the metrics count.
-    pub(crate) fn counted(&self) -> impl Iterator<Item = &Event> {
-        self.events
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| self.uncounted.binary_search(index).is_err())
-            .map(|(_, event)| event)
+    /// Returns the events that the metrics must count now. Each event comes
+    /// one time, also when a consumer drained it before.
+    pub(crate) fn take_uncounted(&mut self) -> Vec<Event> {
+        self.counted = true;
+        std::mem::take(&mut self.uncounted)
+    }
+
+    /// Drains the bus at the end of a tick. A host that leaves out the
+    /// metrics phase gets no count for that tick, and the copies do not
+    /// collect.
+    pub(crate) fn end_tick(&mut self) -> Vec<Event> {
+        if !std::mem::take(&mut self.counted) {
+            self.uncounted.clear();
+        }
+        self.drain()
     }
 
     /// Returns and clears all pending events.
     pub fn drain(&mut self) -> Vec<Event> {
-        self.uncounted.clear();
         std::mem::take(&mut self.events)
     }
 

@@ -374,7 +374,7 @@ impl super::Simulation {
         let ctx = self.phase_context();
         crate::systems::metrics::run(
             &mut self.world,
-            &self.events,
+            &mut self.events,
             &mut self.metrics,
             &ctx,
             &self.groups,
@@ -434,7 +434,7 @@ impl super::Simulation {
                 );
             }
         }
-        self.pending_output.extend(self.events.drain());
+        self.pending_output.extend(self.events.end_tick());
         self.tick += 1;
         self.set_tick_in_progress(false);
         // Keep the `CurrentTick` world resource in lockstep after the tick
