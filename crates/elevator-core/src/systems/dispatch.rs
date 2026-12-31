@@ -1,6 +1,6 @@
 //! Phase 2: assign idle/stopped elevators to stops via the dispatch strategy.
 
-use crate::components::{ElevatorPhase, Route};
+use crate::components::{DestinationQueue, ElevatorPhase, Route};
 use crate::dispatch::{
     self, DispatchDecision, DispatchManifest, DispatchScratch, DispatchStrategy, ElevatorGroup,
     RiderInfo,
@@ -240,6 +240,18 @@ pub fn run(
                             commit_go_to_stop(world, events, ctx, groups, eid, stop);
                             continue;
                         }
+                    }
+                    // A stop from the host is a commitment without demand.
+                    // `advance_queue` would start the same leg again in this
+                    // tick, with one false `ElevatorIdle` for each tick.
+                    let has_leg = world
+                        .elevator(eid)
+                        .is_some_and(|car| matches!(car.phase, ElevatorPhase::MovingToStop(_)))
+                        && world
+                            .destination_queue(eid)
+                            .is_some_and(DestinationQueue::has_committed_entry);
+                    if has_leg {
+                        continue;
                     }
                     // Check if elevator was already idle before setting phase.
                     let was_idle = world

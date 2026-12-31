@@ -831,16 +831,19 @@ fn a_moving_car_completes_its_leg_after_clear_destinations() {
     sim.clear_destinations(elev).unwrap();
     assert_eq!(sim.destination_queue(elev).unwrap(), &[s2]);
 
-    let mut arrivals = Vec::new();
+    let (mut arrivals, mut idles) = (Vec::new(), Vec::new());
     for _ in 0..3_000 {
         sim.step();
         for event in sim.drain_events() {
-            if let Event::ElevatorArrived { at_stop, .. } = event {
-                arrivals.push(at_stop);
+            match event {
+                Event::ElevatorArrived { at_stop, .. } => arrivals.push(at_stop),
+                Event::ElevatorIdle { at_stop, .. } => idles.push(at_stop),
+                _ => {}
             }
         }
     }
     assert_eq!(arrivals, [s2]);
+    assert_eq!(idles, [Some(s2)], "one idle event, after the arrival");
     assert!(sim.destination_queue(elev).unwrap().is_empty());
     let car = sim.world().elevator(elev.entity()).unwrap();
     assert_eq!(car.phase(), ElevatorPhase::Idle);
