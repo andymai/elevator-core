@@ -1,5 +1,15 @@
 # Changelog
 
+## [21.1.2](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.1...elevator-core-v21.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **elevator-core:** give an idle car between two stops the velocity 0 ([#1071](https://github.com/andymai/elevator-core/issues/1071)) ([829fe1d](https://github.com/andymai/elevator-core/commit/829fe1d5e9f3fe3789a3b837e17b0b0de9177666))
+* **elevator-core:** keep the next leg of a rider who exits at a transfer ([#1072](https://github.com/andymai/elevator-core/issues/1072)) ([4980dc5](https://github.com/andymai/elevator-core/commit/4980dc5136d02e3a280f47e76eb5b2cfbfd4dd05)), closes [#1065](https://github.com/andymai/elevator-core/issues/1065) [#1066](https://github.com/andymai/elevator-core/issues/1066)
+* **elevator-core:** keep the trip of a rider when their origin stop goes away ([#1068](https://github.com/andymai/elevator-core/issues/1068)) ([7ac0017](https://github.com/andymai/elevator-core/commit/7ac0017d201a0dd40da7730fc8c8c7c779ca1a61)), closes [#1065](https://github.com/andymai/elevator-core/issues/1065) [#1066](https://github.com/andymai/elevator-core/issues/1066)
+* **elevator-core:** subtract the weight of a rider who exits only one time ([#1069](https://github.com/andymai/elevator-core/issues/1069)) ([b9bdd56](https://github.com/andymai/elevator-core/commit/b9bdd56c81be52052a1669b73b2e608776149ae7))
+
 ## [21.1.1](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.0...elevator-core-v21.1.1) (2026-12-31)
 
 
