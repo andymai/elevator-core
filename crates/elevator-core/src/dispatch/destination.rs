@@ -176,7 +176,8 @@ impl DispatchStrategy for DestinationDispatch {
         }
 
         // Collect unassigned waiting riders in this group. A sticky
-        // assignment whose target car is dead or disabled is treated as
+        // assignment whose target car is dead, disabled or in a service
+        // mode without dispatch is treated as
         // void — re-assign rather than strand. (Lifecycle hooks in
         // `disable`/`remove_elevator` normally clear these; this is the
         // defense layer if cleanup is ever missed.)
@@ -186,18 +187,21 @@ impl DispatchStrategy for DestinationDispatch {
             for info in riders {
                 if let Some(AssignedCar(c)) = world.ext::<AssignedCar>(info.id) {
                     // An assignment stays sticky only when the target
-                    // car is still alive, can make the trip (a snapshot can
+                    // car is still in service, can make the trip (a snapshot can
                     // hold an older choice), and (no commitment window is
                     // configured, or the car is already inside the
                     // latch window). Otherwise strip it so the rider
                     // re-competes below.
-                    let alive = world.elevator(c).is_some() && !world.is_disabled(c);
+                    let mode = world.service_mode(c).copied().unwrap_or_default();
+                    let in_service = world.elevator(c).is_some()
+                        && !world.is_disabled(c)
+                        && !mode.is_dispatch_excluded();
                     let leg = world.route(info.id).and_then(Route::current);
                     let fits = leg.is_none_or(|leg| can_take(group, world, c, leg));
                     let latched = self
                         .commitment_window_ticks
                         .is_none_or(|w| assigned_car_within_window(world, info.id, c, w));
-                    if alive && fits && latched {
+                    if in_service && fits && latched {
                         continue; // sticky and live
                     }
                     stale_assignments.push(info.id);
