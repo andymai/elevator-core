@@ -52,6 +52,8 @@ sim.set_target_velocity(elev, 0.0)?;
 
 The elevator respects its physics parameters -- it won't instantly jump to the target velocity but will accelerate and decelerate smoothly. The car can stop at any position; it is not required to align with a configured stop.
 
+The elevator does not move while its doors are not closed. It keeps the target velocity and starts when the doors are closed. A command to open the doors has an effect only when the elevator stands at a stop. While the elevator moves, the command stays in the queue.
+
 ### Emergency stop
 
 Trigger an immediate deceleration to zero:
