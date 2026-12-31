@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-76c8772d.js";
+            window.path_to_searchindex_js = "searchindex-33162808.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc4de062.js"></script>
@@ -3229,6 +3229,7 @@ sim.set_target_velocity(elev, 0.0)?;
 </span><span class="boring">}
 </span><span class="boring">}</span></code></pre>
 <p>The elevator respects its physics parameters – it won’t instantly jump to the target velocity but will accelerate and decelerate smoothly. The car can stop at any position; it is not required to align with a configured stop.</p>
+<p>The elevator does not move while its doors are not closed. It keeps the target velocity and starts when the doors are closed. A command to open the doors has an effect only when the elevator stands at a stop. While the elevator moves, the command stays in the queue.</p>
 <h3 id="emergency-stop"><a class="header" href="#emergency-stop">Emergency stop</a></h3>
 <p>Trigger an immediate deceleration to zero:</p>
 <pre class="playground"><code class="language-rust no_run"><span class="boring">#![allow(unused)]
