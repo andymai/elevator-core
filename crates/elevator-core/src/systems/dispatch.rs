@@ -347,8 +347,7 @@ fn commit_go_to_stop(
     }
 
     if let Some(q) = world.destination_queue_mut(eid)
-        && !q.contains(&stop_eid)
-        && q.push_back(stop_eid)
+        && q.push_back_from_dispatch(stop_eid)
     {
         events.emit(Event::DestinationQueued {
             elevator: eid,
