@@ -1185,11 +1185,11 @@ impl Simulation {
     }
 
     /// Abandon a Waiting rider in place when no alternative stop exists
-    /// in their group, or when their own stop is removed. The reroute reason is forwarded so consumers can
-    /// distinguish a permanent removal (`StopRemoved`) from a transient
-    /// disable (`StopDisabled`); the supplementary "no alternative was
-    /// found" signal is implicit in the `RiderAbandoned` event that
-    /// fires alongside this one.
+    /// in their group, or when their own stop is removed. The reroute reason
+    /// is forwarded so consumers can distinguish a permanent removal
+    /// (`StopRemoved`) from a transient disable (`StopDisabled`); the
+    /// supplementary "no alternative was found" signal is implicit in the
+    /// `RiderAbandoned` event that fires alongside this one.
     fn abandon_waiting_rider(
         &mut self,
         rid: EntityId,

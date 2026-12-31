@@ -118,7 +118,8 @@ impl RiderIndex {
 
     // ── Rebuild ─────────────────────────────────────────────────────
 
-    /// Reconstruct the entire index from current world state.
+    /// Reconstruct the entire index from current world state. A rider whose
+    /// stop is removed gets no entry.
     ///
     /// Used after snapshot restore or if the index becomes stale.
     pub(crate) fn rebuild(&mut self, world: &World) {
@@ -127,7 +128,9 @@ impl RiderIndex {
         self.abandoned.clear();
 
         for (id, rider) in world.iter_riders() {
-            if let Some(stop) = rider.current_stop() {
+            if let Some(stop) = rider.current_stop()
+                && world.stop(stop).is_some()
+            {
                 match rider.phase() {
                     RiderPhase::Waiting => self.insert_waiting(stop, id),
                     RiderPhase::Resident => self.insert_resident(stop, id),

@@ -704,6 +704,8 @@ fn a_rider_who_waits_at_a_removed_stop_is_abandoned_one_time() {
     sim.drain_events();
 
     sim.remove_stop(removed).unwrap();
+    assert_eq!(sim.waiting_count_at(removed), 0);
+    assert_eq!(sim.abandoned_count_at(removed), 0);
     // The metrics count the events of a host call in the next tick.
     sim.step();
 
