@@ -1309,6 +1309,45 @@ fn loop_car_kickstarts_from_idle_on_first_tick() {
 
 #[cfg(feature = "loop_lines")]
 #[test]
+fn a_loop_car_behind_a_stopped_car_arrives_only_at_the_stop() {
+    use crate::dispatch::LoopSweepDispatch;
+    let mut config = loop_only_config();
+    let cars = &mut config.building.lines.as_mut().unwrap()[0].elevators;
+    cars.truncate(1);
+    let mut leader = cars[0].clone();
+    leader.id = crate::config::ElevatorConfigId(99);
+    leader.starting_stop = StopId(1);
+    leader.door_open_ticks = 900;
+    cars.push(leader);
+    let mut sim = Simulation::new(&config, LoopSweepDispatch::new()).unwrap();
+    let trailer = sim.world().elevator_ids()[0];
+
+    let mut trailer_arrivals = 0;
+    let mut waited_behind_leader = false;
+    for _ in 0..20_000 {
+        sim.step();
+        let position = sim.world().position(trailer).unwrap().value;
+        let car = sim.world().elevator(trailer).unwrap();
+        waited_behind_leader |= matches!(car.phase, ElevatorPhase::MovingToStop(_))
+            && sim.world().velocity(trailer).unwrap().value == 0.0
+            && sim.world().find_stop_at_position(position).is_none();
+        for event in sim.drain_events() {
+            if let SimEvent::ElevatorArrived {
+                elevator, at_stop, ..
+            } = event
+                && elevator == trailer
+            {
+                trailer_arrivals += 1;
+                assert_eq!(sim.world().stop_position(at_stop), Some(position));
+            }
+        }
+    }
+    assert!(waited_behind_leader);
+    assert!(trailer_arrivals > 4, "{trailer_arrivals} arrivals");
+}
+
+#[cfg(feature = "loop_lines")]
+#[test]
 fn loop_car_continues_patrol_after_door_close() {
     use crate::dispatch::LoopSweepDispatch;
     let config = loop_only_config();

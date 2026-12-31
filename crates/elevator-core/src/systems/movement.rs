@@ -199,7 +199,7 @@ pub fn run(
                     .map_or(target_pos, |lp| {
                         crate::movement::headway_clamp_target(pos, lp, target_pos, min_headway, c)
                     });
-                tick_movement_cyclic(
+                let mut result = tick_movement_cyclic(
                     pos,
                     vel,
                     effective_target,
@@ -208,7 +208,12 @@ pub fn run(
                     deceleration,
                     ctx.dt,
                     c,
-                )
+                );
+                // A car that stops behind its leader is not at the stop.
+                result.arrived &=
+                    crate::components::cyclic::cyclic_distance(effective_target, target_pos, c)
+                        < 1e-9;
+                result
             }
             None => tick_movement(
                 pos,
