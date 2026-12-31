@@ -1052,9 +1052,10 @@ fn a_car_that_loses_its_target_stop_has_no_velocity() {
             let car = ElevatorId::from(sim.world().elevator_ids()[0]);
             let target = sim.stop_entity(StopId(2)).unwrap();
             sim.push_destination(car, target).unwrap();
-            while sim.velocity(car.entity()).unwrap() < 1.0 {
+            for _ in 0..100 {
                 sim.step();
             }
+            assert!(sim.velocity(car.entity()).unwrap() > 0.0);
             sim.set_service_mode(car.entity(), mode).unwrap();
             let velocity = sim.velocity(car.entity()).unwrap();
 
