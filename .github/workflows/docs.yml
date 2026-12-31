@@ -92,10 +92,22 @@ jobs:
           # instead, and the sitemap is submitted via Search Console.)
           cp -r docs/static/. target/book/
 
+      - name: Copy the benchmark data from gh-pages
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch --depth=1 origin gh-pages
+          git archive --output=target/bench.tar FETCH_HEAD bench
+          tar -xf target/bench.tar -C target/book
+          test -s target/book/bench/data.js
+
       # Publish to gh-pages branch (not the workflow Pages artifact) so the
       # nightly-bench dashboard at /bench/ — pushed by
       # benchmark-action/github-action-benchmark — can coexist on the same
-      # branch. `keep_files: true` preserves /bench/ across docs deploys.
+      # branch. The deploy replaces all files of the branch, so a file that
+      # `main` does not build any more goes away. The step before it copies
+      # /bench/ into the output. It must fail when it cannot, or the deploy
+      # removes the data. The `pages` concurrency group keeps the nightly
+      # bench from a push between the two steps.
       #
       # NOTE: requires repo Settings → Pages → "Build and deployment: Deploy
       # from a branch / gh-pages / (root)". Without that, Pages will not
@@ -106,4 +118,3 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: target/book
-          keep_files: true
