@@ -1,5 +1,18 @@
 # Changelog
 
+## [21.1.3](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.2...elevator-core-v21.1.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **elevator-core:** count each event one time when the host drains first ([#1078](https://github.com/andymai/elevator-core/issues/1078)) ([95f1269](https://github.com/andymai/elevator-core/commit/95f12690a3efc87bf07d4e3f8aef446df3673208))
+* **elevator-core:** let a moving car complete its leg after clear_destinations ([#1077](https://github.com/andymai/elevator-core/issues/1077)) ([c9ab5fc](https://github.com/andymai/elevator-core/commit/c9ab5fcb8714acce39d41b6644afb8af260f9f96)), closes [#1074](https://github.com/andymai/elevator-core/issues/1074)
+
+
+### Performance Improvements
+
+* **elevator-core:** find the stops of a line faster in dispatch ([#1073](https://github.com/andymai/elevator-core/issues/1073)) ([3ffcd27](https://github.com/andymai/elevator-core/commit/3ffcd27b610c037aa0f6d4063ca4cb55d1b40b52))
+
 ## [21.1.2](https://github.com/andymai/elevator-core/compare/elevator-core-v21.1.1...elevator-core-v21.1.2) (2026-12-31)
 
 
