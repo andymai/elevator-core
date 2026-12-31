@@ -146,7 +146,7 @@ sim.abort_movement(elev)?;
 Separate from `ServiceMode`, elevators can be taken out of service entirely using `sim.disable()`. A disabled elevator:
 
 - Is excluded from all simulation phases (dispatch, movement, doors, loading)
-- Ejects all current riders
+- Ejects all current riders at the nearest enabled stop of its line. Their routes start there, so another car can take them to their destination. A rider whose destination is that stop arrives
 - Emits an `EntityDisabled` event
 
 Re-enable with `sim.enable()`, which emits `EntityEnabled`. Most `Simulation` methods return `SimError::ElevatorDisabled` when called on a disabled elevator. An elevator that was disabled with open doors completes its door cycle before it moves.
