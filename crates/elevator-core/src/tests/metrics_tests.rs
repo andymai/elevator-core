@@ -1,3 +1,4 @@
+use crate::events::EventKind;
 use crate::sim::Simulation;
 use crate::stop::StopId;
 
@@ -59,4 +60,38 @@ fn metrics_throughput_window() {
         sim.metrics().throughput >= 1,
         "Should have at least 1 delivery in window"
     );
+}
+
+/// The metrics count the events of a host call in the next tick, also when
+/// the host reads or drains the events before that.
+#[test]
+fn a_drain_before_the_step_takes_no_event_away_from_the_metrics() {
+    type Read = fn(&mut Simulation);
+    let reads: [Read; 5] = [
+        |_| {},
+        |sim| drop(sim.drain_events()),
+        |sim| drop(sim.drain_events_where(|e| e.kind() == EventKind::RiderSpawned)),
+        |sim| drop(sim.pending_events().len()),
+        |sim| drop(sim.events_mut().drain()),
+    ];
+    for (i, read) in reads.into_iter().enumerate() {
+        let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+        let rider = sim.spawn_rider(StopId(1), StopId(0), 70.0).unwrap();
+        sim.tag_entity(rider.entity(), "vip").unwrap();
+        read(&mut sim);
+        sim.step();
+        assert_eq!(sim.metrics().total_spawned(), 1, "read {i}");
+
+        let stop = sim.stop_entity(StopId(1)).unwrap();
+        sim.remove_stop(stop).unwrap();
+        read(&mut sim);
+        read(&mut sim);
+        for _ in 0..3 {
+            sim.step();
+        }
+        assert_eq!(sim.metrics().total_spawned(), 1, "read {i}");
+        assert_eq!(sim.metrics().total_abandoned(), 1, "read {i}");
+        let vip = sim.metrics_for_tag("vip").unwrap();
+        assert_eq!((vip.total_spawned(), vip.total_abandoned()), (1, 1));
+    }
 }

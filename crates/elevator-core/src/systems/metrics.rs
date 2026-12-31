@@ -12,7 +12,7 @@ use super::PhaseContext;
 /// Update metrics from events emitted this tick.
 pub fn run(
     world: &mut World,
-    events: &EventBus,
+    events: &mut EventBus,
     metrics: &mut Metrics,
     ctx: &PhaseContext,
     groups: &[ElevatorGroup],
@@ -23,7 +23,7 @@ pub fn run(
     let mut tag_boards: Vec<(crate::entity::EntityId, u64)> = Vec::new();
     let mut tag_terminals: Vec<(crate::entity::EntityId, bool)> = Vec::new(); // (rider, is_delivery)
 
-    for event in events.counted() {
+    for event in &events.take_uncounted() {
         match event {
             Event::RiderSpawned { rider, .. } => {
                 metrics.record_spawn();
