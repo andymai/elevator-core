@@ -425,13 +425,30 @@ pub struct PoissonSource {
     rng_committed: bool,
 }
 
+/// Sort the limits, and replace those that are not a valid
+/// [`Weight`](crate::components::Weight).
+const fn valid_weight_range(range: (f64, f64)) -> (f64, f64) {
+    const fn is_valid(weight: f64) -> bool {
+        weight.is_finite() && weight >= 0.0
+    }
+    match (is_valid(range.0), is_valid(range.1)) {
+        (true, true) if range.0 > range.1 => (range.1, range.0),
+        (true, true) => range,
+        (true, false) => (range.0, range.0),
+        (false, true) => (range.1, range.1),
+        (false, false) => (75.0, 75.0),
+    }
+}
+
 impl PoissonSource {
     /// Create a new Poisson traffic source.
     ///
     /// `stops` should be sorted by position (lowest first) to match
     /// [`TrafficPattern`] expectations (first stop = lobby).
     ///
-    /// If `weight_range.0 > weight_range.1`, the values are swapped.
+    /// If `weight_range.0 > weight_range.1`, the values are swapped. A limit
+    /// that is not a valid weight (NaN, infinite or negative) gets the value
+    /// of the other limit. If both limits are not valid, each rider weighs 75.
     #[must_use]
     pub fn new(
         stops: Vec<StopId>,
@@ -439,18 +456,13 @@ impl PoissonSource {
         mean_interval_ticks: u32,
         weight_range: (f64, f64),
     ) -> Self {
-        let weight_range = if weight_range.0 > weight_range.1 {
-            (weight_range.1, weight_range.0)
-        } else {
-            weight_range
-        };
         let mut rng = rand::make_rng::<rand::rngs::StdRng>();
         let next = sample_next_arrival(0, mean_interval_ticks, &mut rng);
         Self {
             stops,
             schedule,
             mean_interval: mean_interval_ticks,
-            weight_range,
+            weight_range: valid_weight_range(weight_range),
             rng,
             next_arrival_tick: next,
             rng_committed: false,
@@ -577,14 +589,12 @@ impl PoissonSource {
 
     /// Replace the weight range.
     ///
-    /// If `range.0 > range.1`, the values are swapped.
+    /// If `range.0 > range.1`, the values are swapped. A limit that is not a
+    /// valid weight (NaN, infinite or negative) gets the value of the other
+    /// limit. If both limits are not valid, each rider weighs 75.
     #[must_use]
     pub const fn with_weight_range(mut self, range: (f64, f64)) -> Self {
-        if range.0 > range.1 {
-            self.weight_range = (range.1, range.0);
-        } else {
-            self.weight_range = range;
-        }
+        self.weight_range = valid_weight_range(range);
         self
     }
 }

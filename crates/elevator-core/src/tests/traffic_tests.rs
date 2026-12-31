@@ -673,3 +673,29 @@ fn with_mean_interval_resamples_next_arrival() {
          (draw should be well over 100), got {first}"
     );
 }
+
+#[test]
+fn a_weight_limit_that_is_not_valid_gets_the_value_of_the_other_limit() {
+    let config = crate::tests::helpers::default_config();
+    let cases = [
+        ((f64::NAN, 90.0), 90.0),
+        ((60.0, f64::NAN), 60.0),
+        ((60.0, f64::INFINITY), 60.0),
+        ((f64::MIN, 90.0), 90.0),
+        ((f64::NAN, f64::NAN), 75.0),
+    ];
+    for (range, expected) in cases {
+        let new = PoissonSource::new(
+            vec![StopId(0), StopId(1)],
+            TrafficSchedule::constant(TrafficPattern::Uniform),
+            10,
+            range,
+        );
+        let with_range = PoissonSource::from_config(&config).with_weight_range(range);
+        for mut source in [new, with_range] {
+            let requests = source.generate(1_000);
+            assert!(!requests.is_empty());
+            assert!(requests.iter().all(|r| r.weight == expected), "{range:?}");
+        }
+    }
+}

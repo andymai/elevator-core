@@ -32,3 +32,9 @@ fn ticks_per_second_accessor() {
     let t = TimeAdapter::new(30.0);
     assert!((t.ticks_per_second() - 30.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_time_that_is_too_long_gives_the_longest_duration() {
+    let t = TimeAdapter::new(1e-11);
+    assert_eq!(t.ticks_to_duration(u64::from(u32::MAX)), Duration::MAX);
+}
