@@ -1269,3 +1269,33 @@ fn a_restored_rider_keeps_the_assigned_car_after_remove_stop() {
     assert!(assigned(&sim).iter().all(Option::is_some));
     assert_eq!(assigned(&restored), assigned(&sim));
 }
+
+/// An edited snapshot can name a car that it does not contain. The rider
+/// then has no assigned car, and an event reports the ID.
+#[test]
+fn a_missing_assigned_car_is_reported() {
+    use crate::dispatch::AssignedCar;
+    use crate::dispatch::destination::ASSIGNED_CAR_KEY;
+
+    let mut sim = crate::sim::Simulation::new(&helpers::default_config(), helpers::scan()).unwrap();
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(2), 70.0)
+        .unwrap()
+        .entity();
+    let missing = sim.world_mut().spawn();
+    sim.world_mut().despawn(missing);
+    sim.world_mut()
+        .insert_ext(rider, AssignedCar(missing), ASSIGNED_CAR_KEY);
+
+    let mut restored = sim
+        .snapshot()
+        .restore(crate::snapshot::RestoreOptions::default())
+        .unwrap();
+
+    let (rider, _) = restored.world().iter_riders().next().unwrap();
+    assert!(restored.world().ext::<AssignedCar>(rider).is_none());
+    assert!(restored.drain_events().iter().any(|event| matches!(
+        event,
+        crate::events::Event::SnapshotDanglingReference { stale_id, .. } if *stale_id == missing
+    )));
+}

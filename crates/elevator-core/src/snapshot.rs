@@ -12,6 +12,7 @@ use crate::components::{
     AccessControl, CarCall, DestinationQueue, Elevator, HallCall, Line, LineKind, Patience,
     Position, Preferences, Rider, Route, Stop, Velocity,
 };
+use crate::dispatch::destination::{ASSIGNED_CAR_KEY, AssignedCar};
 use crate::entity::EntityId;
 use crate::ids::GroupId;
 use crate::metrics::Metrics;
@@ -458,6 +459,7 @@ impl WorldSnapshot {
         Self::emit_dangling_warnings(
             &self.entities,
             &self.hall_calls,
+            &self.extensions,
             &id_remap,
             self.tick,
             &mut sim,
@@ -919,8 +921,6 @@ impl WorldSnapshot {
         extensions: &BTreeMap<String, BTreeMap<EntityId, String>>,
         id_remap: &HashMap<EntityId, EntityId>,
     ) -> BTreeMap<String, BTreeMap<EntityId, String>> {
-        use crate::dispatch::destination::{ASSIGNED_CAR_KEY, AssignedCar};
-
         let remap_car = |data: &str| {
             let AssignedCar(car) = ron::from_str(data).ok()?;
             ron::to_string(&AssignedCar(*id_remap.get(&car)?)).ok()
@@ -948,6 +948,7 @@ impl WorldSnapshot {
     fn emit_dangling_warnings(
         entities: &[EntitySnapshot],
         hall_calls: &[HallCall],
+        extensions: &BTreeMap<String, BTreeMap<EntityId, String>>,
         id_remap: &HashMap<EntityId, EntityId>,
         tick: u64,
         sim: &mut crate::sim::Simulation,
@@ -975,6 +976,12 @@ impl WorldSnapshot {
             }
             for &rider in &hc.pending_riders {
                 check(rider);
+            }
+        }
+        let assigned = extensions.get(ASSIGNED_CAR_KEY.name());
+        for data in assigned.into_iter().flat_map(BTreeMap::values) {
+            if let Ok(AssignedCar(car)) = ron::from_str(data) {
+                check(car);
             }
         }
     }
