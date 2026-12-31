@@ -155,7 +155,7 @@ impl super::Simulation {
             };
             total += crate::eta::travel_time(dist, v0, max_speed, accel, decel);
             if s == stop {
-                return Ok(Duration::from_secs_f64(total.max(0.0)));
+                return Ok(Duration::try_from_secs_f64(total.max(0.0)).unwrap_or(Duration::MAX));
             }
             total += door_cycle_secs;
             pos = s_pos;

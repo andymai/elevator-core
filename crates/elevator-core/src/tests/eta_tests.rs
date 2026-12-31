@@ -350,3 +350,18 @@ fn eta_for_call_reports_a_missing_call_and_a_missing_car() {
 fn car_phase(sim: &crate::sim::Simulation) -> ElevatorPhase {
     sim.world().iter_elevators().next().unwrap().2.phase()
 }
+
+/// The check of the configuration accepts each finite tick rate above 0.
+#[test]
+fn eta_with_a_very_small_tick_rate_does_not_panic() {
+    let mut config = helpers::default_config();
+    config.simulation.ticks_per_second = 1e-11;
+    config.elevators[0].door_open_ticks = u32::MAX;
+    let mut sim = crate::sim::Simulation::new(&config, helpers::scan()).unwrap();
+    let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    sim.push_destination(car, StopId(1)).unwrap();
+    sim.push_destination(car, top).unwrap();
+
+    assert_eq!(sim.eta(car, top), Ok(std::time::Duration::MAX));
+}

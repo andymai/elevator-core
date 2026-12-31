@@ -59,10 +59,11 @@ impl TimeAdapter {
         (duration.as_secs_f64() * self.ticks_per_second).round() as u64
     }
 
-    /// Convert ticks to a `Duration`.
+    /// Convert ticks to a `Duration`. A time that is too long for a
+    /// `Duration` gives [`Duration::MAX`].
     #[must_use]
     pub fn ticks_to_duration(&self, ticks: u64) -> Duration {
-        Duration::from_secs_f64(ticks as f64 / self.ticks_per_second)
+        Duration::try_from_secs_f64(ticks as f64 / self.ticks_per_second).unwrap_or(Duration::MAX)
     }
 
     /// The configured tick rate.
