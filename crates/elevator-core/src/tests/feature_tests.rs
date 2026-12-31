@@ -4,7 +4,7 @@ use crate::components::{
 };
 use crate::door::DoorState;
 use crate::entity::{ElevatorId, EntityId};
-use crate::events::Event;
+use crate::events::{Event, EventKind};
 use crate::ids::GroupId;
 use crate::stop::StopId;
 use crate::world::World;
@@ -567,31 +567,37 @@ fn a_rider_ejected_after_a_reroute_completes_the_trip() {
 }
 
 /// The car is nearest to the destination of its rider when the host
-/// disables it. The rider leaves the car at the destination, and the trip
-/// ends when a car opens its doors there.
+/// disables it, so the trip ends there. The metrics count one delivery.
 #[test]
 fn a_rider_ejected_at_the_destination_arrives() {
     let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
     let car = sim.world().elevator_ids()[0];
     let top = sim.stop_entity(StopId(2)).unwrap();
-    let rider = sim
-        .spawn_rider(StopId(0), StopId(2), 70.0)
-        .unwrap()
-        .entity();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.tag_entity(rider.entity(), "guest").unwrap();
     ride_until(&mut sim, car, |position| position > 7.0);
+    let board_tick = sim.world().rider(rider.entity()).unwrap().board_tick();
+    let ride_ticks = sim.current_tick() - board_tick.unwrap();
+    sim.drain_events();
 
     sim.disable(car).unwrap();
-    assert_eq!(sim.world().rider(rider).unwrap().current_stop(), Some(top));
+    sim.step();
 
-    sim.enable(car).unwrap();
-    for _ in 0..2_000 {
-        sim.step();
-    }
+    let r = sim.world().rider(rider.entity()).unwrap();
     assert_eq!(
-        sim.world().rider(rider).unwrap().phase(),
-        RiderPhase::Arrived
+        (r.phase(), r.current_stop()),
+        (RiderPhase::Arrived, Some(top))
     );
+    let kinds: Vec<_> = sim
+        .drain_events_for_entity(rider.entity())
+        .iter()
+        .map(Event::kind)
+        .collect();
+    assert_eq!(kinds, [EventKind::RiderEjected, EventKind::RiderExited]);
     assert_eq!(sim.metrics().total_delivered(), 1);
+    assert_eq!(sim.metrics().avg_ride_time(), ride_ticks as f64);
+    assert_eq!(sim.metrics_for_tag("guest").unwrap().total_delivered(), 1);
+    sim.settle_rider(rider).unwrap();
 }
 
 #[test]

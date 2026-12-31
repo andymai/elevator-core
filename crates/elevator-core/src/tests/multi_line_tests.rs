@@ -507,6 +507,7 @@ fn eject_transfer_rider(config: &SimConfig, eject_at: f64) -> (Simulation, Entit
         .build_rider(ground, top)
         .unwrap()
         .route(route)
+        .patience(5_000)
         .spawn()
         .unwrap()
         .entity();
@@ -530,6 +531,7 @@ fn eject_transfer_rider(config: &SimConfig, eject_at: f64) -> (Simulation, Entit
 #[test]
 fn a_rider_ejected_at_a_transfer_stop_takes_the_next_group() {
     let (mut sim, rider) = eject_transfer_rider(&two_group_config(), 8.0);
+    assert_eq!(sim.world().patience(rider).unwrap().waited_ticks(), 0);
     for _ in 0..3_000 {
         sim.step();
     }
@@ -550,11 +552,9 @@ fn a_rider_ejected_at_the_final_stop_does_not_go_to_the_transfer_stop() {
 
     let (sim, rider) = eject_transfer_rider(&config, 9.0);
 
-    let top = sim.stop_entity(StopId(2)).unwrap();
-    assert_eq!(sim.world().rider(rider).unwrap().current_stop(), Some(top));
-    let route = sim.world().route(rider).unwrap();
-    assert!(route.is_last_leg());
-    assert_eq!(route.current_destination(), Some(top));
+    let rider = sim.world().rider(rider).unwrap();
+    assert_eq!(rider.phase(), RiderPhase::Arrived);
+    assert_eq!(rider.current_stop(), sim.stop_entity(StopId(2)));
 }
 
 /// Regression: a multi-leg journey is one delivery, not one per leg (#246).

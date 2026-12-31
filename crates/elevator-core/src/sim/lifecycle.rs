@@ -243,30 +243,25 @@ impl Simulation {
         let Some(mut route) = self.world.route(id).cloned() else {
             return;
         };
-        let destination = route.final_destination();
-        let is_at_destination = destination == Some(stop);
-        if !is_at_destination
-            && route.current_destination() == Some(stop)
+        if route.current_destination() == Some(stop)
             && let Some(next) = route.legs.get(route.current_leg + 1)
             && next.via != TransportMode::Walk
         {
             route.advance();
+            if let Some(rider) = self.world.rider_mut(id) {
+                rider.spawn_tick = self.tick;
+            }
+            if let Some(patience) = self.world.patience_mut(id) {
+                patience.waited_ticks = 0;
+            }
         }
+        let destination = route.final_destination();
+        let group = self.group_from_route(Some(&route));
         let current = route.current_leg;
-        if is_at_destination {
-            route.legs.truncate(current + 1);
-        }
         let Some(leg) = route.legs.get_mut(current) else {
             return;
         };
         leg.from = stop;
-        if is_at_destination {
-            leg.to = stop;
-        }
-        let group = self.group_from_route(Some(&route));
-        let Some(leg) = route.current() else {
-            return;
-        };
         let is_served = self.groups.iter().any(|g| {
             g.lines()
                 .iter()
@@ -279,6 +274,54 @@ impl Simulation {
             route = new_route;
         }
         self.replace_waiting_route(id, stop, route);
+    }
+
+    /// End the trip of a rider who leaves `car` at `stop`, their destination,
+    /// when the car goes out of service.
+    ///
+    /// The metrics count the delivery here. Their phase runs later, when the
+    /// rider does not have the tick of boarding any more.
+    fn arrive_from_disabled_car(
+        &mut self,
+        id: EntityId,
+        car: EntityId,
+        stop: EntityId,
+    ) -> Result<(), SimError> {
+        let (tag, board_tick) = self
+            .world
+            .rider(id)
+            .map_or((0, None), |r| (r.tag, r.board_tick));
+        self.transition_rider(
+            id,
+            crate::components::rider_state::InternalRiderPhase::Arrived { stop },
+        )?;
+        if let Some(route) = self.world.route_mut(id) {
+            route.current_leg = route.legs.len();
+        }
+        let ride_ticks = board_tick.map_or(0, |board| self.tick.saturating_sub(board));
+        self.metrics.record_delivery(ride_ticks, self.tick);
+        if let Some(tags) = self
+            .world
+            .resource_mut::<crate::tagged_metrics::MetricTags>()
+        {
+            tags.record_delivery(id);
+            tags.remove_entity(id);
+        }
+        self.events.emit(Event::RiderEjected {
+            rider: id,
+            elevator: car,
+            stop,
+            tag,
+            tick: self.tick,
+        });
+        self.events.emit_uncounted(Event::RiderExited {
+            rider: id,
+            elevator: car,
+            stop,
+            tag,
+            tick: self.tick,
+        });
+        Ok(())
     }
 
     /// The stop where the riders of `car` leave it when it goes out of
@@ -664,7 +707,7 @@ impl Simulation {
     /// If the entity is an elevator in motion, it is reset to `Idle` with
     /// zero velocity to prevent stale target references on re-enable. Its
     /// riders wait at the nearest enabled stop of its line, and their routes
-    /// start there.
+    /// start there. A rider whose destination is that stop arrives.
     ///
     /// If the entity is a stop, any `Resident` riders parked there are
     /// transitioned to `Abandoned` and appropriate events are emitted. A car
@@ -715,6 +758,11 @@ impl Simulation {
                 // ghost (Waiting with no current_stop). The elevator's
                 // `riders.clear()` below detaches them from the cab.
                 let Some(stop) = nearest_stop else { continue };
+                let destination = self.world.route(*rid).and_then(Route::final_destination);
+                if destination == Some(stop) {
+                    self.arrive_from_disabled_car(*rid, id, stop)?;
+                    continue;
+                }
                 // Gateway routes the Riding/Boarding/Exiting -> Waiting rescue
                 // and updates `RiderIndex` atomically. board_tick is cleared
                 // because the new state is non-aboard.
