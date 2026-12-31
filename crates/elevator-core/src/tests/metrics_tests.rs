@@ -71,7 +71,9 @@ fn a_drain_before_the_step_takes_no_event_away_from_the_metrics() {
         |_| {},
         |sim| drop(sim.drain_events()),
         |sim| drop(sim.drain_events_where(|e| e.kind() == EventKind::RiderSpawned)),
-        |sim| drop(sim.pending_events().len()),
+        |sim| {
+            let _ = sim.pending_events().len();
+        },
         |sim| drop(sim.events_mut().drain()),
     ];
     for (i, read) in reads.into_iter().enumerate() {
