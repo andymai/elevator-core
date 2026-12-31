@@ -736,24 +736,35 @@ fn a_rider_who_waits_at_a_removed_stop_is_abandoned_one_time() {
 /// complete, so only the legs after it can change.
 #[test]
 fn a_rider_who_exits_at_a_transfer_goes_on_with_the_next_leg() {
-    // The stop that goes away, and where the trip from 0 to 1 to 3 ends.
-    for (gone, remove, end, phase) in [
-        (1, false, 3, RiderPhase::Arrived),
-        (1, true, 1, RiderPhase::Abandoned),
-        (3, false, 2, RiderPhase::Arrived),
-        (3, true, 2, RiderPhase::Arrived),
-        (0, true, 3, RiderPhase::Arrived),
+    let (ride, walk) = (TransportMode::Group(GroupId(0)), TransportMode::Walk);
+    let two_rides = vec![(0, 1, ride), (1, 3, ride)];
+    let last_walk = vec![(0, 1, ride), (1, 3, walk)];
+    let walk_between = vec![(0, 1, ride), (1, 2, walk), (2, 3, ride)];
+    // The trip, the stop that goes away, and where the trip ends.
+    for (trip, gone, remove, end, phase) in [
+        (&two_rides, 1, false, 3, RiderPhase::Arrived),
+        (&two_rides, 1, true, 1, RiderPhase::Abandoned),
+        (&two_rides, 3, false, 2, RiderPhase::Arrived),
+        (&two_rides, 3, true, 2, RiderPhase::Arrived),
+        (&two_rides, 0, true, 3, RiderPhase::Arrived),
+        (&last_walk, 1, true, 3, RiderPhase::Arrived),
+        (&last_walk, 3, false, 2, RiderPhase::Arrived),
+        (&last_walk, 3, true, 2, RiderPhase::Arrived),
+        (&walk_between, 1, true, 3, RiderPhase::Arrived),
+        (&walk_between, 2, false, 3, RiderPhase::Arrived),
+        (&walk_between, 2, true, 1, RiderPhase::Abandoned),
+        (&walk_between, 3, true, 1, RiderPhase::Arrived),
     ] {
         let config = multi_floor_config(4, 1);
         let mut sim = Simulation::new(&config, ScanDispatch::new()).unwrap();
         let stops = [0, 1, 2, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
-        let leg = |from: usize, to: usize| RouteLeg {
+        let legs = trip.iter().map(|&(from, to, via)| RouteLeg {
             from: stops[from],
             to: stops[to],
-            via: TransportMode::Group(GroupId(0)),
-        };
+            via,
+        });
         let route = Route {
-            legs: vec![leg(0, 1), leg(1, 3)],
+            legs: legs.collect(),
             current_leg: 0,
         };
         let rider = sim.build_rider(stops[0], stops[3]).unwrap();
@@ -767,7 +778,7 @@ fn a_rider_who_exits_at_a_transfer_goes_on_with_the_next_leg() {
             sim.disable(stops[gone]).unwrap();
         }
 
-        let name = format!("stop {gone}, remove {remove}");
+        let name = format!("{trip:?}, stop {gone}, remove {remove}");
         assert!(
             step_until_phase(&mut sim, rider, |p| p == phase, 5_000),
             "{name}"

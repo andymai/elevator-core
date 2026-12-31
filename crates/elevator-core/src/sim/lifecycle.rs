@@ -1060,14 +1060,19 @@ impl Simulation {
         let Some(mut route) = self.world.route(rid).cloned() else {
             return;
         };
-        let Some(next) = (route.current_leg + 1..route.legs.len())
-            .find(|&i| route.legs[i].via != TransportMode::Walk)
-        else {
+        let Some(stop) = self.world.rider(rid).and_then(|r| r.current_stop) else {
             return;
         };
-        let (leg, later) = (&route.legs[next], &route.legs[next + 1..]);
-        let from = leg.from;
-        let no_car_comes = from == disabled_stop
+        let after = route.current_leg + 1;
+        let next_ride =
+            (after..route.legs.len()).find(|&i| route.legs[i].via != TransportMode::Walk);
+        let next = next_ride.unwrap_or(after);
+        let Some((leg, later)) = route.legs.get(next..).and_then(<[_]>::split_first) else {
+            return;
+        };
+        let from = next_ride.map_or(stop, |_| leg.from);
+        let no_car_comes = next_ride.is_some()
+            && from == disabled_stop
             && reroute_reason == crate::events::RouteInvalidReason::StopRemoved;
         let references_stop = leg.to == disabled_stop
             || later
@@ -1079,19 +1084,20 @@ impl Simulation {
 
         let group = self
             .first_group(route.legs[next..].iter())
-            .unwrap_or(GroupId(0));
+            .unwrap_or_else(|| self.group_from_route(Some(&route)));
         let alternative = if no_car_comes {
             None
         } else {
             self.nearest_alternative(disabled_stop, Some(from), group, None)
         };
-        let rider = self.world.rider(rid);
         let Some(alt_stop) = alternative else {
-            let stop = rider.and_then(|r| r.current_stop);
-            self.abandon_waiting_rider(rid, disabled_stop, stop, reroute_reason);
+            self.abandon_waiting_rider(rid, disabled_stop, Some(stop), reroute_reason);
             return;
         };
-        let tag = rider.map_or(0, crate::components::Rider::tag);
+        let tag = self
+            .world
+            .rider(rid)
+            .map_or(0, crate::components::Rider::tag);
         route.legs.truncate(next);
         route.legs.extend(Route::direct(from, alt_stop, group).legs);
         self.world.set_route(rid, route);
