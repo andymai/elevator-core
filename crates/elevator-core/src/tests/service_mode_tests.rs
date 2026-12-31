@@ -502,35 +502,55 @@ fn leaving_manual_clears_door_command_queue() {
     );
 }
 
-/// The rider in the car is the only demand at the stop. The other car does
-/// not go there when the first car changes to Inspection mode.
+/// Sends the nearest car to each stop with demand.
+struct NearestToDemand;
+
+impl crate::dispatch::DispatchStrategy for NearestToDemand {
+    fn rank(&self, ctx: &crate::dispatch::RankContext<'_>) -> Option<f64> {
+        let car = ctx.world.position(ctx.car)?.value();
+        Some((car - ctx.world.stop_position(ctx.stop)?).abs())
+    }
+}
+
+/// The other car does not go to a stop that only the rider in a car wants,
+/// also when that car changes to Inspection mode. It goes there when the host
+/// presses the hall button.
 #[test]
 fn a_rider_in_an_inspection_car_does_not_call_the_other_car() {
-    let mut sim = crate::sim::Simulation::new(&multi_floor_config(4, 2), scan()).unwrap();
-    let rider = sim.spawn_rider(StopId(0), StopId(3), 75.0).unwrap();
-    let mut car = None;
-    for _ in 0..1_000 {
-        if let RiderPhase::Riding(eid) = sim.world().rider(rider.entity()).unwrap().phase() {
-            car = Some(eid);
-            break;
+    for press in [false, true] {
+        let config = multi_floor_config(4, 2);
+        let mut sim = crate::sim::Simulation::new(&config, NearestToDemand).unwrap();
+        let [car, other] = sim.world().elevator_ids()[..] else {
+            panic!("the config has two cars");
+        };
+        // This strategy sends the other car away while the rider boards.
+        sim.set_service_mode(other, ServiceMode::OutOfService)
+            .unwrap();
+        let rider = sim.spawn_rider(StopId(0), StopId(3), 75.0).unwrap();
+        for _ in 0..1_000 {
+            if sim.world().rider(rider.entity()).unwrap().phase() == RiderPhase::Riding(car) {
+                break;
+            }
+            sim.step();
         }
-        sim.step();
-    }
-    let car = car.unwrap();
-    for _ in 0..100 {
-        sim.step();
-    }
-    sim.set_service_mode(car, ServiceMode::Inspection).unwrap();
-    let other = sim
-        .world()
-        .elevator_ids()
-        .into_iter()
-        .find(|&eid| eid != car)
-        .unwrap();
-    let start = sim.world().position(other).unwrap().value();
+        for _ in 0..100 {
+            sim.step();
+        }
+        assert!(sim.world().elevator(car).unwrap().phase().is_moving());
+        sim.set_service_mode(car, ServiceMode::Inspection).unwrap();
+        sim.set_service_mode(other, ServiceMode::Normal).unwrap();
+        if press {
+            let top = sim.stop_entity(StopId(3)).unwrap();
+            sim.press_hall_button(top, crate::components::CallDirection::Down)
+                .unwrap();
+        }
+        let start = sim.world().position(other).unwrap().value();
 
-    for _ in 0..3_000 {
-        sim.step();
-        assert_eq!(sim.world().position(other).unwrap().value(), start);
+        let mut moved = false;
+        for _ in 0..3_000 {
+            sim.step();
+            moved |= sim.world().position(other).unwrap().value() != start;
+        }
+        assert_eq!(moved, press);
     }
 }

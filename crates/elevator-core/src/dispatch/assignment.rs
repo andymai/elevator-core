@@ -224,8 +224,8 @@ fn pending_stops_minus_covered(
                 capacity_here += rem;
             }
         }
-        // Without a waiting rider, the demand is a rider in the car.
-        if manifest.waiting_riders_at(stop_eid).is_empty() {
+        // Only the riders in the cars want this stop.
+        if manifest.waiting_riders_at(stop_eid).is_empty() && !manifest.has_open_call(stop_eid) {
             return has_car;
         }
         if lines_here.is_empty() {
