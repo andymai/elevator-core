@@ -16,7 +16,7 @@ stateDiagram-v2
     Exiting --> Walking: AdvanceTransient (multi-leg route)
     Walking --> Waiting: Teleported to next leg origin
 
-    Waiting --> Abandoned: Patience expired / abandon_on_full
+    Waiting --> Abandoned: Patience expired / abandon_on_full / remove_stop()
 
     Arrived --> Resident: settle_rider()
     Abandoned --> Resident: settle_rider()
@@ -37,7 +37,7 @@ stateDiagram-v2
 | `Exiting` | Leaving the elevator | AdvanceTransient: becomes `Arrived` (route complete), or `Walking` (multi-leg) |
 | `Walking` | Transferring between stops | Teleported immediately to the next leg's origin, then becomes `Waiting` |
 | `Arrived` | At final destination | Caller decides: `settle_rider()`, `despawn_rider()`, or leave in place |
-| `Abandoned` | Left the queue at a stop | Patience ran out or `abandon_on_full` triggered; caller can settle or despawn |
+| `Abandoned` | Left the queue at a stop | Patience ran out, `abandon_on_full` triggered, or the stop went away; caller can settle or despawn |
 | `Resident` | Parked at a stop, not seeking an elevator | Caller invoked `settle_rider()` on an Arrived or Abandoned rider |
 
 Each transition emits an event: `RiderSpawned`, `RiderBoarded`, `RiderExited`, `RiderAbandoned`, `RiderSettled`, `RiderRerouted`, `RiderDespawned`.
@@ -61,6 +61,15 @@ let rider = sim.build_rider(StopId(0), StopId(2))
 ```
 
 The `Patience` component tracks `max_wait_ticks` and `waited_ticks`. The counter increments only while the rider is in the `Waiting` phase -- ride time on multi-leg routes does not count against the budget. When `waited_ticks` exceeds `max_wait_ticks`, the rider transitions to `Abandoned` and a `RiderAbandoned` event fires.
+
+## When a stop goes away
+
+`sim.disable(stop)` and `sim.remove_stop(stop)` treat a rider who waits at that stop in different ways:
+
+- **Disabled:** the rider stays `Waiting` and keeps the destination. A car still comes for the rider.
+- **Removed:** the rider becomes `Abandoned`, because no car can come any more. `RouteInvalidated` and `RiderAbandoned` fire, and `total_abandoned` goes up by one.
+
+A rider who is already in a car completes the trip in both cases. A rider whose destination goes away gets the nearest enabled stop that they reach without a transfer. If there is none, a `Waiting` rider becomes `Abandoned`.
 
 ## Preferences
 

@@ -564,6 +564,10 @@ impl Simulation {
     /// The stop is disabled first (invalidating routes that reference it),
     /// then removed from all lines and despawned from the world.
     ///
+    /// A `Waiting` rider at the stop becomes `Abandoned` there, because no
+    /// car can come any more. [`disable`](Self::disable) keeps such a rider
+    /// `Waiting`. A rider who is already in a car completes the trip.
+    ///
     /// # Errors
     ///
     /// Returns [`SimError::EntityNotFound`] if the stop does not exist.
