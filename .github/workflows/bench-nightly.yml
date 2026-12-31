@@ -27,6 +27,14 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # The default build is sensitive to its inputs: a dependency bump or a
+      # version bump changes the machine code of the hot loops. Four commits
+      # with the same core code then differ by up to 36% in `scaling_extreme`,
+      # and by up to 16% with these two settings (#987). The detector cannot
+      # remove that, because the calibration bench has none of this code.
+      # `BUILD_KEY` below contains these values.
+      CARGO_PROFILE_BENCH_CODEGEN_UNITS: '1'
+      CARGO_PROFILE_BENCH_LTO: 'fat'
     steps:
       - uses: actions/checkout@v4
       # Pinned, NOT @stable. The comparison baseline is a rolling median of
@@ -43,17 +51,17 @@ jobs:
           shared-key: bench-criterion
           cache-targets: true
 
-      # Capture the exact compiler version into the env so the measurement
-      # history path can include it. Any toolchain change (the pin above, or
-      # even a patch release) then lands on a fresh path and the history
-      # rebuilds from scratch instead of reporting compiler drift as a code
-      # regression. Absolute timings are compiler-dependent, so a history
+      # Capture the exact compiler version and the build settings into the env
+      # so the measurement history path can include them. Any
+      # toolchain change (the pin above, or even a patch release) then lands on
+      # a fresh path and the history rebuilds from scratch instead of reporting
+      # compiler drift as a code regression. Absolute timings are compiler-dependent, so a history
       # must never span toolchains.
       # Whitelist-sanitize to chars safe in a single path segment, so a future
       # rustc format change (channel suffix, date-delimiter tweak) can't
       # corrupt the path.
-      - name: Record rustc version for the history path
-        run: echo "RUSTC_VER=$(rustc --version | sed 's/[^a-zA-Z0-9._-]/_/g')" >> "$GITHUB_ENV"
+      - name: Record the compiler and its settings for the history path
+        run: echo "BUILD_KEY=$(rustc --version | sed 's/[^a-zA-Z0-9._-]/_/g')-cgu${CARGO_PROFILE_BENCH_CODEGEN_UNITS}-lto_${CARGO_PROFILE_BENCH_LTO}" >> "$GITHUB_ENV"
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y libudev-dev libasound2-dev libwayland-dev libxkbcommon-dev libvulkan-dev
@@ -80,18 +88,18 @@ jobs:
       # so the detect step can gate issue-open on two-day persistence. When
       # the list is absent the detect step falls back to single-run behaviour.
       #
-      # Both live on gh-pages under bench/state/<rustc>/ rather than in the
+      # Both live on gh-pages under bench/state/<build>/ rather than in the
       # Actions cache. The repo's cache sits at its 10 GB cap and every
       # lockfile bump saves several GB of rust-cache entries, so LRU eviction
       # drops the day-old history and list together and the baseline restarts
-      # from empty. The path carries `RUSTC_VER` so a
+      # from empty. The path carries `BUILD_KEY` so a
       # toolchain bump starts a fresh history instead of charging the
       # compiler's codegen drift to the code as a phantom regression (issue
       # #884). Absolute timings are compiler-dependent, so history must not
       # span toolchains.
       - name: Restore detector state
         run: |
-          state="bench/state/${RUSTC_VER}"
+          state="bench/state/${BUILD_KEY}"
           git fetch --depth=1 origin gh-pages
           git show "FETCH_HEAD:${state}/history.json" > bench-history.json \
             || rm -f bench-history.json
@@ -248,7 +256,7 @@ jobs:
       - name: Save detector state
         if: ${{ !cancelled() && github.event_name == 'schedule' && steps.detect.outcome == 'success' }}
         run: |
-          state="bench/state/${RUSTC_VER}"
+          state="bench/state/${BUILD_KEY}"
           pages="$RUNNER_TEMP/gh-pages"
           git fetch --depth=1 origin gh-pages
           git worktree add --detach "$pages" FETCH_HEAD
