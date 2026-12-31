@@ -166,10 +166,15 @@ pub enum Event {
 
     /// A rider was ejected from an elevator (due to disable or despawn).
     ///
-    /// The rider is moved to `Waiting` phase at the nearest enabled stop of
-    /// the elevator's line, and their route starts there. When that stop is
-    /// the destination of the rider, the phase is `Arrived` instead, and
-    /// `RiderExited` follows.
+    /// When the elevator goes out of service, the rider is moved to
+    /// `Waiting` phase at the nearest enabled stop of the elevator's line,
+    /// and their route starts there. When that stop is the destination of
+    /// the rider, the phase is `Arrived` instead, and `RiderExited` follows.
+    ///
+    /// When a stop is disabled or removed and the rider has no other
+    /// destination, the rider is moved to `Waiting` phase at the nearest
+    /// enabled stop. The rider has no trip there, and `RiderExited` does not
+    /// follow.
     RiderEjected {
         /// The rider that was ejected.
         rider: EntityId,

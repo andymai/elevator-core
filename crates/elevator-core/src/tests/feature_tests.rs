@@ -594,6 +594,7 @@ fn a_rider_ejected_at_the_destination_arrives() {
         .map(Event::kind)
         .collect();
     assert_eq!(kinds, [EventKind::RiderEjected, EventKind::RiderExited]);
+    assert!(sim.world().route(rider.entity()).unwrap().is_last_leg());
     assert_eq!(sim.metrics().total_delivered(), 1);
     assert_eq!(sim.metrics().avg_ride_time(), ride_ticks as f64);
     assert_eq!(sim.metrics_for_tag("guest").unwrap().total_delivered(), 1);

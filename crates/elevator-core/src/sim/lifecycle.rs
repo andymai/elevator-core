@@ -296,7 +296,7 @@ impl Simulation {
             crate::components::rider_state::InternalRiderPhase::Arrived { stop },
         )?;
         if let Some(route) = self.world.route_mut(id) {
-            route.current_leg = route.legs.len();
+            route.current_leg = route.legs.len().saturating_sub(1);
         }
         let ride_ticks = board_tick.map_or(0, |board| self.tick.saturating_sub(board));
         self.metrics.record_delivery(ride_ticks, self.tick);
