@@ -291,6 +291,13 @@ impl Simulation {
             .world
             .rider(id)
             .map_or((0, None), |r| (r.tag, r.board_tick));
+        // A rider cannot go from `Boarding` to `Exiting` directly.
+        if self.world.rider(id).map(|r| r.phase) == Some(RiderPhase::Boarding(car)) {
+            self.transition_rider(
+                id,
+                crate::components::rider_state::InternalRiderPhase::Riding { elevator: car },
+            )?;
+        }
         // The legs to a transfer stop are not necessary any more.
         if let Some(route) = self.world.route_mut(id) {
             route.current_leg = route.legs.len().saturating_sub(1);

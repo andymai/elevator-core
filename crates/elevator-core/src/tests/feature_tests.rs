@@ -601,6 +601,35 @@ fn a_rider_ejected_at_the_destination_arrives() {
     sim.settle_rider(rider).unwrap();
 }
 
+/// The host disables the stop of a rider who boards, and then the car. The
+/// nearest enabled stop is the destination of the rider.
+#[test]
+fn a_rider_who_boards_and_is_ejected_at_the_destination_arrives() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(1), 70.0)
+        .unwrap()
+        .entity();
+    for _ in 0..1_000 {
+        if sim.world().rider(rider).unwrap().phase() == RiderPhase::Boarding(car) {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.world().rider(rider).unwrap().phase(),
+        RiderPhase::Boarding(car)
+    );
+
+    sim.disable(sim.stop_entity(StopId(0)).unwrap()).unwrap();
+    sim.disable(car).unwrap();
+    sim.step();
+
+    let phase = sim.world().rider(rider).unwrap().phase();
+    assert_eq!(phase, RiderPhase::Arrived);
+}
+
 #[test]
 fn disable_elevator_clears_its_rider_list() {
     let config = default_config();
