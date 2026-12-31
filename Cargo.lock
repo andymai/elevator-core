@@ -2940,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "elevator-core"
-version = "21.1.2"
+version = "21.1.3"
 dependencies = [
  "criterion",
  "ordered-float",
