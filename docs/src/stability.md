@@ -12,7 +12,7 @@ A stable API ships breaking changes **only in planned major versions**. Three ru
 - **Deprecation precedes removal.** A stable API on its way out is marked `#[deprecated]` for at least one major before deletion. Compiler warnings point you at the replacement.
 - **Semver is honoured strictly.** Bug fixes that change behaviour either land behind a new function or wait for the next major.
 
-The current stable surface includes `Simulation`, `SimulationBuilder`, `Event`, `SimError`, `Metrics`, the entity IDs (`StopId`, `RiderId`, `ElevatorId` — declared in `entity::` and `stop::`), `WorldSnapshot`, and the `DispatchStrategy` trait with all built-in strategies. See `STABILITY.md` for the full enumeration.
+The current stable surface includes the main methods of `Simulation` (for example `new`, `step`, `spawn_rider`, and `snapshot`), `SimulationBuilder`, `Event`, `SimError`, `Metrics`, the entity IDs (`StopId`, `RiderId`, `ElevatorId` — declared in `entity::` and `stop::`), `WorldSnapshot`, and the `DispatchStrategy` trait with all built-in strategies. The other methods of `Simulation` are not in this list. See `STABILITY.md` for the full enumeration.
 
 ### Experimental
 
