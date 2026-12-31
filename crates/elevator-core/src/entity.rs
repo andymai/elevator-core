@@ -8,6 +8,19 @@ slotmap::new_key_type! {
     pub struct EntityId;
 }
 
+impl EntityId {
+    /// The slot of the entity. IDs sort by it, and a new entity can take the
+    /// slot of a removed one.
+    pub(crate) fn slot(self) -> u32 {
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "slotmap keeps the slot in the low 32 bits"
+        )]
+        let slot = slotmap::Key::data(&self).as_ffi() as u32;
+        slot
+    }
+}
+
 /// Generates a typed newtype wrapper around [`EntityId`].
 ///
 /// Each wrapper is `#[repr(transparent)]` with a public inner field for

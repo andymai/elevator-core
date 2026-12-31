@@ -185,6 +185,12 @@ pub struct WorldSnapshot {
     /// [`BuiltinReposition::instantiate`](crate::dispatch::BuiltinReposition::instantiate).
     #[serde(default)]
     pub reposition_config: BTreeMap<GroupId, String>,
+    /// The slots of the removed entities, in the order in which the next
+    /// entities take them. Riders board in the order of their slots, so the
+    /// restored entities get their old slots back. Absent in legacy
+    /// snapshots, whose entities get new slots without a gap.
+    #[serde(default)]
+    pub free_slots: Vec<u32>,
 }
 
 /// Per-line snapshot info within a group.
@@ -400,7 +406,8 @@ impl WorldSnapshot {
         let mut world = World::new();
 
         // Phase 1: spawn all entities and build old→new EntityId mapping.
-        let (index_to_id, id_remap) = Self::spawn_entities(&mut world, &self.entities);
+        let (index_to_id, id_remap) =
+            Self::spawn_entities(&mut world, &self.entities, &self.free_slots);
 
         // Phase 2: attach components with remapped EntityIds.
         Self::attach_components(&mut world, &self.entities, &index_to_id, &id_remap);
@@ -615,17 +622,42 @@ impl WorldSnapshot {
     }
 
     /// Spawn entities in the world and build the old→new `EntityId` mapping.
+    ///
+    /// Each entity gets its old slot, and the free slots keep their order. A
+    /// legacy snapshot has no entry in `free_slots` for the gaps between the
+    /// slots, so its entities get the first slots in the order of the list.
     fn spawn_entities(
         world: &mut crate::world::World,
         entities: &[EntitySnapshot],
+        free_slots: &[u32],
     ) -> (Vec<EntityId>, HashMap<EntityId, EntityId>) {
-        let mut index_to_id: Vec<EntityId> = Vec::with_capacity(entities.len());
-        let mut id_remap: HashMap<EntityId, EntityId> = HashMap::new();
-        for snap in entities {
-            let new_id = world.spawn();
-            index_to_id.push(new_id);
-            id_remap.insert(snap.original_id, new_id);
-        }
+        let old_ids = entities.iter().map(|snap| snap.original_id);
+        let spawned: Vec<EntityId> = (0..entities.len() + free_slots.len())
+            .map(|_| world.spawn())
+            .collect();
+        let mut old_slots: Vec<u32> = old_ids
+            .clone()
+            .map(EntityId::slot)
+            .chain(free_slots.iter().copied())
+            .collect();
+        old_slots.sort_unstable();
+        let fills_each_gap = old_slots.into_iter().eq(spawned.iter().map(|id| id.slot()));
+
+        let index_to_id: Vec<EntityId> = if fills_each_gap {
+            let by_slot: HashMap<u32, EntityId> =
+                spawned.iter().map(|&id| (id.slot(), id)).collect();
+            // The next entity takes the slot of the last despawned one.
+            for slot in free_slots.iter().rev() {
+                world.despawn(by_slot[slot]);
+            }
+            old_ids.clone().map(|old| by_slot[&old.slot()]).collect()
+        } else {
+            for &id in spawned[entities.len()..].iter().rev() {
+                world.despawn(id);
+            }
+            spawned[..entities.len()].to_vec()
+        };
+        let id_remap = old_ids.zip(index_to_id.iter().copied()).collect();
         (index_to_id, id_remap)
     }
 
@@ -1056,7 +1088,7 @@ const SNAPSHOT_SCHEMA_VERSION: u32 = 1;
 /// Serialized via postcard. The magic and version fields are checked on
 /// restore to reject blobs from other tools or from a different
 /// `elevator-core` version.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize)]
 struct SnapshotEnvelope {
     /// Magic bytes; must equal [`SNAPSHOT_MAGIC`] or the blob is rejected.
     magic: [u8; 8],
@@ -1213,6 +1245,7 @@ impl crate::sim::Simulation {
             tick: self.current_tick(),
             dt: self.dt(),
             entities,
+            free_slots: world.free_slots(),
             groups,
             stop_lookup,
             elevator_lookup,
@@ -1363,8 +1396,28 @@ impl crate::sim::Simulation {
         bytes: &[u8],
         options: RestoreOptions<'_>,
     ) -> Result<Self, crate::error::SimError> {
-        let (envelope, tail): (SnapshotEnvelope, &[u8]) = postcard::take_from_bytes(bytes)
-            .map_err(|e| crate::error::SimError::SnapshotFormat(e.to_string()))?;
+        let format_error =
+            |e: postcard::Error| crate::error::SimError::SnapshotFormat(e.to_string());
+        // The layout of the payload can differ between crate versions, so
+        // the payload is decoded only after the version matches.
+        let (magic, rest): ([u8; 8], &[u8]) =
+            postcard::take_from_bytes(bytes).map_err(format_error)?;
+        if magic != SNAPSHOT_MAGIC {
+            return Err(crate::error::SimError::SnapshotFormat(
+                "magic bytes do not match".to_string(),
+            ));
+        }
+        let (version, rest): (String, &[u8]) =
+            postcard::take_from_bytes(rest).map_err(format_error)?;
+        let current = env!("CARGO_PKG_VERSION");
+        if version != current {
+            return Err(crate::error::SimError::SnapshotVersion {
+                saved: version,
+                current: current.to_owned(),
+            });
+        }
+        let (payload, tail): (WorldSnapshot, &[u8]) =
+            postcard::take_from_bytes(rest).map_err(format_error)?;
         if !tail.is_empty() {
             return Err(crate::error::SimError::SnapshotFormat(format!(
                 "trailing bytes: {} unread of {}",
@@ -1372,18 +1425,6 @@ impl crate::sim::Simulation {
                 bytes.len()
             )));
         }
-        if envelope.magic != SNAPSHOT_MAGIC {
-            return Err(crate::error::SimError::SnapshotFormat(
-                "magic bytes do not match".to_string(),
-            ));
-        }
-        let current = env!("CARGO_PKG_VERSION");
-        if envelope.version != current {
-            return Err(crate::error::SimError::SnapshotVersion {
-                saved: envelope.version,
-                current: current.to_owned(),
-            });
-        }
-        envelope.payload.restore(options)
+        payload.restore(options)
     }
 }

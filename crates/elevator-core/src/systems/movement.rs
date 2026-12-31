@@ -199,7 +199,7 @@ pub fn run(
                     .map_or(target_pos, |lp| {
                         crate::movement::headway_clamp_target(pos, lp, target_pos, min_headway, c)
                     });
-                tick_movement_cyclic(
+                let mut result = tick_movement_cyclic(
                     pos,
                     vel,
                     effective_target,
@@ -208,7 +208,12 @@ pub fn run(
                     deceleration,
                     ctx.dt,
                     c,
-                )
+                );
+                // A car that stops behind its leader is not at the stop.
+                result.arrived &=
+                    crate::components::cyclic::cyclic_distance(effective_target, target_pos, c)
+                        < 1e-9;
+                result
             }
             None => tick_movement(
                 pos,
@@ -429,7 +434,8 @@ pub fn run(
 /// One tick of manual-mode physics: ramp velocity toward
 /// `manual_target_velocity` using the car's `acceleration`/`deceleration`
 /// caps, then integrate position. Emits [`Event::PassingFloor`] for any
-/// stops crossed during the tick.
+/// stops crossed during the tick. A car whose doors are not closed stands
+/// still.
 fn tick_manual(
     world: &mut World,
     events: &mut EventBus,
@@ -440,6 +446,12 @@ fn tick_manual(
     let Some(car) = world.elevator(eid) else {
         return;
     };
+    if !matches!(car.door, DoorState::Closed) {
+        if let Some(velocity) = world.velocity_mut(eid) {
+            velocity.value = 0.0;
+        }
+        return;
+    }
     let target = car.manual_target_velocity.unwrap_or(0.0);
     let accel = car.acceleration.value();
     let decel = car.deceleration.value();

@@ -2,6 +2,7 @@
 
 use crate::components::{RiderPhase, ServiceMode};
 use crate::dispatch::scan::ScanDispatch;
+use crate::door::DoorState;
 use crate::entity::ElevatorId;
 use crate::events::Event;
 use crate::sim::Simulation;
@@ -252,4 +253,39 @@ fn manual_mode_emits_passing_floor_events() {
             .any(|e| matches!(e, Event::PassingFloor { .. })),
         "should emit PassingFloor while cruising"
     );
+}
+
+#[test]
+fn a_manual_car_starts_only_when_its_doors_are_closed() {
+    let (mut sim, elev) = make_manual();
+    sim.open_door(elev).unwrap();
+    sim.step();
+    let start = sim.world().position(elev.entity()).unwrap().value();
+    sim.set_target_velocity(elev, 1.0).unwrap();
+
+    let mut open_ticks = 0;
+    while sim.world().elevator(elev.entity()).unwrap().door() != &DoorState::Closed {
+        sim.step();
+        let position = sim.world().position(elev.entity()).unwrap().value();
+        assert_eq!(position, start);
+        assert_eq!(sim.velocity(elev.entity()), Some(0.0));
+        open_ticks += 1;
+        assert!(open_ticks < 1_000, "the doors do not close");
+    }
+
+    sim.step();
+    assert!(sim.velocity(elev.entity()).unwrap() > 0.0);
+}
+
+#[test]
+fn a_manual_car_does_not_open_its_doors_while_it_passes_a_stop() {
+    let (mut sim, elev) = make_manual();
+    sim.world_mut().velocity_mut(elev.entity()).unwrap().value = 1.0;
+    sim.open_door(elev).unwrap();
+
+    sim.run_doors();
+
+    let car = sim.world().elevator(elev.entity()).unwrap();
+    assert_eq!(car.door(), &DoorState::Closed);
+    assert_eq!(car.door_command_queue().len(), 1);
 }

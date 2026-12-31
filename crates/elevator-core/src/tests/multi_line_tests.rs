@@ -488,6 +488,78 @@ fn cross_group_rider_arrives_via_explicit_two_leg_route() {
     );
 }
 
+/// A rider from the lowest stop to the top changes groups at the transfer
+/// stop. The host disables the first car when it is near `eject_at`, and
+/// the car stays out of service.
+fn eject_transfer_rider(config: &SimConfig, eject_at: f64) -> (Simulation, EntityId) {
+    let mut sim = Simulation::new(config, ScanDispatch::new()).unwrap();
+    let [ground, transfer, top] = [0, 1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let leg = |from, to, group| RouteLeg {
+        from,
+        to,
+        via: TransportMode::Group(GroupId(group)),
+    };
+    let route = Route {
+        legs: vec![leg(ground, transfer, 0), leg(transfer, top, 1)],
+        current_leg: 0,
+    };
+    let rider = sim
+        .build_rider(ground, top)
+        .unwrap()
+        .route(route)
+        .patience(5_000)
+        .spawn()
+        .unwrap()
+        .entity();
+    let car = sim
+        .elevator_entity(crate::config::ElevatorConfigId(1))
+        .unwrap();
+    for _ in 0..2_000 {
+        if sim.world().position(car).unwrap().value() > eject_at {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.world().rider(rider).unwrap().phase(),
+        RiderPhase::Riding(car)
+    );
+    sim.disable(car).unwrap();
+    (sim, rider)
+}
+
+#[test]
+fn a_rider_ejected_at_a_transfer_stop_takes_the_next_group() {
+    let (mut sim, rider) = eject_transfer_rider(&two_group_config(), 8.0);
+    assert_eq!(sim.world().patience(rider).unwrap().waited_ticks(), 0);
+    for _ in 0..3_000 {
+        sim.step();
+    }
+    let rider = sim.world().rider(rider).unwrap();
+    assert_eq!(rider.phase(), RiderPhase::Arrived);
+    assert_eq!(rider.current_stop(), sim.stop_entity(StopId(2)));
+}
+
+/// The first car passes the final stop on its way to the transfer stop.
+#[test]
+fn a_rider_ejected_at_the_final_stop_does_not_go_to_the_transfer_stop() {
+    let mut config = two_group_config();
+    config.building.stops[1].position = 20.0;
+    config.building.stops[2].position = 10.0;
+    config.building.lines.as_mut().unwrap()[0]
+        .serves
+        .push(StopId(2));
+
+    let (mut sim, rider) = eject_transfer_rider(&config, 9.0);
+    assert!(sim.world().route(rider).unwrap().is_last_leg());
+    sim.step();
+
+    assert!(sim.world().route(rider).unwrap().is_complete());
+    let rider = sim.world().rider(rider).unwrap();
+    assert_eq!(rider.phase(), RiderPhase::Arrived);
+    assert_eq!(rider.current_stop(), sim.stop_entity(StopId(2)));
+}
+
 /// Regression: a multi-leg journey is one delivery, not one per leg (#246).
 ///
 /// Before the fix, `RiderExited` fired at every transfer and the metrics
@@ -1233,6 +1305,45 @@ fn loop_car_kickstarts_from_idle_on_first_tick() {
         car.going_forward(),
         "kickstart must keep going_forward = true so direction() reports Forward",
     );
+}
+
+#[cfg(feature = "loop_lines")]
+#[test]
+fn a_loop_car_behind_a_stopped_car_arrives_only_at_the_stop() {
+    use crate::dispatch::LoopSweepDispatch;
+    let mut config = loop_only_config();
+    let cars = &mut config.building.lines.as_mut().unwrap()[0].elevators;
+    cars.truncate(1);
+    let mut leader = cars[0].clone();
+    leader.id = crate::config::ElevatorConfigId(99);
+    leader.starting_stop = StopId(1);
+    leader.door_open_ticks = 900;
+    cars.push(leader);
+    let mut sim = Simulation::new(&config, LoopSweepDispatch::new()).unwrap();
+    let trailer = sim.world().elevator_ids()[0];
+
+    let mut trailer_arrivals = 0;
+    let mut waited_behind_leader = false;
+    for _ in 0..20_000 {
+        sim.step();
+        let position = sim.world().position(trailer).unwrap().value;
+        let car = sim.world().elevator(trailer).unwrap();
+        waited_behind_leader |= matches!(car.phase, ElevatorPhase::MovingToStop(_))
+            && sim.world().velocity(trailer).unwrap().value == 0.0
+            && sim.world().find_stop_at_position(position).is_none();
+        for event in sim.drain_events() {
+            if let SimEvent::ElevatorArrived {
+                elevator, at_stop, ..
+            } = event
+                && elevator == trailer
+            {
+                trailer_arrivals += 1;
+                assert_eq!(sim.world().stop_position(at_stop), Some(position));
+            }
+        }
+    }
+    assert!(waited_behind_leader);
+    assert!(trailer_arrivals > 4, "{trailer_arrivals} arrivals");
 }
 
 #[cfg(feature = "loop_lines")]

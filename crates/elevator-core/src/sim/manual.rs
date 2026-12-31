@@ -150,6 +150,8 @@ impl super::Simulation {
     /// using `acceleration` (speeding up, or starting from rest) or
     /// `deceleration` (slowing down, or reversing direction). Positive
     /// values command upward travel, negative values command downward travel.
+    /// A car whose doors are not closed stays at its stop, and starts when
+    /// the doors are closed.
     ///
     /// On a [`LineKind::Loop`](crate::components::LineKind::Loop) car
     /// negative targets are rejected: closed loops are one-way by

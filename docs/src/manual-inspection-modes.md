@@ -52,6 +52,8 @@ sim.set_target_velocity(elev, 0.0)?;
 
 The elevator respects its physics parameters -- it won't instantly jump to the target velocity but will accelerate and decelerate smoothly. The car can stop at any position; it is not required to align with a configured stop.
 
+The elevator does not move while its doors are not closed. It keeps the target velocity and starts when the doors are closed. A command to open the doors has an effect only when the elevator stands at a stop. While the elevator moves, the command stays in the queue.
+
 ### Emergency stop
 
 Trigger an immediate deceleration to zero:
@@ -146,7 +148,7 @@ sim.abort_movement(elev)?;
 Separate from `ServiceMode`, elevators can be taken out of service entirely using `sim.disable()`. A disabled elevator:
 
 - Is excluded from all simulation phases (dispatch, movement, doors, loading)
-- Ejects all current riders
+- Ejects all current riders at the nearest enabled stop of its line. Their routes start there, so another car can take them to their destination. A rider whose destination is that stop arrives
 - Emits an `EntityDisabled` event
 
 Re-enable with `sim.enable()`, which emits `EntityEnabled`. Most `Simulation` methods return `SimError::ElevatorDisabled` when called on a disabled elevator. An elevator that was disabled with open doors completes its door cycle before it moves.

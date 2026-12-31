@@ -100,10 +100,14 @@ impl DispatchManifest {
     pub fn has_demand(&self, stop: EntityId) -> bool {
         self.waiting_count_at(stop) > 0
             || self.riding_count_to(stop) > 0
-            || self
-                .hall_calls_at_stop
-                .get(&stop)
-                .is_some_and(|calls| calls.iter().any(|c| c.pending_riders.is_empty()))
+            || self.has_open_call(stop)
+    }
+
+    /// Whether a hall call without a rider is active at a stop.
+    pub(crate) fn has_open_call(&self, stop: EntityId) -> bool {
+        self.hall_calls_at_stop
+            .get(&stop)
+            .is_some_and(|calls| calls.iter().any(|c| c.pending_riders.is_empty()))
     }
 
     /// Number of residents at a stop (read-only hint, not active demand).

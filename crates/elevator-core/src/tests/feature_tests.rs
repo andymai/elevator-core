@@ -4,13 +4,13 @@ use crate::components::{
 };
 use crate::door::DoorState;
 use crate::entity::{ElevatorId, EntityId};
-use crate::events::Event;
+use crate::events::{Event, EventKind};
 use crate::ids::GroupId;
 use crate::stop::StopId;
 use crate::world::World;
 use std::collections::HashSet;
 
-use super::helpers::{default_config, scan};
+use super::helpers::{default_config, multi_floor_config, scan};
 
 // ── 1. Patience abandonment ──────────────────────────────────────────────────
 
@@ -481,6 +481,153 @@ fn disable_elevator_ejects_riding_passenger_to_waiting() {
         ),
         "RiderEjected event should be emitted when elevator is disabled"
     );
+}
+
+/// Step until the car has a rider and `done` is true for its position.
+fn ride_until(sim: &mut crate::sim::Simulation, car: EntityId, done: impl Fn(f64) -> bool) {
+    for _ in 0..5_000 {
+        let riding = !sim.world().elevator(car).unwrap().riders().is_empty();
+        if riding && done(sim.world().position(car).unwrap().value()) {
+            return;
+        }
+        sim.step();
+    }
+    panic!("the car did not get to the position with a rider");
+}
+
+/// A rider that leaves a disabled car waits at a different stop than the
+/// one where the trip started. The route starts there, and the next car
+/// takes the rider to the destination.
+#[test]
+fn an_ejected_rider_completes_the_trip() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let [middle, top] = [1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(2), 70.0)
+        .unwrap()
+        .entity();
+    ride_until(&mut sim, car, |position| position > 3.0);
+
+    sim.disable(car).unwrap();
+
+    assert_eq!(
+        sim.world().rider(rider).unwrap().current_stop(),
+        Some(middle)
+    );
+    let leg = sim.world().route(rider).unwrap().current().unwrap();
+    assert_eq!((leg.from, leg.to), (middle, top));
+    let calls = sim.world().stop_calls(middle).unwrap();
+    assert!(calls.iter().any(|c| c.pending_riders.contains(&rider)));
+
+    sim.enable(car).unwrap();
+    for _ in 0..2_000 {
+        sim.step();
+    }
+    let rider = sim.world().rider(rider).unwrap();
+    assert_eq!(
+        (rider.phase(), rider.current_stop()),
+        (RiderPhase::Arrived, Some(top))
+    );
+}
+
+/// The destination and then the car go out of service. The rider does not
+/// leave the car at the disabled stop, and gets to the new destination.
+#[test]
+fn a_rider_ejected_after_a_reroute_completes_the_trip() {
+    for remove in [false, true] {
+        let mut sim = crate::sim::Simulation::new(&multi_floor_config(4, 1), scan()).unwrap();
+        let car = sim.world().elevator_ids()[0];
+        let [second, third, top] = [1, 2, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+        let rider = sim
+            .spawn_rider(StopId(0), StopId(3), 70.0)
+            .unwrap()
+            .entity();
+        ride_until(&mut sim, car, |position| position > 3.0);
+
+        if remove {
+            sim.remove_stop(top).unwrap();
+        } else {
+            sim.disable(top).unwrap();
+        }
+        sim.disable(car).unwrap();
+        let leg = sim.world().route(rider).unwrap().current().unwrap();
+        assert_eq!((leg.from, leg.to), (second, third));
+
+        sim.enable(car).unwrap();
+        for _ in 0..2_000 {
+            sim.step();
+        }
+        let rider = sim.world().rider(rider).unwrap();
+        assert_eq!(
+            (rider.phase(), rider.current_stop()),
+            (RiderPhase::Arrived, Some(third))
+        );
+    }
+}
+
+/// The car is nearest to the destination of its rider when the host
+/// disables it, so the trip ends there. The metrics count one delivery.
+#[test]
+fn a_rider_ejected_at_the_destination_arrives() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let rider = sim.spawn_rider(StopId(0), StopId(2), 70.0).unwrap();
+    sim.tag_entity(rider.entity(), "guest").unwrap();
+    ride_until(&mut sim, car, |position| position > 7.0);
+    let board_tick = sim.world().rider(rider.entity()).unwrap().board_tick();
+    let ride_ticks = sim.current_tick() - board_tick.unwrap();
+    sim.drain_events();
+
+    sim.disable(car).unwrap();
+    sim.step();
+
+    let r = sim.world().rider(rider.entity()).unwrap();
+    assert_eq!(
+        (r.phase(), r.current_stop()),
+        (RiderPhase::Arrived, Some(top))
+    );
+    let kinds: Vec<_> = sim
+        .drain_events_for_entity(rider.entity())
+        .iter()
+        .map(Event::kind)
+        .collect();
+    assert_eq!(kinds, [EventKind::RiderEjected, EventKind::RiderExited]);
+    assert!(sim.world().route(rider.entity()).unwrap().is_complete());
+    assert_eq!(sim.metrics().total_delivered(), 1);
+    assert_eq!(sim.metrics().avg_ride_time(), ride_ticks as f64);
+    assert_eq!(sim.metrics_for_tag("guest").unwrap().total_delivered(), 1);
+    sim.settle_rider(rider).unwrap();
+}
+
+/// The host disables the stop of a rider who boards, and then the car. The
+/// nearest enabled stop is the destination of the rider.
+#[test]
+fn a_rider_who_boards_and_is_ejected_at_the_destination_arrives() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(1), 70.0)
+        .unwrap()
+        .entity();
+    for _ in 0..1_000 {
+        if sim.world().rider(rider).unwrap().phase() == RiderPhase::Boarding(car) {
+            break;
+        }
+        sim.step();
+    }
+    assert_eq!(
+        sim.world().rider(rider).unwrap().phase(),
+        RiderPhase::Boarding(car)
+    );
+
+    sim.disable(sim.stop_entity(StopId(0)).unwrap()).unwrap();
+    sim.disable(car).unwrap();
+    sim.step();
+
+    let phase = sim.world().rider(rider).unwrap().phase();
+    assert_eq!(phase, RiderPhase::Arrived);
 }
 
 #[test]
@@ -1037,6 +1184,40 @@ fn passing_floor_events_emitted() {
     for event in &passing_events {
         if let Event::PassingFloor { moving_up, .. } = event {
             assert!(*moving_up, "Elevator should be moving up");
+        }
+    }
+}
+
+/// A car that loses the stop of its trip stands still, so its velocity is 0.
+/// The operator still moves a car in Manual mode.
+#[test]
+fn a_car_that_loses_its_target_stop_has_no_velocity() {
+    use crate::components::ServiceMode;
+    for remove in [false, true] {
+        for mode in [ServiceMode::Normal, ServiceMode::Manual] {
+            let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+            let car = ElevatorId::from(sim.world().elevator_ids()[0]);
+            let target = sim.stop_entity(StopId(2)).unwrap();
+            sim.push_destination(car, target).unwrap();
+            for _ in 0..100 {
+                sim.step();
+            }
+            assert!(sim.velocity(car.entity()).unwrap() > 0.0);
+            sim.set_service_mode(car.entity(), mode).unwrap();
+            let velocity = sim.velocity(car.entity()).unwrap();
+
+            if remove {
+                sim.remove_stop(target).unwrap();
+            } else {
+                sim.disable(target).unwrap();
+            }
+
+            let expected = if mode == ServiceMode::Manual {
+                velocity
+            } else {
+                0.0
+            };
+            assert_eq!(sim.velocity(car.entity()), Some(expected), "{mode:?}");
         }
     }
 }
