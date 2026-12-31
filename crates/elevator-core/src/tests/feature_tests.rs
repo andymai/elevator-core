@@ -10,7 +10,7 @@ use crate::stop::StopId;
 use crate::world::World;
 use std::collections::HashSet;
 
-use super::helpers::{default_config, scan};
+use super::helpers::{default_config, multi_floor_config, scan};
 
 // ── 1. Patience abandonment ──────────────────────────────────────────────────
 
@@ -481,6 +481,117 @@ fn disable_elevator_ejects_riding_passenger_to_waiting() {
         ),
         "RiderEjected event should be emitted when elevator is disabled"
     );
+}
+
+/// Step until the car has a rider and `done` is true for its position.
+fn ride_until(sim: &mut crate::sim::Simulation, car: EntityId, done: impl Fn(f64) -> bool) {
+    for _ in 0..5_000 {
+        let riding = !sim.world().elevator(car).unwrap().riders().is_empty();
+        if riding && done(sim.world().position(car).unwrap().value()) {
+            return;
+        }
+        sim.step();
+    }
+    panic!("the car did not get to the position with a rider");
+}
+
+/// A rider that leaves a disabled car waits at a different stop than the
+/// one where the trip started. The route starts there, and the next car
+/// takes the rider to the destination.
+#[test]
+fn an_ejected_rider_completes_the_trip() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let [middle, top] = [1, 2].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(2), 70.0)
+        .unwrap()
+        .entity();
+    ride_until(&mut sim, car, |position| position > 3.0);
+
+    sim.disable(car).unwrap();
+
+    assert_eq!(
+        sim.world().rider(rider).unwrap().current_stop(),
+        Some(middle)
+    );
+    let leg = sim.world().route(rider).unwrap().current().unwrap();
+    assert_eq!((leg.from, leg.to), (middle, top));
+    let calls = sim.world().stop_calls(middle).unwrap();
+    assert!(calls.iter().any(|c| c.pending_riders.contains(&rider)));
+
+    sim.enable(car).unwrap();
+    for _ in 0..2_000 {
+        sim.step();
+    }
+    let rider = sim.world().rider(rider).unwrap();
+    assert_eq!(
+        (rider.phase(), rider.current_stop()),
+        (RiderPhase::Arrived, Some(top))
+    );
+}
+
+/// The destination and then the car go out of service. The rider does not
+/// leave the car at the disabled stop, and gets to the new destination.
+#[test]
+fn a_rider_ejected_after_a_reroute_completes_the_trip() {
+    for remove in [false, true] {
+        let mut sim = crate::sim::Simulation::new(&multi_floor_config(4, 1), scan()).unwrap();
+        let car = sim.world().elevator_ids()[0];
+        let [second, third, top] = [1, 2, 3].map(|id| sim.stop_entity(StopId(id)).unwrap());
+        let rider = sim
+            .spawn_rider(StopId(0), StopId(3), 70.0)
+            .unwrap()
+            .entity();
+        ride_until(&mut sim, car, |position| position > 3.0);
+
+        if remove {
+            sim.remove_stop(top).unwrap();
+        } else {
+            sim.disable(top).unwrap();
+        }
+        sim.disable(car).unwrap();
+        let leg = sim.world().route(rider).unwrap().current().unwrap();
+        assert_eq!((leg.from, leg.to), (second, third));
+
+        sim.enable(car).unwrap();
+        for _ in 0..2_000 {
+            sim.step();
+        }
+        let rider = sim.world().rider(rider).unwrap();
+        assert_eq!(
+            (rider.phase(), rider.current_stop()),
+            (RiderPhase::Arrived, Some(third))
+        );
+    }
+}
+
+/// The car is nearest to the destination of its rider when the host
+/// disables it. The rider leaves the car at the destination, and the trip
+/// ends when a car opens its doors there.
+#[test]
+fn a_rider_ejected_at_the_destination_arrives() {
+    let mut sim = crate::sim::Simulation::new(&default_config(), scan()).unwrap();
+    let car = sim.world().elevator_ids()[0];
+    let top = sim.stop_entity(StopId(2)).unwrap();
+    let rider = sim
+        .spawn_rider(StopId(0), StopId(2), 70.0)
+        .unwrap()
+        .entity();
+    ride_until(&mut sim, car, |position| position > 7.0);
+
+    sim.disable(car).unwrap();
+    assert_eq!(sim.world().rider(rider).unwrap().current_stop(), Some(top));
+
+    sim.enable(car).unwrap();
+    for _ in 0..2_000 {
+        sim.step();
+    }
+    assert_eq!(
+        sim.world().rider(rider).unwrap().phase(),
+        RiderPhase::Arrived
+    );
+    assert_eq!(sim.metrics().total_delivered(), 1);
 }
 
 #[test]

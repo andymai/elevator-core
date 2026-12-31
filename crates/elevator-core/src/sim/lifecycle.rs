@@ -233,6 +233,48 @@ impl Simulation {
         }
     }
 
+    /// Make the route of a rider who left a car at `stop` start there.
+    /// The other legs stay when a car can take the rider to the end of the
+    /// current leg. If not, the rider gets a new route to the destination.
+    fn restart_route_at(&mut self, id: EntityId, stop: EntityId) {
+        let Some(mut route) = self.world.route(id).cloned() else {
+            return;
+        };
+        let group = self.group_from_route(Some(&route));
+        let destination = route.final_destination();
+        let current = route.current_leg;
+        let Some(leg) = route.legs.get_mut(current) else {
+            return;
+        };
+        leg.from = stop;
+        let is_served = self.groups.iter().any(|g| {
+            g.lines()
+                .iter()
+                .any(|line| g.line_serves_leg(line.entity(), leg))
+        });
+        if !is_served
+            && let Some(destination) = destination
+            && let Ok(new_route) = self.auto_route(stop, destination, Some(group))
+        {
+            route = new_route;
+        }
+        self.replace_waiting_route(id, stop, route);
+    }
+
+    /// The stop where the riders of `car` leave it when it goes out of
+    /// service: the nearest enabled stop of its line. Without one, the
+    /// nearest stop.
+    fn ejection_stop(&self, car: EntityId, position: f64) -> Option<EntityId> {
+        crate::dispatch::elevator_line_serves(&self.world, &self.groups, car)
+            .unwrap_or_default()
+            .iter()
+            .filter(|&&stop| !self.world.is_disabled(stop))
+            .filter_map(|&stop| Some((stop, self.world.stop_position(stop)?)))
+            .min_by(|(_, a), (_, b)| (a - position).abs().total_cmp(&(b - position).abs()))
+            .map(|(stop, _)| stop)
+            .or_else(|| self.world.find_nearest_stop(position))
+    }
+
     /// Send a `Waiting` or `Resident` rider to `destination` and let the
     /// simulation pick the route.
     ///
@@ -600,7 +642,9 @@ impl Simulation {
     /// Disable an entity. Disabled entities are skipped by all systems.
     ///
     /// If the entity is an elevator in motion, it is reset to `Idle` with
-    /// zero velocity to prevent stale target references on re-enable.
+    /// zero velocity to prevent stale target references on re-enable. Its
+    /// riders wait at the nearest enabled stop of its line, and their routes
+    /// start there.
     ///
     /// If the entity is a stop, any `Resident` riders parked there are
     /// transitioned to `Abandoned` and appropriate events are emitted. A car
@@ -620,7 +664,7 @@ impl Simulation {
         if let Some(car) = self.world.elevator(id) {
             let rider_ids = car.riders.clone();
             let pos = self.world.position(id).map_or(0.0, |p| p.value);
-            let nearest_stop = self.world.find_nearest_stop(pos);
+            let nearest_stop = self.ejection_stop(id, pos);
 
             // Drop any sticky DCS assignments pointing at this car so
             // routed riders are not stranded behind a dead reference.
@@ -665,6 +709,7 @@ impl Simulation {
                     tag,
                     tick: self.tick,
                 });
+                self.restart_route_at(*rid, stop);
             }
 
             let had_load = self
