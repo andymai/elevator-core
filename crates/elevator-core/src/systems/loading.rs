@@ -462,11 +462,20 @@ fn apply_actions(
                     // A rider who did not fit is not in the list, because
                     // their call went out when the doors opened.
                     let still_waiting = waiting_in_direction(world, rider_index, stop, dir);
-                    if still_waiting.is_empty() {
+                    let Some(&next) = still_waiting.first() else {
                         let up = dir == CallDirection::Up;
                         clear_matching_hall_calls(world, events, elevator, stop, up, !up, ctx.tick);
-                    } else if let Some(call) = world.hall_call_mut(stop, dir) {
+                        continue;
+                    };
+                    let destination = world
+                        .route(next)
+                        .and_then(crate::components::Route::current_destination);
+                    if let Some(call) = world.hall_call_mut(stop, dir) {
                         call.pending_riders = still_waiting;
+                        // Only a call in Destination mode has a destination.
+                        if call.destination.is_some() {
+                            call.destination = destination;
+                        }
                     }
                 }
                 // Car-call registration: the rider "presses a floor
@@ -549,6 +558,7 @@ fn apply_actions(
 }
 
 /// The riders who wait at `stop` for a trip in the direction `dir`.
+/// A disabled rider does not count, because no car takes them.
 fn waiting_in_direction(
     world: &World,
     rider_index: &RiderIndex,
@@ -563,12 +573,13 @@ fn waiting_in_direction(
         .iter()
         .copied()
         .filter(|&rider| {
-            world
-                .route(rider)
-                .and_then(crate::components::Route::current_destination)
-                .and_then(|destination| world.stop_position(destination))
-                .and_then(|to| CallDirection::between(from, to))
-                == Some(dir)
+            !world.is_disabled(rider)
+                && world
+                    .route(rider)
+                    .and_then(crate::components::Route::current_destination)
+                    .and_then(|destination| world.stop_position(destination))
+                    .and_then(|to| CallDirection::between(from, to))
+                    == Some(dir)
         })
         .collect()
 }

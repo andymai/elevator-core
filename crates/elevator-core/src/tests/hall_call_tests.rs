@@ -1,6 +1,7 @@
 //! Tests for the hall-call / car-call public API.
 
 use crate::components::{CallDirection, RiderPhase, Weight};
+use crate::dispatch::HallCallMode;
 use crate::entity::{ElevatorId, EntityId};
 use crate::events::Event;
 use crate::sim::Simulation;
@@ -1239,38 +1240,69 @@ fn assigned_car_is_set_only_on_the_call_in_the_travel_direction() {
     assert_eq!(sim.assigned_car(middle, CallDirection::Down), None);
 }
 
-/// The doors open and clear the call. One rider does not fit, and a light
-/// rider calls and boards after that. The call stays for the heavy rider.
-#[test]
-fn a_call_stays_lit_while_a_rider_who_did_not_fit_waits() {
+/// The doors open and clear the call. One rider, who goes to `heavy_to`, does
+/// not fit. A light rider calls and boards after that.
+fn board_a_light_rider(
+    mode: HallCallMode,
+    heavy_to: StopId,
+    disable_heavy: bool,
+) -> (Simulation, EntityId) {
     let mut sim = Simulation::new(&default_config(), scan()).unwrap();
+    sim.groups_mut()[0].set_hall_call_mode(mode);
     let origin = sim.stop_entity(StopId(0)).unwrap();
-    let step_until = |sim: &mut Simulation, rider: EntityId, phase: fn(RiderPhase) -> bool| {
-        for _ in 0..1_000 {
-            if phase(sim.world().rider(rider).unwrap().phase()) {
-                return;
-            }
-            sim.step();
-        }
-        panic!("the rider does not reach the phase");
-    };
     let first = sim.spawn_rider(StopId(0), StopId(2), 700.0).unwrap();
-    let heavy = sim.spawn_rider(StopId(0), StopId(2), 700.0).unwrap();
+    let heavy = sim.spawn_rider(StopId(0), heavy_to, 700.0).unwrap();
     step_until(&mut sim, first.entity(), |p| {
         matches!(p, RiderPhase::Riding(_))
     });
     assert!(sim.world().hall_call(origin, CallDirection::Up).is_none());
 
     let light = sim.spawn_rider(StopId(0), StopId(2), 60.0).unwrap();
+    if disable_heavy {
+        sim.disable(heavy.entity()).unwrap();
+    }
     step_until(&mut sim, light.entity(), |p| {
         matches!(p, RiderPhase::Riding(_))
     });
-
     let heavy_phase = sim.world().rider(heavy.entity()).unwrap().phase();
     assert_eq!(heavy_phase, RiderPhase::Waiting);
-    let call = sim.world().hall_call(origin, CallDirection::Up).unwrap();
-    assert_eq!(call.pending_riders, [heavy.entity()]);
+    (sim, heavy.entity())
+}
 
-    step_until(&mut sim, heavy.entity(), |p| p == RiderPhase::Arrived);
+fn step_until(sim: &mut Simulation, rider: EntityId, phase: fn(RiderPhase) -> bool) {
+    for _ in 0..1_000 {
+        if phase(sim.world().rider(rider).unwrap().phase()) {
+            return;
+        }
+        sim.step();
+    }
+    panic!("the rider does not reach the phase");
+}
+
+#[test]
+fn a_call_stays_lit_while_a_rider_who_did_not_fit_waits() {
+    let (mut sim, heavy) = board_a_light_rider(HallCallMode::Classic, StopId(2), false);
+    let origin = sim.stop_entity(StopId(0)).unwrap();
+    let call = sim.world().hall_call(origin, CallDirection::Up).unwrap();
+    assert_eq!(call.pending_riders, [heavy]);
+    assert_eq!(call.destination, None);
+
+    step_until(&mut sim, heavy, |p| p == RiderPhase::Arrived);
+    assert!(sim.world().hall_call(origin, CallDirection::Up).is_none());
+}
+
+#[test]
+fn a_call_that_stays_lit_shows_the_destination_of_the_rider_who_waits() {
+    let (sim, heavy) = board_a_light_rider(HallCallMode::Destination, StopId(1), false);
+    let [origin, middle] = [0, 1].map(|id| sim.stop_entity(StopId(id)).unwrap());
+    let call = sim.world().hall_call(origin, CallDirection::Up).unwrap();
+    assert_eq!(call.pending_riders, [heavy]);
+    assert_eq!(call.destination, Some(middle));
+}
+
+#[test]
+fn a_call_does_not_stay_lit_for_a_disabled_rider() {
+    let (sim, _) = board_a_light_rider(HallCallMode::Classic, StopId(2), true);
+    let origin = sim.stop_entity(StopId(0)).unwrap();
     assert!(sim.world().hall_call(origin, CallDirection::Up).is_none());
 }
