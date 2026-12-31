@@ -1098,6 +1098,14 @@ impl Simulation {
                 && car.target_stop == Some(stop)
             {
                 car.end_trip((!removed).then_some(stop));
+                // The operator gives the velocity of a car in Manual mode.
+                let is_manual = self
+                    .world
+                    .service_mode(eid)
+                    .is_some_and(|m| *m == crate::components::ServiceMode::Manual);
+                if !is_manual && let Some(velocity) = self.world.velocity_mut(eid) {
+                    velocity.value = 0.0;
+                }
             }
             if let Some(q) = self.world.destination_queue_mut(eid) {
                 q.retain(|s| s != stop);
