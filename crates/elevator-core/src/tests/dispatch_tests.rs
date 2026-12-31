@@ -1043,3 +1043,21 @@ fn stop_is_pending_when_pinned_riders_leave_no_room_for_the_others() {
         "the unpinned rider has no room: {decision:?}"
     );
 }
+
+/// The line builds an index of its stops at the first question, so a later
+/// change must reach the index too.
+#[test]
+fn a_line_knows_its_stops_after_each_change() {
+    use crate::dispatch::LineInfo;
+    let mut world = World::new();
+    let [line, a, b, c] = std::array::from_fn(|_| world.spawn());
+    let mut info = LineInfo::new(line, Vec::new(), vec![c, a]);
+    let served = |info: &LineInfo| [a, b, c].map(|stop| info.serves_stop(stop));
+    assert_eq!(served(&info), [true, false, true]);
+
+    assert!(info.add_stop(b));
+    assert_eq!(served(&info), [true, true, true]);
+    assert!(info.remove_stop(c));
+    assert_eq!(served(&info), [true, true, false]);
+    assert_eq!(info.serves(), [a, b]);
+}

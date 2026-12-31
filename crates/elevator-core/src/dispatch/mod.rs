@@ -79,6 +79,8 @@ pub use rsr::RsrDispatch;
 pub use scan::ScanDispatch;
 pub use scratch::PrepareScratch;
 
+use std::sync::OnceLock;
+
 use serde::{Deserialize, Serialize};
 
 use crate::components::Route;
@@ -448,6 +450,10 @@ pub struct LineInfo {
     elevators: Vec<EntityId>,
     /// Stop entities served by this line.
     serves: Vec<EntityId>,
+    /// `serves` in sorted order, for [`Self::serves_stop`]. Empty until the
+    /// first use, and after each change of `serves`.
+    #[serde(skip)]
+    sorted_serves: OnceLock<Vec<EntityId>>,
 }
 
 impl LineInfo {
@@ -458,6 +464,7 @@ impl LineInfo {
             entity,
             elevators,
             serves,
+            sorted_serves: OnceLock::new(),
         }
     }
 
@@ -477,6 +484,19 @@ impl LineInfo {
     #[must_use]
     pub fn serves(&self) -> &[EntityId] {
         &self.serves
+    }
+
+    /// Whether this line serves `stop`. Dispatch asks this for each rider in
+    /// each tick, so it does not look through all stops.
+    pub(crate) fn serves_stop(&self, stop: EntityId) -> bool {
+        self.sorted_serves
+            .get_or_init(|| {
+                let mut stops = self.serves.clone();
+                stops.sort_unstable();
+                stops
+            })
+            .binary_search(&stop)
+            .is_ok()
     }
 
     /// Set the line entity ID (used during snapshot restore).
@@ -519,6 +539,7 @@ impl LineInfo {
             false
         } else {
             self.serves.push(stop);
+            self.sorted_serves.take();
             true
         }
     }
@@ -530,6 +551,7 @@ impl LineInfo {
     pub(crate) fn remove_stop(&mut self, stop: EntityId) -> bool {
         let len_before = self.serves.len();
         self.serves.retain(|&s| s != stop);
+        self.sorted_serves.take();
         self.serves.len() != len_before
     }
 }
@@ -747,7 +769,7 @@ impl ElevatorGroup {
         self.lines
             .iter()
             .find(|li| li.entity() == line)
-            .is_none_or(|li| li.serves().contains(&stop))
+            .is_none_or(|li| li.serves_stop(stop))
     }
 
     /// Push a stop entity directly into the group's stop cache.

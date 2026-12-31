@@ -28,7 +28,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::components::{DestinationQueue, Direction, ElevatorPhase, Route, RouteLeg};
+use crate::components::{DestinationQueue, Direction, Elevator, ElevatorPhase, Route, RouteLeg};
 use crate::entity::EntityId;
 use crate::world::{ExtKey, World};
 
@@ -252,11 +252,18 @@ impl DispatchStrategy for DestinationDispatch {
 
         for (rid, leg, dest, weight) in pending {
             let origin = leg.from;
+            // The cars of one line give the same answer.
+            let mut last_line: Option<(EntityId, bool)> = None;
             let best = candidate_cars
                 .iter()
                 .filter_map(|&eid| {
                     let car = world.elevator(eid)?;
-                    if !can_take(group, world, eid, &leg) {
+                    let line = car.line();
+                    let serves = last_line
+                        .filter(|&(l, _)| l == line)
+                        .map_or_else(|| group.line_serves_leg(line, &leg), |(_, serves)| serves);
+                    last_line = Some((line, serves));
+                    if !serves || !may_stop_at_both_ends(car, &leg) {
                         return None;
                     }
                     if car.weight_capacity().value() > 0.0 && weight > car.weight_capacity().value()
@@ -446,10 +453,13 @@ impl DestinationDispatch {
 /// the car may stop at both ends.
 fn can_take(group: &ElevatorGroup, world: &World, car: EntityId, leg: &RouteLeg) -> bool {
     world.elevator(car).is_some_and(|car| {
-        group.line_serves_leg(car.line(), leg)
-            && !car.restricted_stops().contains(&leg.from)
-            && !car.restricted_stops().contains(&leg.to)
+        group.line_serves_leg(car.line(), leg) && may_stop_at_both_ends(car, leg)
     })
+}
+
+/// Whether no end of `leg` is a restricted stop of `car`.
+fn may_stop_at_both_ends(car: &Elevator, leg: &RouteLeg) -> bool {
+    !car.restricted_stops().contains(&leg.from) && !car.restricted_stops().contains(&leg.to)
 }
 
 /// True when the `car` assigned to `rider` is within `window` ticks of
